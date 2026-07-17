@@ -1,0 +1,158 @@
+import * as THREE from 'three';
+import { createHumanoid } from './HumanoidMesh';
+import type { Input } from '../core/Input';
+import type { AnimationSystem } from '../systems/AnimationSystem';
+import type { AudioSystem } from '../core/AudioSystem';
+import type { WorldCollision } from '../world/WorldCollision';
+
+export class Player {
+  readonly id = 'player';
+  readonly mesh: THREE.Group;
+  readonly position = new THREE.Vector3(0, 0, 0);
+  readonly velocity = new THREE.Vector3();
+
+  yaw = 0;
+  pitch = 0;
+
+  health = 100;
+  maxHealth = 100;
+  armor = 50;
+  maxArmor = 100;
+
+  readonly moveSpeed = 4.2;
+  readonly runSpeed = 7.2;
+  readonly sprintSpeed = 9.0;
+
+  readonly radius = 0.35;
+  readonly height = 1.8;
+  private footstepTimer = 0;
+  private invuln = 0;
+  alive = true;
+
+  // Weapon
+  ammoInMag = 30;
+  magSize = 30;
+  fireCooldown = 0;
+  readonly fireRate = 0.12;
+  readonly damage = 28;
+  muzzleFlash = 0;
+
+  constructor(anim: AnimationSystem) {
+    this.mesh = createHumanoid(true);
+    this.mesh.position.copy(this.position);
+    anim.register(this.id, this.mesh);
+  }
+
+  reset(spawn: THREE.Vector3): void {
+    this.position.copy(spawn);
+    this.velocity.set(0, 0, 0);
+    this.health = this.maxHealth;
+    this.armor = 50;
+    this.alive = true;
+    this.yaw = 0;
+    this.pitch = 0;
+    this.ammoInMag = this.magSize;
+    this.fireCooldown = 0;
+    this.invuln = 0;
+    this.mesh.visible = true;
+    this.mesh.rotation.set(0, 0, 0);
+    this.mesh.position.copy(this.position);
+  }
+
+  update(
+    dt: number,
+    input: Input,
+    anim: AnimationSystem,
+    audio: AudioSystem,
+    speedMul: number,
+    collision: WorldCollision,
+  ): void {
+    if (!this.alive) return;
+
+    this.invuln = Math.max(0, this.invuln - dt);
+    this.fireCooldown = Math.max(0, this.fireCooldown - dt);
+    this.muzzleFlash = Math.max(0, this.muzzleFlash - dt);
+
+    const { dx, dy } = input.consumeMouseDelta();
+    this.yaw -= dx;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy, -0.45, 0.55);
+
+    let ix = 0;
+    let iz = 0;
+    if (input.isDown('KeyW') || input.isDown('ArrowUp')) iz -= 1;
+    if (input.isDown('KeyS') || input.isDown('ArrowDown')) iz += 1;
+    if (input.isDown('KeyA') || input.isDown('ArrowLeft')) ix -= 1;
+    if (input.isDown('KeyD') || input.isDown('ArrowRight')) ix += 1;
+
+    const len = Math.hypot(ix, iz);
+    const sprinting = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
+    const running = len > 0 && !sprinting;
+    const speed = (sprinting ? this.sprintSpeed : running ? this.runSpeed : this.moveSpeed) * speedMul;
+
+    if (len > 0) {
+      ix /= len;
+      iz /= len;
+      const sin = Math.sin(this.yaw);
+      const cos = Math.cos(this.yaw);
+      this.velocity.x = (ix * cos + iz * sin) * speed;
+      this.velocity.z = (-ix * sin + iz * cos) * speed;
+
+      const animState = sprinting ? 'sprint' : 'run';
+      anim.setState(this.id, animState, sprinting ? 1 : 0.65);
+
+      this.footstepTimer -= dt;
+      if (this.footstepTimer <= 0) {
+        audio.playFootstep(sprinting);
+        this.footstepTimer = sprinting ? 0.28 : 0.38;
+      }
+    } else {
+      this.velocity.x *= 1 - Math.min(1, dt * 12);
+      this.velocity.z *= 1 - Math.min(1, dt * 12);
+      anim.setState(this.id, 'idle', 0);
+      this.footstepTimer = 0;
+    }
+
+    const delta = new THREE.Vector3(this.velocity.x * dt, 0, this.velocity.z * dt);
+    collision.moveWithCollision(this.position, delta, {
+      radius: this.radius,
+      height: this.height,
+      stepHeight: 0.5,
+    });
+
+    this.mesh.position.copy(this.position);
+    this.mesh.rotation.y = this.yaw;
+  }
+
+  tryShoot(): boolean {
+    if (!this.alive || this.fireCooldown > 0) return false;
+    this.fireCooldown = this.fireRate;
+    this.muzzleFlash = 0.05;
+    this.ammoInMag = (this.ammoInMag - 1 + this.magSize) % this.magSize || this.magSize;
+    return true;
+  }
+
+  takeDamage(amount: number): number {
+    if (!this.alive || this.invuln > 0) return 0;
+    let remaining = amount;
+    if (this.armor > 0) {
+      const absorbed = Math.min(this.armor, remaining * 0.65);
+      this.armor -= absorbed;
+      remaining -= absorbed;
+    }
+    this.health -= remaining;
+    this.invuln = 0.35;
+    if (this.health <= 0) {
+      this.health = 0;
+      this.alive = false;
+    }
+    return amount;
+  }
+
+  get eyePosition(): THREE.Vector3 {
+    return this.position.clone().add(new THREE.Vector3(0, 1.55, 0));
+  }
+
+  get forward(): THREE.Vector3 {
+    return new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+  }
+}

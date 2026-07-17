@@ -1,0 +1,331 @@
+:root {
+  --bg: #0a0c10;
+  --panel: rgba(12, 16, 24, 0.92);
+  --border: rgba(140, 200, 255, 0.25);
+  --text: #e8eef8;
+  --muted: #8a9bb0;
+  --accent: #3ecf8e;
+  --danger: #ff4d5a;
+  --armor: #4da3ff;
+  --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  user-select: none;
+}
+
+#game-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, rgba(20, 30, 45, 0.75), rgba(5, 8, 12, 0.92));
+  z-index: 20;
+}
+
+.screen.hidden,
+.hidden {
+  display: none !important;
+}
+
+.panel {
+  width: min(420px, 92vw);
+  padding: 2rem 1.75rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  text-align: center;
+}
+
+.menu-panel h1,
+.loading-panel h1 {
+  font-size: 2.4rem;
+  letter-spacing: 0.18em;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 24px rgba(62, 207, 142, 0.35);
+}
+
+.menu-panel h2 {
+  font-size: 1.6rem;
+  margin-bottom: 1.25rem;
+}
+
+.subtitle {
+  color: var(--muted);
+  margin: 0.4rem 0 1.5rem;
+  font-size: 0.95rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  text-align: left;
+  margin-bottom: 1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.field input[type="text"],
+.field select {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 0.65rem 0.8rem;
+  font-size: 1rem;
+  outline: none;
+}
+
+.field input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 1.25rem 0 0.75rem;
+}
+
+.btn {
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(140, 200, 255, 0.45);
+}
+
+.btn.primary {
+  background: linear-gradient(180deg, #45d997, #2aa86b);
+  border-color: transparent;
+  color: #04140c;
+}
+
+.btn.primary:hover {
+  background: linear-gradient(180deg, #56e6a6, #2fba78);
+}
+
+.btn.ghost {
+  background: transparent;
+}
+
+.hint {
+  margin-top: 1.25rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.progress-track {
+  width: 100%;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 1.5rem 0 0.75rem;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent), #4da3ff);
+  transition: width 0.15s ease;
+}
+
+#loading-text {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* HUD */
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+#hud-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 1rem 1.25rem;
+  gap: 1rem;
+}
+
+#vitals {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 220px;
+}
+
+.bar-wrap {
+  display: grid;
+  grid-template-columns: 52px 1fr 36px;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.bar-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.bar-track {
+  height: 12px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transition: transform 0.12s linear;
+}
+
+.bar-track.health .bar-fill {
+  background: linear-gradient(90deg, #8b1e28, var(--danger));
+}
+
+.bar-track.armor .bar-fill {
+  background: linear-gradient(90deg, #1e4f8b, var(--armor));
+}
+
+#health-text,
+#armor-text {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+#hud-center-top {
+  text-align: center;
+}
+
+#player-name-display {
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+#timer {
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+#mode-info {
+  margin-top: 0.2rem;
+  font-size: 0.82rem;
+  color: #c5d4e8;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+
+#ammo {
+  min-width: 120px;
+  text-align: right;
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+#crosshair {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  font-size: 22px;
+  font-weight: 300;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+  line-height: 1;
+}
+
+#minimap {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  width: 160px;
+  height: 160px;
+  border-radius: 12px;
+  border: 2px solid rgba(140, 200, 255, 0.35);
+  background: rgba(8, 12, 18, 0.72);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+#kill-feed {
+  position: absolute;
+  top: 5.5rem;
+  right: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: flex-end;
+  font-size: 0.8rem;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.kill-entry {
+  opacity: 0.9;
+  animation: fadeKill 3s forwards;
+}
+
+@keyframes fadeKill {
+  0% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+#gameover-stats {
+  color: var(--muted);
+  margin-bottom: 1rem;
+  line-height: 1.5;
+}

@@ -1,0 +1,141 @@
+import * as THREE from 'three';
+import type { WeatherType } from '../core/types';
+import type { Engine } from '../core/Engine';
+
+export class WeatherSystem {
+  private rain: THREE.Points | null = null;
+  private snow: THREE.Points | null = null;
+  private current: WeatherType = 'clear';
+  private particleDensity = 1;
+  /** Movement traction multiplier (snow slows characters). */
+  traction = 1;
+  private scene: THREE.Scene;
+
+  constructor(scene: THREE.Scene) {
+    this.scene = scene;
+  }
+
+  setDensity(d: number): void {
+    this.particleDensity = d;
+    // Rebuild if active
+    if (this.current !== 'clear') this.apply(this.current);
+  }
+
+  apply(weather: WeatherType, engine?: Engine): void {
+    this.clearParticles();
+    this.current = weather;
+    this.traction = weather === 'snow' ? 0.72 : 1;
+
+    if (weather === 'rain') {
+      this.rain = this.createParticles(0x99bbdd, 0.06, 3500 * this.particleDensity, true);
+      this.scene.add(this.rain);
+      engine?.setBackground(0x5a6a78, 20, 70);
+    } else if (weather === 'snow') {
+      this.snow = this.createParticles(0xffffff, 0.1, 2200 * this.particleDensity, false);
+      this.scene.add(this.snow);
+      engine?.setBackground(0xb8c4d0, 18, 65);
+      this.addSnowGroundTint();
+    } else {
+      engine?.setBackground(0x87a0b8, 25, 80);
+      this.clearSnowTint();
+    }
+  }
+
+  update(dt: number, cameraPos: THREE.Vector3): void {
+    if (this.rain) this.fall(this.rain, dt, 22, cameraPos, 0.15);
+    if (this.snow) this.fall(this.snow, dt, 4.5, cameraPos, 0.8, true);
+  }
+
+  get weather(): WeatherType {
+    return this.current;
+  }
+
+  private createParticles(
+    color: number,
+    size: number,
+    count: number,
+    elongated: boolean,
+  ): THREE.Points {
+    const n = Math.max(100, Math.floor(count));
+    const positions = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 50;
+      positions[i * 3 + 1] = Math.random() * 30;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 50;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color,
+      size: elongated ? size * 0.5 : size,
+      transparent: true,
+      opacity: elongated ? 0.55 : 0.85,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    return new THREE.Points(geo, mat);
+  }
+
+  private fall(
+    points: THREE.Points,
+    dt: number,
+    speed: number,
+    cam: THREE.Vector3,
+    drift: number,
+    flutter = false,
+  ): void {
+    const pos = points.geometry.attributes.position as THREE.BufferAttribute;
+    const arr = pos.array as Float32Array;
+    for (let i = 0; i < arr.length; i += 3) {
+      arr[i + 1] -= speed * dt * (0.7 + Math.random() * 0.3);
+      arr[i] += (Math.random() - 0.5) * drift * dt * (flutter ? 3 : 1);
+      arr[i + 2] += (Math.random() - 0.5) * drift * dt * (flutter ? 3 : 1);
+      if (arr[i + 1] < 0) {
+        arr[i] = cam.x + (Math.random() - 0.5) * 50;
+        arr[i + 1] = 18 + Math.random() * 12;
+        arr[i + 2] = cam.z + (Math.random() - 0.5) * 50;
+      }
+    }
+    pos.needsUpdate = true;
+    points.position.x = cam.x;
+    points.position.z = cam.z;
+  }
+
+  private snowPlane: THREE.Mesh | null = null;
+
+  private addSnowGroundTint(): void {
+    this.clearSnowTint();
+    const geo = new THREE.PlaneGeometry(80, 80);
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xdde8f2,
+      transparent: true,
+      opacity: 0.35,
+      roughness: 1,
+    });
+    this.snowPlane = new THREE.Mesh(geo, mat);
+    this.snowPlane.rotation.x = -Math.PI / 2;
+    this.snowPlane.position.y = 0.02;
+    this.snowPlane.receiveShadow = true;
+    this.scene.add(this.snowPlane);
+  }
+
+  private clearSnowTint(): void {
+    if (this.snowPlane) {
+      this.scene.remove(this.snowPlane);
+      this.snowPlane.geometry.dispose();
+      (this.snowPlane.material as THREE.Material).dispose();
+      this.snowPlane = null;
+    }
+  }
+
+  private clearParticles(): void {
+    for (const p of [this.rain, this.snow]) {
+      if (!p) continue;
+      this.scene.remove(p);
+      p.geometry.dispose();
+      (p.material as THREE.Material).dispose();
+    }
+    this.rain = null;
+    this.snow = null;
+  }
+}

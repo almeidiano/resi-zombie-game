@@ -1,0 +1,71 @@
+export type WeatherType = 'clear' | 'rain' | 'snow';
+export type GameModeType = 'arcade' | 'traditional';
+export type QualityLevel = 'low' | 'medium' | 'high' | 'ultra';
+export type GameState = 'loading' | 'menu' | 'playing' | 'paused' | 'gameover';
+
+export interface QualitySettings {
+  shadowMapSize: number;
+  maxZombies: number;
+  viewDistance: number;
+  particleDensity: number;
+  animationDistance: number;
+  pixelRatio: number;
+}
+
+export interface GameSettings {
+  playerName: string;
+  weather: WeatherType;
+  volume: number;
+  quality: QualityLevel;
+}
+
+export interface QualityProfile {
+  low: QualitySettings;
+  medium: QualitySettings;
+  high: QualitySettings;
+  ultra: QualitySettings;
+}
+
+export const QUALITY_PROFILES: QualityProfile = {
+  low: {
+    shadowMapSize: 512,
+    maxZombies: 12,
+    viewDistance: 40,
+    particleDensity: 0.35,
+    animationDistance: 18,
+    pixelRatio: 0.75,
+  },
+  medium: {
+    shadowMapSize: 1024,
+    maxZombies: 20,
+    viewDistance: 60,
+    particleDensity: 0.65,
+    animationDistance: 28,
+    pixelRatio: 1,
+  },
+  high: {
+    shadowMapSize: 2048,
+    maxZombies: 30,
+    viewDistance: 90,
+    particleDensity: 1,
+    animationDistance: 45,
+    pixelRatio: 1.25,
+  },
+  ultra: {
+    shadowMapSize: 4096,
+    maxZombies: 40,
+    viewDistance: 140,
+    particleDensity: 1.35,
+    animationDistance: 70,
+    pixelRatio: 1.5,
+  },
+};
+
+export interface MatchStats {
+  kills: number;
+  damageDealt: number;
+  damageTaken: number;
+  timeAlive: number;
+  round: number;
+  mode: GameModeType;
+}
