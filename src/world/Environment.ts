@@ -4,7 +4,7 @@ import { WorldCollision } from './WorldCollision';
 
 /**
  * World environment.
- * Loads public/models/condo.glb when present; otherwise a courtyard placeholder.
+ * Loads public/models/condo.glb at its native export scale (matches Blender).
  * Characters walk on real mesh geometry via WorldCollision (raycasts).
  */
 export class Environment {
@@ -13,7 +13,10 @@ export class Environment {
 
   /** Half-extent of playable XZ (derived from model). */
   worldBounds = 28;
+  /** Suggested fog/camera far distance for this map. */
+  viewDistance = 120;
   private usingPlaceholder = true;
+  private mapSize = new THREE.Vector3(56, 20, 56);
 
   async init(scene: THREE.Scene): Promise<void> {
     scene.add(this.root);
@@ -28,19 +31,19 @@ export class Environment {
   }
 
   private setupLights(scene: THREE.Scene): void {
-    const hemi = new THREE.HemisphereLight(0xc8d8ff, 0x3a3020, 0.85);
+    const hemi = new THREE.HemisphereLight(0xc8d8ff, 0x3a3020, 0.9);
     scene.add(hemi);
 
     const sun = new THREE.DirectionalLight(0xfff2d6, 1.15);
-    sun.position.set(18, 28, 12);
+    sun.position.set(40, 60, 30);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 1;
-    sun.shadow.camera.far = 120;
-    sun.shadow.camera.left = -50;
-    sun.shadow.camera.right = 50;
-    sun.shadow.camera.top = 50;
-    sun.shadow.camera.bottom = -50;
+    sun.shadow.camera.far = 200;
+    sun.shadow.camera.left = -80;
+    sun.shadow.camera.right = 80;
+    sun.shadow.camera.top = 80;
+    sun.shadow.camera.bottom = -80;
     sun.shadow.bias = -0.0005;
     scene.add(sun);
     this.root.userData.sun = sun;
@@ -61,40 +64,60 @@ export class Environment {
       const model = gltf.scene;
       model.name = 'condo';
 
+      // Prepare every mesh for reliable rendering + raycasts
       model.traverse((c) => {
-        if (c instanceof THREE.Mesh) {
-          c.castShadow = true;
-          c.receiveShadow = true;
-          // Solid geometry for raycasts (skinned not expected on buildings)
-          c.geometry.computeBoundingBox();
-          c.geometry.computeBoundingSphere();
+        if (!(c instanceof THREE.Mesh)) return;
+
+        c.castShadow = true;
+        c.receiveShadow = true;
+
+        // Wrong/stale bounding spheres after export → meshes "pop" out of view
+        c.geometry.computeBoundingBox();
+        c.geometry.computeBoundingSphere();
+        // Expand sphere slightly so aggressive frustum tests don't clip edges
+        if (c.geometry.boundingSphere) {
+          c.geometry.boundingSphere.radius *= 1.15;
         }
+
+        // CAD/export often has thin walls with flipped normals — missing faces in Three
+        const mats = Array.isArray(c.material) ? c.material : [c.material];
+        for (const m of mats) {
+          if (m) {
+            m.side = THREE.DoubleSide;
+            m.needsUpdate = true;
+          }
+        }
+
+        // Static environment: avoid false frustum culls on large/offset meshes
+        c.frustumCulled = false;
       });
 
-      // Optional uniform scale if the export is huge/tiny vs humanoid (~1.8m).
-      // Condo export is ~250 units wide / ~250 tall — treat as meters-ish campus
-      // and fit to a playable footprint without crushing proportions badly.
+      // Keep native Blender/export scale — do NOT crush the map to ~70 units
+      // (that was making humanoids look enormous next to doors/paths).
       this.root.add(model);
       model.updateMatrixWorld(true);
 
       let box = new THREE.Box3().setFromObject(model);
-      const size = box.getSize(new THREE.Vector3());
-      const maxHoriz = Math.max(size.x, size.z);
-
-      // Target ~70m playable width so humanoid scale feels right
-      const targetWidth = 70;
-      if (maxHoriz > 0.01 && (maxHoriz > targetWidth * 1.4 || maxHoriz < targetWidth * 0.35)) {
-        const scale = targetWidth / maxHoriz;
-        model.scale.setScalar(scale);
-        model.updateMatrixWorld(true);
-        box = new THREE.Box3().setFromObject(model);
+      if (box.isEmpty()) {
+        throw new Error('condo.glb produced an empty bounding box');
       }
 
-      // Center XZ on origin; put lowest vertex on y = 0 (fixes floating characters)
+      // Center XZ on origin; put lowest point on y = 0
       const center = box.getCenter(new THREE.Vector3());
       model.position.x += -center.x;
       model.position.z += -center.z;
       model.position.y += -box.min.y;
+      model.updateMatrixWorld(true);
+
+      // Recompute bounds after placement (sphere centers stay correct for culling)
+      model.traverse((c) => {
+        if (c instanceof THREE.Mesh) {
+          c.geometry.computeBoundingSphere();
+          if (c.geometry.boundingSphere) {
+            c.geometry.boundingSphere.radius *= 1.15;
+          }
+        }
+      });
       model.updateMatrixWorld(true);
 
       this.usingPlaceholder = false;
@@ -103,10 +126,11 @@ export class Environment {
       this.applyBoundsFromBox(finalBox);
 
       console.info(
-        '[Environment] condo.glb loaded',
+        '[Environment] condo.glb loaded (native scale)',
         'size=',
         finalBox.getSize(new THREE.Vector3()).toArray().map((n) => n.toFixed(1)),
-        'colliders pending rebuild',
+        'viewDistance=',
+        this.viewDistance.toFixed(0),
       );
       return true;
     } catch (err) {
@@ -116,19 +140,25 @@ export class Environment {
   }
 
   private applyBoundsFromBox(box: THREE.Box3): void {
-    const size = box.getSize(new THREE.Vector3());
-    this.worldBounds = Math.max(size.x, size.z) * 0.5;
+    this.mapSize = box.getSize(new THREE.Vector3());
+    this.worldBounds = Math.max(this.mapSize.x, this.mapSize.z) * 0.5;
+    // Fog/camera must cover the full campus diagonal or distant buildings "disappear"
+    const diagonal = Math.hypot(this.mapSize.x, this.mapSize.z);
+    this.viewDistance = Math.max(120, diagonal * 1.35 + 40);
     this.collision.setBounds(box.min.clone(), box.max.clone());
 
     const sun = this.root.userData.sun as THREE.DirectionalLight | undefined;
     if (sun) {
-      const e = this.worldBounds + 10;
+      const e = this.worldBounds + 20;
+      sun.position.set(e * 0.6, Math.max(40, this.mapSize.y * 1.2), e * 0.45);
       sun.shadow.camera.left = -e;
       sun.shadow.camera.right = e;
       sun.shadow.camera.top = e;
       sun.shadow.camera.bottom = -e;
-      sun.shadow.camera.far = box.max.y + 40;
+      sun.shadow.camera.far = box.max.y + this.worldBounds + 40;
       sun.shadow.camera.updateProjectionMatrix();
+      sun.target.position.set(0, 0, 0);
+      sun.target.updateMatrixWorld();
     }
   }
 
@@ -138,7 +168,6 @@ export class Environment {
     this.root.updateMatrixWorld(true);
     this.root.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
-      // Skip pure helper/visual if tagged
       if (obj.userData.noCollision) return;
       meshes.push(obj);
     });
@@ -153,7 +182,6 @@ export class Environment {
   }
 
   private buildPlaceholder(): void {
-    // Ground
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(this.worldBounds * 2, this.worldBounds * 2),
       new THREE.MeshStandardMaterial({ color: 0x4a5a3a, roughness: 0.95 }),
@@ -211,7 +239,6 @@ export class Environment {
       this.root.add(mesh);
       const win = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.8, b.h * 0.25, b.d + 0.05), accents);
       win.position.set(b.x, b.h * 0.55, b.z);
-      // Windows are decorative — still collide as part of building volume is enough
       win.userData.noCollision = true;
       this.root.add(win);
     }
@@ -250,36 +277,43 @@ export class Environment {
     return this.usingPlaceholder;
   }
 
+  get mapExtent(): THREE.Vector3 {
+    return this.mapSize.clone();
+  }
+
   /** Spawn on real ground, away from `awayFrom`. */
   getRandomSpawn(awayFrom: THREE.Vector3, minDist = 12): THREE.Vector3 {
     const half = this.worldBounds * 0.85;
-    for (let i = 0; i < 40; i++) {
+    const dist = Math.max(minDist, this.worldBounds * 0.08);
+    for (let i = 0; i < 50; i++) {
       const x = (Math.random() - 0.5) * half * 2;
       const z = (Math.random() - 0.5) * half * 2;
       const p = new THREE.Vector3(x, 0, z);
-      if (p.distanceTo(awayFrom) < minDist) continue;
+      if (p.distanceTo(awayFrom) < dist) continue;
       if (this.collision.snapToGround(p)) {
-        // Prefer outdoor ground (not high rooftops): reject if much higher than awayFrom
-        if (p.y > awayFrom.y + 4) continue;
+        if (p.y > awayFrom.y + 6) continue;
         return p;
       }
     }
     const fallback = awayFrom.clone();
-    fallback.x += minDist;
+    fallback.x += dist;
     this.collision.snapToGround(fallback);
     return fallback;
   }
 
   /** Good default player start near map center on walkable ground. */
   getPlayerSpawn(): THREE.Vector3 {
+    const s = Math.max(4, this.worldBounds * 0.06);
     const candidates = [
       new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, 0, 5),
-      new THREE.Vector3(3, 0, 3),
-      new THREE.Vector3(-3, 0, 4),
-      new THREE.Vector3(0, 0, -4),
-      new THREE.Vector3(8, 0, 0),
-      new THREE.Vector3(-8, 0, 0),
+      new THREE.Vector3(0, 0, s),
+      new THREE.Vector3(s, 0, s),
+      new THREE.Vector3(-s, 0, s),
+      new THREE.Vector3(0, 0, -s),
+      new THREE.Vector3(s * 1.5, 0, 0),
+      new THREE.Vector3(-s * 1.5, 0, 0),
+      new THREE.Vector3(s * 2, 0, s),
+      new THREE.Vector3(-s * 2, 0, -s),
     ];
     let best: THREE.Vector3 | null = null;
     let bestY = Infinity;

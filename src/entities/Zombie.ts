@@ -3,6 +3,12 @@ import { createHumanoid } from './HumanoidMesh';
 import type { AnimationSystem } from '../systems/AnimationSystem';
 import type { Player } from './Player';
 import type { WorldCollision } from '../world/WorldCollision';
+import {
+  CHARACTER_HEIGHT,
+  CHARACTER_RADIUS,
+  CHARACTER_SCALE,
+  MOVE_SPEED_SCALE,
+} from '../core/scale';
 
 let nextId = 1;
 
@@ -20,15 +26,15 @@ export class Zombie {
 
   readonly moveSpeed: number;
   readonly damage: number;
-  readonly radius = 0.4;
-  readonly height = 1.8;
-  private attackRange = 1.35;
+  readonly radius = CHARACTER_RADIUS * 1.1;
+  readonly height = CHARACTER_HEIGHT;
+  private attackRange = 1.35 * CHARACTER_SCALE;
   private detectRange = 55;
 
   constructor(anim: AnimationSystem, difficulty = 1) {
     this.id = `zombie_${nextId++}`;
     this.mesh = createHumanoid(false, Math.random());
-    this.moveSpeed = 1.6 + Math.random() * 0.8 + difficulty * 0.15;
+    this.moveSpeed = (1.6 + Math.random() * 0.8 + difficulty * 0.15) * MOVE_SPEED_SCALE;
     this.damage = 8 + difficulty * 1.5;
     this.maxHealth = 80 + difficulty * 12;
     this.health = this.maxHealth;
@@ -97,7 +103,7 @@ export class Zombie {
     collision.moveWithCollision(this.position, delta, {
       radius: this.radius,
       height: this.height,
-      stepHeight: 0.5,
+      stepHeight: this.height * 0.28,
     });
 
     this.mesh.position.copy(this.position);

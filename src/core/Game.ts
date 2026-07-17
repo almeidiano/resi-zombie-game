@@ -77,6 +77,9 @@ export class Game {
     await loader.load((ratio, label) => this.ui.setLoadingProgress(ratio, label));
 
     await this.env.init(this.engine.scene);
+    this.engine.setMapViewDistance(this.env.viewDistance);
+    this.cameraSys.setFar(this.env.viewDistance);
+    this.weather.setMapExtent(this.env.mapExtent);
     this.applyQuality();
     this.weather.apply(this.settings.weather, this.engine);
 

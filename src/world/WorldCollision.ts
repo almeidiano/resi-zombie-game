@@ -9,7 +9,7 @@ export interface MoveParams {
   radius: number;
   height: number;
   /** Max vertical step the character can climb (stairs/curbs). */
-  stepHeight?: number;
+  stepHeight?: number; // defaults scale with character height if omitted
   /** Max slope normal.y considered walkable. */
   minWalkableNormalY?: number;
 }

@@ -4,6 +4,11 @@ import type { Input } from '../core/Input';
 import type { AnimationSystem } from '../systems/AnimationSystem';
 import type { AudioSystem } from '../core/AudioSystem';
 import type { WorldCollision } from '../world/WorldCollision';
+import {
+  CHARACTER_HEIGHT,
+  CHARACTER_RADIUS,
+  MOVE_SPEED_SCALE,
+} from '../core/scale';
 
 export class Player {
   readonly id = 'player';
@@ -19,12 +24,12 @@ export class Player {
   armor = 50;
   maxArmor = 100;
 
-  readonly moveSpeed = 4.2;
-  readonly runSpeed = 7.2;
-  readonly sprintSpeed = 9.0;
+  readonly moveSpeed = 4.2 * MOVE_SPEED_SCALE;
+  readonly runSpeed = 7.2 * MOVE_SPEED_SCALE;
+  readonly sprintSpeed = 9.0 * MOVE_SPEED_SCALE;
 
-  readonly radius = 0.35;
-  readonly height = 1.8;
+  readonly radius = CHARACTER_RADIUS;
+  readonly height = CHARACTER_HEIGHT;
   private footstepTimer = 0;
   private invuln = 0;
   alive = true;
@@ -116,7 +121,7 @@ export class Player {
     collision.moveWithCollision(this.position, delta, {
       radius: this.radius,
       height: this.height,
-      stepHeight: 0.5,
+      stepHeight: this.height * 0.28,
     });
 
     this.mesh.position.copy(this.position);
@@ -149,7 +154,7 @@ export class Player {
   }
 
   get eyePosition(): THREE.Vector3 {
-    return this.position.clone().add(new THREE.Vector3(0, 1.55, 0));
+    return this.position.clone().add(new THREE.Vector3(0, this.height * 0.86, 0));
   }
 
   get forward(): THREE.Vector3 {

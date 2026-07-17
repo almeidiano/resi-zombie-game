@@ -59,15 +59,15 @@ export class CombatSystem {
     dir.z += (Math.random() - 0.5) * 0.02;
     dir.normalize();
 
-    const ray = new THREE.Raycaster(origin, dir, 0.5, 80);
+    const ray = new THREE.Raycaster(origin, dir, 0.2, 120);
     let best: Zombie | null = null;
     let bestDist = Infinity;
 
     for (const z of zombies) {
       if (!z.alive) continue;
-      const center = z.position.clone().add(new THREE.Vector3(0, 0.9, 0));
+      const center = z.position.clone().add(new THREE.Vector3(0, z.height * 0.5, 0));
       const hit = new THREE.Vector3();
-      const sphere = new THREE.Sphere(center, 0.55);
+      const sphere = new THREE.Sphere(center, Math.max(0.35, z.radius * 1.6));
       if (ray.ray.intersectSphere(sphere, hit)) {
         const d = origin.distanceTo(hit);
         if (d < bestDist) {
@@ -80,7 +80,7 @@ export class CombatSystem {
     if (!best) return { kills: 0, damageDealt: 0 };
 
     // Falloff
-    const dmg = player.damage * (bestDist < 15 ? 1 : Math.max(0.45, 1 - (bestDist - 15) / 50));
+    const dmg = player.damage * (bestDist < 20 ? 1 : Math.max(0.45, 1 - (bestDist - 20) / 70));
     const killed = best.takeDamage(dmg);
     audio.playHit();
     if (killed) audio.playZombieDeath();
@@ -107,8 +107,11 @@ export class CombatSystem {
     const mesh = this.smokePool.pop();
     if (!mesh) return;
     const forward = player.forward;
-    mesh.position.copy(player.position).add(new THREE.Vector3(0, 1.35, 0)).add(forward.multiplyScalar(0.7));
-    mesh.scale.setScalar(0.4 + Math.random() * 0.3);
+    mesh.position
+      .copy(player.position)
+      .add(new THREE.Vector3(0, player.height * 0.75, 0))
+      .add(forward.multiplyScalar(0.7 * (player.height / 1.8)));
+    mesh.scale.setScalar((0.4 + Math.random() * 0.3) * (player.height / 1.8));
     mesh.visible = true;
     const mat = mesh.material as THREE.MeshBasicMaterial;
     mat.opacity = 0.55;

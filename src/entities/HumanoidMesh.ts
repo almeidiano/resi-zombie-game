@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CHARACTER_SCALE } from '../core/scale';
 
 export interface HumanoidPalette {
   skin: number;
@@ -155,9 +156,12 @@ export function createHumanoid(isPlayer: boolean, seed = Math.random()): THREE.G
     root.add(shoe);
   }
 
-  // Collision helper
-  root.userData.radius = 0.35;
-  root.userData.height = 1.8;
+  // Fit humanoids to the condo GLB scale (see core/scale.ts)
+  root.scale.setScalar(CHARACTER_SCALE);
+
+  // Collision helper (world units after scale)
+  root.userData.radius = 0.35 * CHARACTER_SCALE;
+  root.userData.height = 1.8 * CHARACTER_SCALE;
 
   return root;
 }

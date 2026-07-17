@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Player } from '../entities/Player';
+import { CHARACTER_SCALE } from '../core/scale';
 
 /**
  * Broadcast / third-person camera: behind and slightly above the player.
@@ -7,18 +8,30 @@ import type { Player } from '../entities/Player';
 export class CameraSystem {
   readonly camera: THREE.PerspectiveCamera;
 
-  private distance = 4.2;
-  private height = 1.85;
-  private lookAhead = 1.2;
+  private distance = 4.2 * CHARACTER_SCALE + 1.8;
+  private height = 1.85 * CHARACTER_SCALE + 0.65;
+  private lookAhead = 1.2 * CHARACTER_SCALE + 0.4;
+  private lookHeight = 1.4 * CHARACTER_SCALE;
   private shake = 0;
   private shakeIntensity = 0;
   private currentPos = new THREE.Vector3();
   private currentLook = new THREE.Vector3();
 
   constructor() {
-    this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 400);
+    this.camera = new THREE.PerspectiveCamera(
+      60,
+      window.innerWidth / window.innerHeight,
+      0.05,
+      800,
+    );
     this.camera.position.set(0, 3, 6);
     window.addEventListener('resize', this.onResize);
+  }
+
+  /** Keep far plane beyond fog so the map is never hard-clipped. */
+  setFar(far: number): void {
+    this.camera.far = Math.max(far * 1.2, 200);
+    this.camera.updateProjectionMatrix();
   }
 
   dispose(): void {
@@ -43,10 +56,9 @@ export class CameraSystem {
 
     const lookTarget = player.position
       .clone()
-      .add(new THREE.Vector3(0, 1.4, 0))
+      .add(new THREE.Vector3(0, this.lookHeight, 0))
       .add(back.clone().multiplyScalar(-this.lookAhead));
 
-    // Smooth follow
     this.currentPos.lerp(targetPos, 1 - Math.exp(-10 * dt));
     this.currentLook.lerp(lookTarget, 1 - Math.exp(-12 * dt));
 
