@@ -8,7 +8,7 @@
  *   < 1  → smaller characters
  *   > 1  → larger characters
  */
-export const CHARACTER_SCALE = 0.05;
+export const CHARACTER_SCALE = 0.5;
 
 /** Approximate unscaled humanoid height in mesh units (before CHARACTER_SCALE). */
 export const HUMANOID_BASE_HEIGHT = 1.8;
