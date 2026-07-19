@@ -45,8 +45,15 @@ export class AudioSystem {
     }
   }
 
-  playGunshot(): void {
-    void this.noiseBurst(0.07, 0.35, 1800, 120, 'highpass');
+  playGunshot(kind: 'pistol' | 'shotgun' | 'smg' = 'pistol'): void {
+    if (kind === 'shotgun') {
+      void this.noiseBurst(0.12, 0.45, 900, 80, 'lowpass');
+      void this.noiseBurst(0.08, 0.3, 1600, 100, 'highpass');
+    } else if (kind === 'smg') {
+      void this.noiseBurst(0.045, 0.22, 2200, 140, 'highpass');
+    } else {
+      void this.noiseBurst(0.07, 0.32, 1800, 120, 'highpass');
+    }
   }
 
   playHit(): void {

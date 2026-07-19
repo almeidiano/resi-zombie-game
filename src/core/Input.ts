@@ -6,9 +6,11 @@ export class Input {
   mouseDY = 0;
   leftDown = false;
   pointerLocked = false;
+  wheelDelta = 0;
 
   private sensitivity = 0.0022;
   private canvas: HTMLCanvasElement;
+  private justPressed = new Set<string>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -18,6 +20,7 @@ export class Input {
     canvas.addEventListener('mousedown', this.onMouseDown);
     window.addEventListener('mouseup', this.onMouseUp);
     window.addEventListener('mousemove', this.onMouseMove);
+    window.addEventListener('wheel', this.onWheel, { passive: true });
     window.addEventListener('blur', this.onBlur);
   }
 
@@ -28,6 +31,7 @@ export class Input {
     this.canvas.removeEventListener('mousedown', this.onMouseDown);
     window.removeEventListener('mouseup', this.onMouseUp);
     window.removeEventListener('mousemove', this.onMouseMove);
+    window.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('blur', this.onBlur);
   }
 
@@ -55,7 +59,25 @@ export class Input {
     return this.keys.has(code);
   }
 
+  /** True only on the frame the key was first pressed. */
+  consumePress(code: string): boolean {
+    if (this.justPressed.has(code)) {
+      this.justPressed.delete(code);
+      return true;
+    }
+    return false;
+  }
+
+  consumeWheel(): number {
+    const w = this.wheelDelta;
+    this.wheelDelta = 0;
+    return w;
+  }
+
   private onKeyDown = (e: KeyboardEvent): void => {
+    if (!this.keys.has(e.code)) {
+      this.justPressed.add(e.code);
+    }
     this.keys.add(e.code);
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
       e.preventDefault();
@@ -64,6 +86,10 @@ export class Input {
 
   private onKeyUp = (e: KeyboardEvent): void => {
     this.keys.delete(e.code);
+  };
+
+  private onWheel = (e: WheelEvent): void => {
+    this.wheelDelta += e.deltaY;
   };
 
   private onPointerLock = (): void => {
