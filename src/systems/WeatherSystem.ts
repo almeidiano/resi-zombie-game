@@ -32,25 +32,21 @@ export class WeatherSystem {
     if (this.current !== 'clear') this.apply(this.current);
   }
 
-  apply(weather: WeatherType, engine?: Engine): void {
+  apply(weather: WeatherType, _engine?: Engine): void {
     this.clearParticles();
     this.current = weather;
     this.traction = weather === 'snow' ? 0.72 : 1;
 
-    const far = engine?.effectiveViewDistance() ?? 200;
-    const near = far * 0.35;
-
+    // Sky/fog colors are driven by DayNightSystem; weather only adds particles + snow sheet.
     if (weather === 'rain') {
       this.rain = this.createParticles(0x99bbdd, 0.06, 3500 * this.particleDensity, true);
       this.scene.add(this.rain);
-      engine?.setBackground(0x5a6a78, near, far);
+      this.clearSnowTint();
     } else if (weather === 'snow') {
       this.snow = this.createParticles(0xffffff, 0.1, 2200 * this.particleDensity, false);
       this.scene.add(this.snow);
-      engine?.setBackground(0xb8c4d0, near, far);
       this.addSnowGroundTint();
     } else {
-      engine?.setBackground(0x87a0b8, near, far);
       this.clearSnowTint();
     }
   }

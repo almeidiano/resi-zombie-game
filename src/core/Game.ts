@@ -16,6 +16,7 @@ import { AnimationSystem } from '../systems/AnimationSystem';
 import { CameraSystem } from '../systems/CameraSystem';
 import { CombatSystem } from '../systems/CombatSystem';
 import { WeatherSystem } from '../systems/WeatherSystem';
+import { DayNightSystem } from '../systems/DayNightSystem';
 import { LODSystem } from '../systems/LODSystem';
 import { ArcadeMode, TraditionalMode, type GameMode } from '../modes/GameMode';
 import { UIManager } from '../ui/UIManager';
@@ -28,6 +29,7 @@ export class Game {
   private cameraSys = new CameraSystem();
   private combat: CombatSystem;
   private weather: WeatherSystem;
+  private dayNight = new DayNightSystem();
   private lod = new LODSystem();
   private env = new Environment();
   private ui: UIManager;
@@ -42,6 +44,8 @@ export class Game {
     weather: 'clear',
     volume: 0.7,
     quality: 'medium',
+    dayNight: 'cycle',
+    viewMode: 'third',
   };
 
   private stats: MatchStats = {
@@ -80,6 +84,9 @@ export class Game {
     this.engine.setMapViewDistance(this.env.viewDistance);
     this.cameraSys.setFar(this.env.viewDistance);
     this.weather.setMapExtent(this.env.mapExtent);
+    this.dayNight.ensureStars(this.engine.scene, this.env.worldBounds);
+    this.dayNight.setPreset(this.settings.dayNight);
+    this.cameraSys.setMode(this.settings.viewMode);
     this.applyQuality();
     this.weather.apply(this.settings.weather, this.engine);
 
@@ -95,8 +102,14 @@ export class Game {
     this.settings = { ...this.settings, ...partial };
     if (partial.volume !== undefined) this.audio.setVolume(partial.volume);
     if (partial.quality !== undefined) this.applyQuality();
-    if (partial.weather !== undefined && this.state !== 'playing') {
+    if (partial.weather !== undefined) {
       this.weather.apply(partial.weather, this.engine);
+    }
+    if (partial.dayNight !== undefined) {
+      this.dayNight.setPreset(partial.dayNight);
+    }
+    if (partial.viewMode !== undefined) {
+      this.cameraSys.setMode(partial.viewMode);
     }
   }
 
@@ -111,6 +124,8 @@ export class Game {
     const menu = this.ui.getMenuSettings();
     this.settings.playerName = menu.playerName;
     this.settings.weather = menu.weather;
+    this.settings.dayNight = menu.dayNight;
+    this.settings.viewMode = menu.viewMode;
 
     await this.audio.ensure();
     this.audio.setVolume(this.settings.volume);
@@ -122,12 +137,14 @@ export class Game {
 
     const spawn = this.env.getPlayerSpawn();
     this.player.reset(spawn);
-    this.player.mesh.visible = true;
     this.anim.setState(this.player.id, 'idle', 0);
     if (!this.player.mesh.parent) {
       this.engine.scene.add(this.player.mesh);
     }
 
+    this.dayNight.setPreset(this.settings.dayNight);
+    this.cameraSys.setMode(this.settings.viewMode);
+    this.player.mesh.visible = this.settings.viewMode === 'third';
     this.weather.apply(this.settings.weather, this.engine);
     this.stats = {
       kills: 0,
@@ -187,9 +204,17 @@ export class Game {
 
     if (this.state === 'playing' && this.mode) {
       this.updatePlaying(dt);
+    } else {
+      // Animate day/night on menu too
+      this.dayNight.update(
+        dt,
+        this.engine,
+        this.env,
+        this.settings.weather,
+        this.cameraSys.camera.position,
+      );
     }
 
-    // Always render scene (menu shows background world)
     this.cameraSys.update(dt, this.player);
     this.engine.renderer.render(this.engine.scene, this.cameraSys.camera);
   }
@@ -208,7 +233,35 @@ export class Game {
     const q = QUALITY_PROFILES[this.settings.quality];
     const speedMul = this.weather.traction;
 
-    this.player.update(dt, this.input, this.anim, this.audio, speedMul, this.env.collision);
+    // View toggle
+    if (this.input.consumePress('KeyV')) {
+      const mode = this.cameraSys.toggleMode();
+      this.settings.viewMode = mode;
+    }
+
+    // Weapons: 1 / 2 / 3 / scroll
+    if (this.input.consumePress('Digit1') || this.input.consumePress('Numpad1')) {
+      this.player.setWeapon('pistol');
+    }
+    if (this.input.consumePress('Digit2') || this.input.consumePress('Numpad2')) {
+      this.player.setWeapon('shotgun');
+    }
+    if (this.input.consumePress('Digit3') || this.input.consumePress('Numpad3')) {
+      this.player.setWeapon('smg');
+    }
+    const wheel = this.input.consumeWheel();
+    if (wheel > 20) this.player.cycleWeapon(1);
+    else if (wheel < -20) this.player.cycleWeapon(-1);
+
+    this.player.update(
+      dt,
+      this.input,
+      this.anim,
+      this.audio,
+      speedMul,
+      this.env.collision,
+      this.cameraSys.mode,
+    );
 
     // Combat
     if (this.input.leftDown && this.input.pointerLocked) {
@@ -223,7 +276,9 @@ export class Game {
       if (result.kills > 0) {
         this.stats.kills += result.kills;
         this.mode.onKill();
-        this.ui.pushKill(`${this.settings.playerName} eliminou um zumbi`);
+        this.ui.pushKill(
+          `${this.settings.playerName} eliminou um zumbi (${this.player.weapon.name})`,
+        );
       }
     }
     this.combat.update(dt);
@@ -260,13 +315,27 @@ export class Game {
     );
     this.anim.update(dt, visible, animated);
 
-    // Weather
+    // Weather + day/night
     this.weather.update(dt, this.cameraSys.camera.position);
+    this.dayNight.update(
+      dt,
+      this.engine,
+      this.env,
+      this.settings.weather,
+      this.cameraSys.camera.position,
+    );
 
     // Stats / HUD
     this.stats.timeAlive = this.mode.getElapsed();
     this.stats.round = this.mode.getRound();
-    this.ui.updateHUD(this.player, this.mode.getElapsed(), this.mode.getHudInfo());
+    this.ui.updateHUD(
+      this.player,
+      this.mode.getElapsed(),
+      this.mode.getHudInfo(),
+      this.dayNight.getClockLabel(),
+      this.dayNight.getPhaseLabel(),
+      this.cameraSys.mode,
+    );
     this.ui.updateMinimap(this.player, this.zombies, this.env.worldBounds);
 
     if (!this.player.alive) {

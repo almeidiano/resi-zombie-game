@@ -9,6 +9,13 @@ import {
   CHARACTER_RADIUS,
   MOVE_SPEED_SCALE,
 } from '../core/scale';
+import {
+  WEAPONS,
+  WEAPON_ORDER,
+  type WeaponDef,
+  type WeaponId,
+} from '../weapons/WeaponDefs';
+import type { CameraViewMode } from '../systems/CameraSystem';
 
 export class Player {
   readonly id = 'player';
@@ -34,18 +41,56 @@ export class Player {
   private invuln = 0;
   alive = true;
 
-  // Weapon
-  ammoInMag = 30;
-  magSize = 30;
+  /** Active weapon loadout (infinite reserve, reloads mag instantly when empty). */
+  private weaponId: WeaponId = 'pistol';
+  private mags: Record<WeaponId, number> = {
+    pistol: WEAPONS.pistol.magSize,
+    shotgun: WEAPONS.shotgun.magSize,
+    smg: WEAPONS.smg.magSize,
+  };
   fireCooldown = 0;
-  readonly fireRate = 0.12;
-  readonly damage = 28;
   muzzleFlash = 0;
+  /** Semi-auto: require mouse release between shots. */
+  private fireReleased = true;
 
   constructor(anim: AnimationSystem) {
     this.mesh = createHumanoid(true);
     this.mesh.position.copy(this.position);
     anim.register(this.id, this.mesh);
+  }
+
+  get weapon(): WeaponDef {
+    return WEAPONS[this.weaponId];
+  }
+
+  get weaponKey(): WeaponId {
+    return this.weaponId;
+  }
+
+  get ammoInMag(): number {
+    return this.mags[this.weaponId];
+  }
+
+  get magSize(): number {
+    return this.weapon.magSize;
+  }
+
+  /** @deprecated use weapon.damage — kept for any external reads */
+  get damage(): number {
+    return this.weapon.damage;
+  }
+
+  setWeapon(id: WeaponId): void {
+    if (this.weaponId === id) return;
+    this.weaponId = id;
+    this.fireCooldown = 0.12;
+    this.fireReleased = true;
+  }
+
+  cycleWeapon(dir: 1 | -1): void {
+    const i = WEAPON_ORDER.indexOf(this.weaponId);
+    const next = (i + dir + WEAPON_ORDER.length) % WEAPON_ORDER.length;
+    this.setWeapon(WEAPON_ORDER[next]);
   }
 
   reset(spawn: THREE.Vector3): void {
@@ -56,8 +101,15 @@ export class Player {
     this.alive = true;
     this.yaw = 0;
     this.pitch = 0;
-    this.ammoInMag = this.magSize;
+    this.weaponId = 'pistol';
+    this.mags = {
+      pistol: WEAPONS.pistol.magSize,
+      shotgun: WEAPONS.shotgun.magSize,
+      smg: WEAPONS.smg.magSize,
+    };
     this.fireCooldown = 0;
+    this.muzzleFlash = 0;
+    this.fireReleased = true;
     this.invuln = 0;
     this.mesh.visible = true;
     this.mesh.rotation.set(0, 0, 0);
@@ -71,6 +123,7 @@ export class Player {
     audio: AudioSystem,
     speedMul: number,
     collision: WorldCollision,
+    viewMode: CameraViewMode,
   ): void {
     if (!this.alive) return;
 
@@ -78,9 +131,13 @@ export class Player {
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     this.muzzleFlash = Math.max(0, this.muzzleFlash - dt);
 
+    if (!input.leftDown) this.fireReleased = true;
+
     const { dx, dy } = input.consumeMouseDelta();
     this.yaw -= dx;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - dy, -0.45, 0.55);
+    // First person: full look pitch; third person: limited
+    const pitchLimit = viewMode === 'first' ? 1.35 : 0.55;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy, -pitchLimit, pitchLimit);
 
     let ix = 0;
     let iz = 0;
@@ -130,9 +187,21 @@ export class Player {
 
   tryShoot(): boolean {
     if (!this.alive || this.fireCooldown > 0) return false;
-    this.fireCooldown = this.fireRate;
+
+    const w = this.weapon;
+    if (!w.automatic && !this.fireReleased) return false;
+
+    if (this.mags[this.weaponId] <= 0) {
+      // Instant reload for arcade
+      this.mags[this.weaponId] = w.magSize;
+      this.fireCooldown = 0.45;
+      return false;
+    }
+
+    this.fireCooldown = w.fireRate;
     this.muzzleFlash = 0.05;
-    this.ammoInMag = (this.ammoInMag - 1 + this.magSize) % this.magSize || this.magSize;
+    this.mags[this.weaponId] -= 1;
+    this.fireReleased = false;
     return true;
   }
 
@@ -154,10 +223,14 @@ export class Player {
   }
 
   get eyePosition(): THREE.Vector3 {
-    return this.position.clone().add(new THREE.Vector3(0, this.height * 0.86, 0));
+    return this.position.clone().add(new THREE.Vector3(0, this.height * 0.92, 0));
   }
 
   get forward(): THREE.Vector3 {
-    return new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    return new THREE.Vector3(
+      -Math.sin(this.yaw) * Math.cos(this.pitch),
+      Math.sin(this.pitch),
+      -Math.cos(this.yaw) * Math.cos(this.pitch),
+    );
   }
 }

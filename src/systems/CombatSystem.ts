@@ -3,6 +3,7 @@ import type { Player } from '../entities/Player';
 import type { Zombie } from '../entities/Zombie';
 import type { CameraSystem } from './CameraSystem';
 import type { AudioSystem } from '../core/AudioSystem';
+import type { WeaponDef } from '../weapons/WeaponDefs';
 
 export interface CombatResult {
   kills: number;
@@ -10,12 +11,12 @@ export interface CombatResult {
 }
 
 /**
- * Hitscan from camera center with small spread; muzzle smoke particle burst.
+ * Hitscan combat using the active weapon (pellets, spread, falloff).
  */
 export class CombatSystem {
   private smokePool: THREE.Mesh[] = [];
   private activeSmoke: { mesh: THREE.Mesh; life: number }[] = [];
-  private readonly maxSmoke = 24;
+  private readonly maxSmoke = 32;
   private scene: THREE.Scene;
 
   constructor(scene: THREE.Scene) {
@@ -44,47 +45,52 @@ export class CombatSystem {
   ): CombatResult {
     if (!player.tryShoot()) return { kills: 0, damageDealt: 0 };
 
-    audio.playGunshot();
-    cameraSys.addShake(0.08, 0.1);
-    this.spawnMuzzleSmoke(player);
+    const weapon = player.weapon;
+    audio.playGunshot(weapon.id);
+    cameraSys.addShake(weapon.shake, 0.08 + weapon.shake * 0.4);
+    this.spawnMuzzleSmoke(player, weapon);
 
     const origin = new THREE.Vector3();
     camera.getWorldPosition(origin);
-    const dir = new THREE.Vector3();
-    camera.getWorldDirection(dir);
+    const baseDir = new THREE.Vector3();
+    camera.getWorldDirection(baseDir);
 
-    // Slight spread
-    dir.x += (Math.random() - 0.5) * 0.02;
-    dir.y += (Math.random() - 0.5) * 0.02;
-    dir.z += (Math.random() - 0.5) * 0.02;
-    dir.normalize();
+    let kills = 0;
+    let damageDealt = 0;
+    const damaged = new Map<string, { z: Zombie; dmg: number }>();
 
-    const ray = new THREE.Raycaster(origin, dir, 0.2, 120);
-    let best: Zombie | null = null;
-    let bestDist = Infinity;
+    for (let p = 0; p < weapon.pellets; p++) {
+      const dir = baseDir.clone();
+      dir.x += (Math.random() - 0.5) * 2 * weapon.spread;
+      dir.y += (Math.random() - 0.5) * 2 * weapon.spread;
+      dir.z += (Math.random() - 0.5) * 2 * weapon.spread;
+      dir.normalize();
 
-    for (const z of zombies) {
-      if (!z.alive) continue;
-      const center = z.position.clone().add(new THREE.Vector3(0, z.height * 0.5, 0));
-      const hit = new THREE.Vector3();
-      const sphere = new THREE.Sphere(center, Math.max(0.35, z.radius * 1.6));
-      if (ray.ray.intersectSphere(sphere, hit)) {
-        const d = origin.distanceTo(hit);
-        if (d < bestDist) {
-          bestDist = d;
-          best = z;
-        }
+      const hit = this.hitscanZombie(origin, dir, weapon.range, zombies);
+      if (!hit) continue;
+
+      let mult = 1;
+      if (hit.dist > weapon.falloffStart) {
+        const t = (hit.dist - weapon.falloffStart) / Math.max(0.01, weapon.falloffEnd - weapon.falloffStart);
+        mult = THREE.MathUtils.lerp(1, weapon.falloffMin, THREE.MathUtils.clamp(t, 0, 1));
+      }
+      const dmg = weapon.damage * mult;
+      const prev = damaged.get(hit.zombie.id);
+      if (prev) prev.dmg += dmg;
+      else damaged.set(hit.zombie.id, { z: hit.zombie, dmg });
+    }
+
+    for (const { z, dmg } of damaged.values()) {
+      damageDealt += dmg;
+      const killed = z.takeDamage(dmg);
+      audio.playHit();
+      if (killed) {
+        kills += 1;
+        audio.playZombieDeath();
       }
     }
 
-    if (!best) return { kills: 0, damageDealt: 0 };
-
-    // Falloff
-    const dmg = player.damage * (bestDist < 20 ? 1 : Math.max(0.45, 1 - (bestDist - 20) / 70));
-    const killed = best.takeDamage(dmg);
-    audio.playHit();
-    if (killed) audio.playZombieDeath();
-    return { kills: killed ? 1 : 0, damageDealt: dmg };
+    return { kills, damageDealt };
   }
 
   update(dt: number): void {
@@ -103,18 +109,56 @@ export class CombatSystem {
     }
   }
 
-  private spawnMuzzleSmoke(player: Player): void {
-    const mesh = this.smokePool.pop();
-    if (!mesh) return;
-    const forward = player.forward;
-    mesh.position
-      .copy(player.position)
-      .add(new THREE.Vector3(0, player.height * 0.75, 0))
-      .add(forward.multiplyScalar(0.7 * (player.height / 1.8)));
-    mesh.scale.setScalar((0.4 + Math.random() * 0.3) * (player.height / 1.8));
-    mesh.visible = true;
-    const mat = mesh.material as THREE.MeshBasicMaterial;
-    mat.opacity = 0.55;
-    this.activeSmoke.push({ mesh, life: 0.35 });
+  private hitscanZombie(
+    origin: THREE.Vector3,
+    dir: THREE.Vector3,
+    range: number,
+    zombies: Zombie[],
+  ): { zombie: Zombie; dist: number } | null {
+    const ray = new THREE.Ray(origin, dir);
+    let best: Zombie | null = null;
+    let bestDist = Infinity;
+
+    for (const z of zombies) {
+      if (!z.alive) continue;
+      const center = z.position.clone().add(new THREE.Vector3(0, z.height * 0.5, 0));
+      const hit = new THREE.Vector3();
+      const sphere = new THREE.Sphere(center, Math.max(0.3, z.radius * 1.6));
+      if (ray.intersectSphere(sphere, hit)) {
+        const d = origin.distanceTo(hit);
+        if (d <= range && d < bestDist) {
+          bestDist = d;
+          best = z;
+        }
+      }
+    }
+
+    return best ? { zombie: best, dist: bestDist } : null;
+  }
+
+  private spawnMuzzleSmoke(player: Player, weapon: WeaponDef): void {
+    const count = weapon.pellets > 1 ? 3 : 1;
+    for (let i = 0; i < count; i++) {
+      const mesh = this.smokePool.pop();
+      if (!mesh) return;
+      const forward = player.forward;
+      const scale = (player.height / 1.8) * weapon.muzzleScale;
+      mesh.position
+        .copy(player.position)
+        .add(new THREE.Vector3(0, player.height * 0.75, 0))
+        .add(forward.multiplyScalar(0.55 * scale))
+        .add(
+          new THREE.Vector3(
+            (Math.random() - 0.5) * 0.15,
+            (Math.random() - 0.5) * 0.1,
+            (Math.random() - 0.5) * 0.15,
+          ),
+        );
+      mesh.scale.setScalar((0.35 + Math.random() * 0.35) * scale);
+      mesh.visible = true;
+      const mat = mesh.material as THREE.MeshBasicMaterial;
+      mat.opacity = 0.55;
+      this.activeSmoke.push({ mesh, life: 0.28 + Math.random() * 0.12 });
+    }
   }
 }

@@ -1,7 +1,16 @@
-import type { GameSettings, GameState, MatchStats, QualityLevel, WeatherType } from '../core/types';
+import type {
+  CameraViewMode,
+  DayNightPreset,
+  GameSettings,
+  GameState,
+  MatchStats,
+  QualityLevel,
+  WeatherType,
+} from '../core/types';
 import type { Player } from '../entities/Player';
 import type { Zombie } from '../entities/Zombie';
 import type { ModeHudInfo } from '../modes/GameMode';
+import type { WeaponId } from '../weapons/WeaponDefs';
 
 export interface UICallbacks {
   onStartArcade: () => void;
@@ -35,12 +44,17 @@ export class UIManager {
   private timer = $('timer');
   private modeInfo = $('mode-info');
   private ammoText = $('ammo-text');
+  private weaponName = $('weapon-name');
   private playerNameDisplay = $('player-name-display');
   private minimap = $('minimap') as HTMLCanvasElement;
   private minimapCtx = this.minimap.getContext('2d')!;
   private killFeed = $('kill-feed');
   private gameoverTitle = $('gameover-title');
   private gameoverStats = $('gameover-stats');
+  private clockTime = $('clock-time');
+  private clockPhase = $('clock-phase');
+  private viewModeHint = $('view-mode-hint');
+  private weaponSlots = document.querySelectorAll<HTMLElement>('.weapon-slot');
 
   private optionsReturn: GameState = 'menu';
   private cbs: UICallbacks;
@@ -82,6 +96,16 @@ export class UIManager {
     const weather = $('weather-select') as HTMLSelectElement;
     weather.addEventListener('change', () => {
       this.cbs.onSettingsChange({ weather: weather.value as WeatherType });
+    });
+
+    const dayNight = $('daynight-select') as HTMLSelectElement;
+    dayNight.addEventListener('change', () => {
+      this.cbs.onSettingsChange({ dayNight: dayNight.value as DayNightPreset });
+    });
+
+    const viewMode = $('viewmode-select') as HTMLSelectElement;
+    viewMode.addEventListener('change', () => {
+      this.cbs.onSettingsChange({ viewMode: viewMode.value as CameraViewMode });
     });
 
     const name = $('player-name') as HTMLInputElement;
@@ -134,13 +158,21 @@ export class UIManager {
     `;
   }
 
-  updateHUD(player: Player, elapsed: number, modeInfo: ModeHudInfo): void {
+  updateHUD(
+    player: Player,
+    elapsed: number,
+    modeInfo: ModeHudInfo,
+    clock: string,
+    phase: string,
+    viewMode: CameraViewMode,
+  ): void {
     const hp = player.health / player.maxHealth;
     const ar = player.armor / player.maxArmor;
     this.healthBar.style.transform = `scaleX(${Math.max(0, hp)})`;
     this.armorBar.style.transform = `scaleX(${Math.max(0, ar)})`;
     this.healthText.textContent = String(Math.ceil(player.health));
     this.armorText.textContent = String(Math.ceil(player.armor));
+    this.weaponName.textContent = player.weapon.name;
     this.ammoText.textContent = `${player.ammoInMag} / ∞`;
 
     const m = Math.floor(elapsed / 60);
@@ -149,6 +181,19 @@ export class UIManager {
     this.modeInfo.textContent = modeInfo.secondary
       ? `${modeInfo.line} — ${modeInfo.secondary}`
       : modeInfo.line;
+
+    this.clockTime.textContent = clock;
+    this.clockPhase.textContent = phase;
+    this.viewModeHint.textContent =
+      viewMode === 'first' ? '1ª pessoa · V' : '3ª pessoa · V';
+
+    this.updateWeaponSlots(player.weaponKey);
+  }
+
+  updateWeaponSlots(active: WeaponId): void {
+    this.weaponSlots.forEach((slot) => {
+      slot.classList.toggle('active', slot.dataset.weapon === active);
+    });
   }
 
   updateMinimap(player: Player, zombies: Zombie[], worldBounds: number): void {
@@ -157,7 +202,6 @@ export class UIManager {
     const h = this.minimap.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Background grid
     ctx.fillStyle = 'rgba(10, 16, 24, 0.85)';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = 'rgba(100, 140, 180, 0.15)';
@@ -195,7 +239,6 @@ export class UIManager {
     ctx.arc(pp.x, pp.y, 5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Facing
     ctx.strokeStyle = '#3ecf8e';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -215,10 +258,12 @@ export class UIManager {
     }
   }
 
-  getMenuSettings(): Pick<GameSettings, 'playerName' | 'weather'> {
+  getMenuSettings(): Pick<GameSettings, 'playerName' | 'weather' | 'dayNight' | 'viewMode'> {
     const name = ($('player-name') as HTMLInputElement).value.trim() || 'Survivor';
     const weather = ($('weather-select') as HTMLSelectElement).value as WeatherType;
-    return { playerName: name, weather };
+    const dayNight = ($('daynight-select') as HTMLSelectElement).value as DayNightPreset;
+    const viewMode = ($('viewmode-select') as HTMLSelectElement).value as CameraViewMode;
+    return { playerName: name, weather, dayNight, viewMode };
   }
 
   private showOnly(which: 'loading' | 'menu' | 'hud'): void {

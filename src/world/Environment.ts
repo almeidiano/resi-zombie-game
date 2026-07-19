@@ -15,6 +15,8 @@ export class Environment {
   worldBounds = 28;
   /** Suggested fog/camera far distance for this map. */
   viewDistance = 120;
+  sun: THREE.DirectionalLight | null = null;
+  hemi: THREE.HemisphereLight | null = null;
   private usingPlaceholder = true;
   private mapSize = new THREE.Vector3(56, 20, 56);
 
@@ -31,30 +33,30 @@ export class Environment {
   }
 
   private setupLights(scene: THREE.Scene): void {
-    const hemi = new THREE.HemisphereLight(0xc8d8ff, 0x3a3020, 0.9);
-    scene.add(hemi);
+    this.hemi = new THREE.HemisphereLight(0xc8d8ff, 0x3a3020, 0.9);
+    scene.add(this.hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff2d6, 1.15);
-    sun.position.set(40, 60, 30);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.near = 1;
-    sun.shadow.camera.far = 200;
-    sun.shadow.camera.left = -80;
-    sun.shadow.camera.right = 80;
-    sun.shadow.camera.top = 80;
-    sun.shadow.camera.bottom = -80;
-    sun.shadow.bias = -0.0005;
-    scene.add(sun);
-    this.root.userData.sun = sun;
+    this.sun = new THREE.DirectionalLight(0xfff2d6, 1.15);
+    this.sun.position.set(40, 60, 30);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.camera.near = 1;
+    this.sun.shadow.camera.far = 200;
+    this.sun.shadow.camera.left = -80;
+    this.sun.shadow.camera.right = 80;
+    this.sun.shadow.camera.top = 80;
+    this.sun.shadow.camera.bottom = -80;
+    this.sun.shadow.bias = -0.0005;
+    scene.add(this.sun);
+    scene.add(this.sun.target);
+    this.root.userData.sun = this.sun;
   }
 
   applyShadowQuality(mapSize: number): void {
-    const sun = this.root.userData.sun as THREE.DirectionalLight | undefined;
-    if (!sun) return;
-    sun.shadow.mapSize.set(mapSize, mapSize);
-    sun.shadow.map?.dispose();
-    sun.shadow.map = null;
+    if (!this.sun) return;
+    this.sun.shadow.mapSize.set(mapSize, mapSize);
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
   }
 
   private async tryLoadCondo(): Promise<boolean> {
@@ -147,18 +149,17 @@ export class Environment {
     this.viewDistance = Math.max(120, diagonal * 1.35 + 40);
     this.collision.setBounds(box.min.clone(), box.max.clone());
 
-    const sun = this.root.userData.sun as THREE.DirectionalLight | undefined;
-    if (sun) {
+    if (this.sun) {
       const e = this.worldBounds + 20;
-      sun.position.set(e * 0.6, Math.max(40, this.mapSize.y * 1.2), e * 0.45);
-      sun.shadow.camera.left = -e;
-      sun.shadow.camera.right = e;
-      sun.shadow.camera.top = e;
-      sun.shadow.camera.bottom = -e;
-      sun.shadow.camera.far = box.max.y + this.worldBounds + 40;
-      sun.shadow.camera.updateProjectionMatrix();
-      sun.target.position.set(0, 0, 0);
-      sun.target.updateMatrixWorld();
+      this.sun.position.set(e * 0.6, Math.max(40, this.mapSize.y * 1.2), e * 0.45);
+      this.sun.shadow.camera.left = -e;
+      this.sun.shadow.camera.right = e;
+      this.sun.shadow.camera.top = e;
+      this.sun.shadow.camera.bottom = -e;
+      this.sun.shadow.camera.far = box.max.y + this.worldBounds + 40;
+      this.sun.shadow.camera.updateProjectionMatrix();
+      this.sun.target.position.set(0, 0, 0);
+      this.sun.target.updateMatrixWorld();
     }
   }
 

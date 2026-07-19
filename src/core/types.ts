@@ -2,6 +2,8 @@ export type WeatherType = 'clear' | 'rain' | 'snow';
 export type GameModeType = 'arcade' | 'traditional';
 export type QualityLevel = 'low' | 'medium' | 'high' | 'ultra';
 export type GameState = 'loading' | 'menu' | 'playing' | 'paused' | 'gameover';
+export type DayNightPreset = 'cycle' | 'dawn' | 'day' | 'dusk' | 'night';
+export type CameraViewMode = 'third' | 'first';
 
 export interface QualitySettings {
   shadowMapSize: number;
@@ -17,6 +19,8 @@ export interface GameSettings {
   weather: WeatherType;
   volume: number;
   quality: QualityLevel;
+  dayNight: DayNightPreset;
+  viewMode: CameraViewMode;
 }
 
 export interface QualityProfile {
