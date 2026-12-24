@@ -3,15 +3,17 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "engines": { "node": ">=22.18" },
   "scripts": {
     "start": "vite --open",
     "dev": "vite --open",
     "build": "vite build",
     "preview": "vite preview --open",
-    "server": "node --watch server/index.js",
-    "test": "node --test test/*.test.js",
-    "build:server": "vite build -c vite.server.config.js",
-    "loadtest": "node scripts/loadtest.js"
+    "server": "node --watch server/index.ts",
+    "test": "node --test test/*.test.ts",
+    "build:server": "vite build -c vite.server.config.ts",
+    "loadtest": "node scripts/loadtest.ts",
+    "typecheck": "tsc -b"
   },
   "dependencies": {
     "three": "^0.188.0",
@@ -19,6 +21,10 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/three": "^0.188.0",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.1.2",
     "vite": "^8.4.5"
   }
 }

@@ -2,7 +2,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MAP_OFFSET, MAP_SCALE } from '../src/sim/collision.js';
+import { MAP_OFFSET, MAP_SCALE } from '../src/sim/collision.ts';
 // Vista do alto (x para a direita, z para baixo), em metros. ?x=&z=&s=&f=arquivo&h=altura de corte
 const q = new URLSearchParams(location.search), n = (k, d) => +(q.get(k) ?? d);
 const W = innerWidth, H = innerHeight, s = n('s', 110), x = n('x', 0), z = n('z', 0);
