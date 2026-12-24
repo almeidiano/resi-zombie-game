@@ -165,7 +165,7 @@ export class Hud {
   }
 
   #drawMap() {
-    const g = this.map, S = this.mapSize, { player, live: { zombies, pickups }, online, world } = this.game;
+    const g = this.map, S = this.mapSize, { player, live: { zombies, pickups }, online, world, daylight } = this.game;
     const m = world.minimap, k = S / 2 / MAP_RADIUS;
     g.save();
     g.clearRect(0, 0, S, S);
@@ -175,7 +175,7 @@ export class Hud {
     g.rotate(player.yaw);
     g.scale(k, k);
     g.translate(-player.pos.x, -player.pos.z);
-    g.globalAlpha = 0.62;
+    g.globalAlpha = daylight.map;
     g.drawImage(m.canvas, m.x0, m.z0, m.span, m.span);
     g.globalAlpha = 1;
     const dot = (x: number, z: number, r: number, color: string) => {
