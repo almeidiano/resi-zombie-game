@@ -7,9 +7,11 @@ export const WEAPONS = {
   smg: { name: 'SMG', damage: 21, pellets: 1, mag: 32, reserve: 0, max: 256, rate: 0.078, auto: true, reload: 1.8, spread: 0.029, bloom: 0.007, kick: 0.32, push: 0.7, range: 90 },
 };
 export const ORDER = ['pistol', 'shotgun', 'smg'];
-/** Ammunition handed out: 'ammo' is one box on the ground, 'wave' is for clearing a wave. */
+/** Ammunition handed out: a drop on the ground is for one weapon, 'wave' is for clearing a wave. */
 export const SUPPLIES = {
-  ammo: { shotgun: 8, smg: 32, pistol: 16 },
+  shotgun: { shotgun: 8 },
+  smg: { smg: 32 },
+  pistol: { pistol: 16 },
   wave: { shotgun: 6, smg: 32, pistol: 16 },
 };
 const ROUNDS = { shotgun: 'shells', smg: 'SMG rounds', pistol: 'pistol rounds' };

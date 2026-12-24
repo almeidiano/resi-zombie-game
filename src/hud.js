@@ -147,7 +147,7 @@ export class Hud {
       g.fillStyle = color; g.beginPath(); g.arc(player.pos.x + dx, player.pos.z + dz, r, 0, 7); g.fill();
       g.lineWidth = 0.35; g.strokeStyle = '#0b1018'; g.stroke();
     };
-    for (const p of pickups.list) dot(p.x, p.z, 1.1, p.kind === 'ammo' ? '#ffe08a' : '#ffffff');
+    for (const p of pickups.list) dot(p.x, p.z, 1.1, p.kind === 'med' ? '#ffffff' : '#ffe08a');
     if (online) for (const m of online.team.values()) if (m.alive) dot(m.pos.x, m.pos.z, 1.8, colorOf(m.id));
     for (const z of zombies) if (z.state !== 'dead') dot(z.pos.x, z.pos.z, z.type === 'bloater' ? 2.2 : 1.5, DOT[z.type]);
     g.restore();
