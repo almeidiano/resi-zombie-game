@@ -4,7 +4,7 @@ import type { Player } from './player.ts';
 import type { GameEvent } from './sim/host.ts';
 import type { ZombieType } from './sim/types.ts';
 import { clamp, type Triple } from './sim/util.ts';
-import { describeSupply } from './sim/weapons.ts';
+import { GRENADE, describeGrenades, describeSupply } from './sim/weapons.ts';
 
 export const BLOOD: Record<ZombieType, string> = { walker: '#7a1512', runner: '#a3201a', bloater: '#8fb52a', flyer: '#7d1f48', brute: '#7a1512' };
 const HINTS: Partial<Record<number, string>> = { 1: 'Walkers: slow, and they claw up close', 2: 'Leapers: they crouch, then pounce', 3: 'Bloaters: dodge the acid, jump the slam', 5: 'Harpies: when one shrieks above you, move' };
@@ -68,13 +68,18 @@ export function playEvent(game: Game, ev: GameEvent) {
       audio.crash(_p);
       jolt(player, ev.p, 0.6, 12);
       break;
+    case 'boom':
+      fx.explosion(at(ev.p));
+      audio.boom(at(ev.p));
+      jolt(player, ev.p, 0.9, 20);
+      break;
     case 'wave':
       if (ev.bosses) hud.banner('Boss fight', `${ev.bosses > 1 ? `${ev.bosses} Brutes` : 'A Brute'}: dodge the rocks, stay out of arm's reach`);
       else hud.banner(`Wave ${ev.n}`, HINTS[ev.n] ?? (ev.n % 5 === 0 ? 'Heavy horde' : `${ev.count} infected`));
       audio.wave(true);
       break;
     case 'clear':
-      hud.banner(`Wave ${ev.n} cleared`, `+25 health, ${describeSupply('wave')}`);
+      hud.banner(`Wave ${ev.n} cleared`, `+25 health, ${describeSupply('wave')}, ${describeGrenades(GRENADE.wave)}`);
       audio.wave(false);
       break;
   }

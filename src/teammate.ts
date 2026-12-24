@@ -5,7 +5,7 @@ import type { Ragdoll } from './ragdoll.ts';
 import { makeGunSet, type GunSet } from './guns.ts';
 import { makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
 import type { PlayerState } from './sim/protocol.ts';
-import { ORDER, type WeaponKind } from './sim/weapons.ts';
+import { ORDER, WEAPONS, type WeaponKind } from './sim/weapons.ts';
 import { lerp } from './sim/util.ts';
 
 const FASTEST = 16; // metres per second a body may keep; more was a teleport or a hiccup
@@ -42,6 +42,7 @@ export class Teammate implements SurvivorPose {
   rig: Rig;
   doll?: Ragdoll;
   gunMount: THREE.Group;
+  vest: THREE.Mesh;
   guns: GunSet;
   tag?: THREE.Sprite;
   pos = new THREE.Vector3();
@@ -64,7 +65,7 @@ export class Teammate implements SurvivorPose {
 
   constructor(game: Game, id: number, name: string) {
     this.id = id;
-    ({ rig: this.rig, gunMount: this.gunMount } = makeSurvivor(id));
+    ({ rig: this.rig, gunMount: this.gunMount, vest: this.vest } = makeSurvivor(id));
     this.guns = makeGunSet(this.gunMount);
     game.scene.add(this.rig.root);
     this.game = game;
@@ -94,6 +95,7 @@ export class Teammate implements SurvivorPose {
     this.recoil *= Math.exp(-dt * 11);
     this.deadT = s.alive ? 0 : this.deadT + dt;
     this.weapon = s.weapon;
+    this.vest.visible = s.vest;
     this.flashT -= dt;
     for (const k of ORDER) { this.guns[k].visible = k === s.weapon; this.guns[k].userData.star.visible = this.flashT > 0; }
     if (s.alive) { this.doll?.dispose(); this.doll = undefined; }
@@ -110,7 +112,7 @@ export class Teammate implements SurvivorPose {
 
   /** Shows a shot; returns where the muzzle is. */
   fire(weapon: WeaponKind, out: THREE.Vector3) {
-    this.recoil += weapon === 'shotgun' ? 1.9 : 0.4;
+    this.recoil += WEAPONS[weapon].kick;
     this.flashT = 0.05;
     return this.guns[weapon].userData.muzzle.getWorldPosition(out);
   }

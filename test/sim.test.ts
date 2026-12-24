@@ -14,11 +14,11 @@ const zombie = (id: number, type: ZombieType, over: Partial<ZombieState> = {}): 
 
 test('a snapshot survives the trip', () => {
   const zombies = STATES.flatMap((state, i) => TYPE_NAMES.map((type, j) => zombie(i * 10 + j + 60000, type, { state, t: i * 0.3, health: i / 20, pos: new THREE.Vector3(-97.3 + i, 21.7, 97.2 - j), yaw: -2 + i, gait: 5.9, phase: 40 + i, climb: i % 2 === 0, fall: i % 2 ? 1 : -1 })));
-  const player: PlayerState = { id: 16, alive: true, onGround: false, sprinting: true, aiming: false, reloading: true, weapon: 'smg', hp: 41.2, pos: new THREE.Vector3(1.5, 2.25, -3), yaw: 9, pitch: -1.45 };
+  const player: PlayerState = { id: 16, alive: true, onGround: false, sprinting: true, aiming: false, reloading: true, vest: true, weapon: 'smg', hp: 41.2, pos: new THREE.Vector3(1.5, 2.25, -3), yaw: 9, pitch: -1.45 };
   const s = decodeSnapshot(encodeSnapshot({ time: 1234.55, phase: 'fight', wave: 12, timer: 0, remaining: 345, players: [player], zombies }))!;
   assert.deepEqual([s.time, s.phase, s.wave, s.remaining, s.zombies.length], [1234.55, 'fight', 12, 345, zombies.length]);
   const p = s.players[0];
-  assert.deepEqual([p.id, p.alive, p.onGround, p.sprinting, p.aiming, p.reloading, p.weapon, p.hp], [16, true, false, true, false, true, 'smg', 42]);
+  assert.deepEqual([p.id, p.alive, p.onGround, p.sprinting, p.aiming, p.reloading, p.vest, p.weapon, p.hp], [16, true, false, true, false, true, true, 'smg', 42]);
   near(p.pitch, -1.45, 0.01, 'pitch');
   near(Math.cos(p.yaw), Math.cos(9), 1e-3, 'yaw');
   s.zombies.forEach((z, i) => {

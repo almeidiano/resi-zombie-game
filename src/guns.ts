@@ -5,7 +5,7 @@ import { ORDER, type WeaponKind } from './sim/weapons.ts';
 
 export interface Gun extends THREE.Group {
   userData: {
-    /** The part that moves: pistol slide, shotgun pump, SMG magazine. */
+    /** The part that moves: pistol slide, shotgun pump, SMG magazine, sniper bolt. */
     slide: THREE.Mesh;
     muzzle: THREE.Object3D;
     /** Where the other hand goes. */
@@ -63,6 +63,22 @@ const PARTS: Record<WeaponKind, GunParts> = {
       box(0.028, 0.065, 0.05, GREY, { p: [0, -0.163, -0.16], r: [0.4, 0, 0] }), box(0.032, 0.012, 0.056, GUNMETAL, { p: [0, -0.194, -0.173], r: [0.4, 0, 0] }),
     ],
     muzzle: [0, 0.055, -0.5], support: [0.01, 0.01, -0.31],
+  },
+  // Bolt action with a long barrel and a telescopic sight.
+  sniper: {
+    body: [
+      tube(0.013, 0.017, 0.62, GREY, { p: [0, 0.062, -0.58], r: [-Math.PI / 2, 0, 0] }), tube(0.024, 0.024, 0.08, GUNMETAL, { p: [0, 0.062, -0.92], r: X90, seg: 8 }),
+      box(0.042, 0.05, 0.28, GUNMETAL, { p: [0, 0.058, -0.14] }), box(0.054, 0.052, 0.4, '#56613f', { p: [0, 0.018, -0.33], tx: 0.9 }),
+      box(0.05, 0.055, 0.2, '#56613f', { p: [0, 0.01, -0.04] }), box(0.042, 0.115, 0.055, '#4a5437', { p: [0, -0.055, 0.065], r: [0.42, 0, 0] }),
+      box(0.045, 0.085, 0.24, '#56613f', { p: [0, -0.005, 0.2], r: [0.1, 0, 0] }), box(0.04, 0.03, 0.14, '#4a5437', { p: [0, 0.05, 0.21] }), box(0.047, 0.125, 0.025, GUNMETAL, { p: [0, -0.015, 0.325] }),
+      box(0.034, 0.06, 0.085, GREY, { p: [0, -0.035, -0.14] }), box(0.012, 0.006, 0.08, GREY, { p: [0, -0.04, -0.03] }),
+      tube(0.018, 0.018, 0.26, GUNMETAL, { p: [0, 0.125, -0.13], r: X90, seg: 8 }), tube(0.031, 0.024, 0.08, GUNMETAL, { p: [0, 0.125, -0.285], r: [-Math.PI / 2, 0, 0], seg: 8 }),
+      tube(0.026, 0.022, 0.06, GUNMETAL, { p: [0, 0.125, 0.02], r: X90, seg: 8 }), tube(0.026, 0.026, 0.004, '#6fa8d8', { p: [0, 0.125, -0.327], r: X90, seg: 8 }),
+      tube(0.012, 0.012, 0.03, GREY, { p: [0, 0.15, -0.12] }), box(0.016, 0.035, 0.022, GREY, { p: [0, 0.095, -0.2] }), box(0.016, 0.035, 0.022, GREY, { p: [0, 0.095, -0.06] }),
+      tube(0.007, 0.007, 0.24, LIGHT, { p: [0.022, -0.005, -0.42], r: X90 }), tube(0.007, 0.007, 0.24, LIGHT, { p: [-0.022, -0.005, -0.42], r: X90 }),
+    ],
+    slide: [tube(0.009, 0.009, 0.1, LIGHT, { p: [0, 0.065, 0.0], r: X90 }), tube(0.006, 0.006, 0.06, LIGHT, { p: [0.038, 0.052, 0.01], r: [0, 0, 1.2] }), box(0.02, 0.02, 0.02, GUNMETAL, { p: [0.068, 0.042, 0.01] })],
+    muzzle: [0, 0.062, -0.97], support: [0.01, -0.01, -0.36],
   },
 };
 const geo: Partial<Record<WeaponKind, { body: THREE.BufferGeometry; slide: THREE.BufferGeometry }>> = {};

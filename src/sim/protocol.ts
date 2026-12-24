@@ -7,7 +7,7 @@ import type { Point, Triple } from './util.ts';
 import type { WaveStatus } from './waves.ts';
 import { ORDER, type PickupKind, type SupplyKind, type WeaponKind } from './weapons.ts';
 
-export const PROTOCOL = 4;            // raise when old pages can no longer talk to the server
+export const PROTOCOL = 7;            // raise when old pages can no longer talk to the server
 export const MAX_PLAYERS = 16;
 export const TICK = 1 / 20;           // server step, and time between snapshots
 export const VIEW_DELAY = 0.1;        // how far behind the server the zombies are drawn
@@ -21,7 +21,7 @@ const POS = 256;                      // steps per metre: +-128 m fits in 16 bit
 const ANGLE = 65536 / (Math.PI * 2);
 const PHASES: WaveStatus['phase'][] = ['break', 'fight', 'over'];
 
-export interface PlayerFlags { alive: boolean; onGround: boolean; sprinting: boolean; aiming: boolean; reloading: boolean; weapon: WeaponKind }
+export interface PlayerFlags { alive: boolean; onGround: boolean; sprinting: boolean; aiming: boolean; reloading: boolean; vest: boolean; weapon: WeaponKind }
 interface Placement { pos: Point; yaw: number; pitch: number }
 export interface PlayerState extends PlayerFlags, Placement { id: number; hp: number }
 /** What a player reports about themselves. */
@@ -56,12 +56,16 @@ export interface ShotMessage {
   at: number;
 }
 
+/** A grenade, from where and in which direction. */
+export interface TossMessage { t: 'toss'; o: Triple; d: Triple }
+
 export type ClientMessage =
   | { t: 'hello'; v: number; name: string }
   | { t: 'rooms' | 'leave' }
   | { t: 'create'; open: boolean }
   | { t: 'join'; code: string }
-  | ShotMessage;
+  | ShotMessage
+  | TossMessage;
 
 export type ServerMessage =
   | { t: 'rooms'; list: RoomSummary[] }
@@ -69,7 +73,7 @@ export type ServerMessage =
   | { t: 'error'; why: Refusal }
   | { t: 'kicked'; why: KickReason }
   | { t: 'place'; why: PlaceReason; seq: number; p: Triple }
-  | { t: 'hurt'; n: number; hp: number; from: Triple | null; knock: number; lift: number }
+  | { t: 'hurt'; n: number; hp: number; armor: number; from: Triple | null; knock: number; lift: number }
   | { t: 'mark'; head: boolean; kill: boolean }
   | { t: 'got'; k: PickupKind | SupplyKind }
   | { t: 'ev'; at: number; ev: GameEvent[] }
@@ -82,8 +86,8 @@ const putPos = (v: DataView, o: number, p: Point) => { for (const k of ['x', 'y'
 const getPos = (v: DataView, o: number): Point => ({ x: v.getInt16(o, true) / POS, y: v.getInt16(o + 2, true) / POS, z: v.getInt16(o + 4, true) / POS });
 const byte = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
 
-const putFlags = (p: Partial<PlayerFlags> & { weapon: WeaponKind }) => (p.alive ? 1 : 0) | (p.onGround ? 2 : 0) | (p.sprinting ? 4 : 0) | (p.aiming ? 8 : 0) | (p.reloading ? 16 : 0) | (ORDER.indexOf(p.weapon) << 5);
-const getFlags = (f: number): PlayerFlags => ({ alive: !!(f & 1), onGround: !!(f & 2), sprinting: !!(f & 4), aiming: !!(f & 8), reloading: !!(f & 16), weapon: ORDER[(f >> 5) & 3] ?? ORDER[0] });
+const putFlags = (p: Partial<PlayerFlags> & { weapon: WeaponKind }) => (p.alive ? 1 : 0) | (p.onGround ? 2 : 0) | (p.sprinting ? 4 : 0) | (p.aiming ? 8 : 0) | (p.reloading ? 16 : 0) | (ORDER.indexOf(p.weapon) << 5) | (p.vest ? 128 : 0);
+const getFlags = (f: number): PlayerFlags => ({ alive: !!(f & 1), onGround: !!(f & 2), sprinting: !!(f & 4), aiming: !!(f & 8), reloading: !!(f & 16), vest: !!(f & 128), weapon: ORDER[(f >> 5) & 3] ?? ORDER[0] });
 
 export function encodeSnapshot({ time, phase, wave, timer, remaining, players, zombies }: Snapshot) {
   const v = new DataView(new ArrayBuffer(HEAD + players.length * PLAYER + zombies.length * ZOMBIE));
