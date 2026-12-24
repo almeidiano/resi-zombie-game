@@ -62,6 +62,9 @@ test('when everyone is down the scores stay up, then a new game begins', () => {
   assert.equal(room.over, false);
   assert.ok(a.player.alive && b.player.alive);
   assert.equal(a.all('place').at(-1)?.why, 'restart');
+  assert.equal(a.all('roster')[0].began, 0);
+  assert.equal(a.all('roster').at(-1)?.began, room.began);
+  assert.ok(room.began > 10, 'the new game begins with a new day');
 });
 
 test('the fallen return when the wave is cleared', () => {

@@ -17,8 +17,10 @@ import { Horde, type Zombie } from './sim/zombies.ts';
 import { Waves, type WaveStatus } from './sim/waves.ts';
 import { Pickups, type Drop } from './sim/pickups.ts';
 import type { Online } from './online.ts';
+import { dayPart } from './sim/daytime.ts';
 import { Acid } from './sim/acid.ts';
 import { Rocks } from './sim/rocks.ts';
+import { Daylight } from './daylight.ts';
 import { Effects } from './effects.ts';
 import { Audio } from './audio.ts';
 import { Hud } from './hud.ts';
@@ -41,7 +43,13 @@ type GameState = 'loading' | 'menu' | 'lobby' | 'playing' | 'paused' | 'dying' |
 export interface Input { x: number; z: number; jump: boolean; sprint: boolean; fire: boolean; aim: boolean }
 
 /** A game as it is drawn, wherever its rules run. */
-interface LiveView { readonly zombies: ZombieState[]; readonly pickups: { list: Drop[] }; readonly waves: WaveStatus }
+interface LiveView {
+  readonly zombies: ZombieState[];
+  readonly pickups: { list: Drop[] };
+  readonly waves: WaveStatus;
+  /** Seconds since the game began, for the time of day. */
+  readonly clock: number;
+}
 
 /**
  * The page. In single player it also runs the simulation (it is the `host` that src/sim expects);
@@ -52,6 +60,7 @@ export class Game implements Host, LiveView {
   best = store.get('best', { score: 0, wave: 0 });
   state: GameState = 'loading';
   time = 0;
+  began = 0; // the `time` at which this game began
   lastT?: number;
   score = 0;
   stats = { shots: 0, hits: 0, kills: 0, heads: 0 };
@@ -62,7 +71,7 @@ export class Game implements Host, LiveView {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
-  moon!: THREE.DirectionalLight;
+  daylight!: Daylight;
   torch!: THREE.SpotLight;
 
   // Everything below is made by load(), once the map is there.
@@ -99,29 +108,8 @@ export class Game implements Host, LiveView {
     this.applyQuality();
   }
 
-  /** Night over the condo: only light and air, no added scenery. */
   #light() {
-    const sky = document.createElement('canvas');
-    sky.width = 2048; sky.height = 1024;
-    const g = sky.getContext('2d')!, grad = g.createLinearGradient(0, 0, 0, 1024);
-    grad.addColorStop(0, '#060a14'); grad.addColorStop(0.34, '#111c30'); grad.addColorStop(0.49, '#33405a'); grad.addColorStop(0.52, '#27334a'); grad.addColorStop(1, '#1a2333');
-    g.fillStyle = grad; g.fillRect(0, 0, 2048, 1024);
-    for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(220,230,255,${0.15 + Math.random() * 0.75})`; g.fillRect(Math.random() * 2048, 90 + Math.random() * 370, 1.3, 1.3); }
-    const tex = new THREE.CanvasTexture(sky);
-    tex.mapping = THREE.EquirectangularReflectionMapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    this.scene.background = tex;
-    this.scene.fog = new THREE.FogExp2('#27334a', 0.0125);
-
-    this.scene.add(new THREE.HemisphereLight('#7387b0', '#6e6254', 1.5));
-    const moon = (this.moon = new THREE.DirectionalLight('#b4c4e6', 1.75));
-    moon.shadow.mapSize.set(2048, 2048);
-    const c = moon.shadow.camera;
-    c.left = c.bottom = -42; c.right = c.top = 42; c.near = 1; c.far = 150;
-    moon.shadow.bias = -0.0012;
-    moon.shadow.normalBias = 0.14;
-    this.scene.add(moon, moon.target);
-
+    this.daylight = new Daylight(this.scene);
     // No inverse-square decay: it would white-out the gun in the player's hands.
     const torch = (this.torch = new THREE.SpotLight('#ffe2b0', 5, 46, 0.47, 0.65, 0.25));
     torch.position.set(0.15, -0.1, 0.1);
@@ -134,7 +122,7 @@ export class Game implements Host, LiveView {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, high ? 1.75 : 1));
     if (this.renderer.shadowMap.enabled !== high) {
       this.renderer.shadowMap.enabled = high;
-      this.moon.castShadow = high;
+      this.daylight.light.castShadow = high;
       this.scene.traverse((o) => { const { material } = o as Partial<THREE.Mesh>; if (material) for (const m of [material].flat()) m.needsUpdate = true; });
     }
     this.resize();
@@ -186,6 +174,7 @@ export class Game implements Host, LiveView {
 
   reset() {
     const { nav, home } = this.world;
+    this.began = this.time;
     this.score = 0;
     this.stats = { shots: 0, hits: 0, kills: 0, heads: 0 };
     this.horde.clear();
@@ -217,6 +206,7 @@ export class Game implements Host, LiveView {
   /** What is on screen: this page's own game, or the server's. */
   get live(): LiveView { return this.online ?? this; }
   get zombies() { return this.horde.list; }
+  get clock() { return this.time - this.began; }
 
   enterOnline(online: Online) {
     this.online?.dispose();
@@ -411,10 +401,8 @@ export class Game implements Host, LiveView {
       this.player.rig.root.visible = false;
     }
     const f = ['menu', 'lobby', 'over'].includes(this.state) ? this.camera.position.clone().multiplyScalar(0.3).setY(0) : this.player.pos;
-    // Snap to shadow texels, otherwise shadow edges crawl as the player walks.
-    const snap = (v: number) => Math.round(v * 24) / 24;
-    this.moon.target.position.set(snap(f.x), 0, snap(f.z));
-    this.moon.position.copy(this.moon.target.position).add({ x: -34, y: 62, z: 26 });
+    this.daylight.update(dayPart(this.live.clock), f);
+    this.torch.intensity = this.daylight.torch;
     this.renderer.render(this.scene, this.camera);
   }
 }
