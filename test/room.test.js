@@ -71,13 +71,25 @@ test('the fallen return when the wave is cleared', () => {
   assert.equal(b.player.score, 250);
 });
 
-test('ammo boxes and cleared waves hand out ammunition', () => {
+test('drops hand out ammunition for one weapon, cleared waves for all', () => {
   const { room, people: [{ player, inbox }] } = setup();
   const gained = (what) => { const had = { ...player.ammo }; what(); return Object.fromEntries(ORDER.map((k) => [k, player.ammo[k] - had[k]])); };
-  assert.deepEqual(gained(() => { room.pickups.drop('ammo', player.pos.x, player.pos.z); room.tick(); }), { ...SUPPLIES.ammo });
+  for (const kind of ORDER) {
+    const only = Object.fromEntries(ORDER.map((k) => [k, k === kind ? SUPPLIES[kind][kind] : 0]));
+    assert.deepEqual(gained(() => { room.pickups.drop(kind, player.pos.x, player.pos.z); room.tick(); }), only);
+  }
   run(room, 21);
   assert.deepEqual(gained(() => { room.waves.queue = []; room.horde.clear(); room.tick(); }), { ...SUPPLIES.wave });
-  assert.deepEqual(inbox.filter((m) => m.t === 'got').map((m) => m.k), ['ammo', 'wave']);
+  assert.deepEqual(inbox.filter((m) => m.t === 'got').map((m) => m.k), [...ORDER, 'wave']);
+});
+
+test('zombies drop every kind of ammunition about equally often', () => {
+  const { room, people: [{ player }] } = setup();
+  const z = room.horde.spawn('bloater', player.pos.x + 5, player.pos.z, 1), count = {};
+  for (let i = 0; i < 3000; i++) room.pickups.lootFrom(z, player);
+  for (const { kind } of room.pickups.list) count[kind] = (count[kind] ?? 0) + 1;
+  assert.deepEqual(Object.keys(count).sort(), [...ORDER].sort());
+  for (const kind of ORDER) assert.ok(Math.abs(count[kind] - 1000) < 150, JSON.stringify(count));
 });
 
 test('a kill is scored and reaches everyone\'s kill feed', () => {

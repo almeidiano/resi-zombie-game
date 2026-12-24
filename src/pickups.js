@@ -1,10 +1,32 @@
 import * as THREE from 'three';
-import { box, merge, sharedMaterial } from './lowpoly.js';
+import { box, cone, merge, sharedMaterial, tube } from './lowpoly.js';
 
 let geo;
 const ringGeo = new THREE.RingGeometry(0.4, 0.5, 20).rotateX(-Math.PI / 2);
 const ringMat = (color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false });
-const RING = { ammo: ringMat('#ffc247'), med: ringMat('#ff5a4d') };
+const RING = { pistol: ringMat('#ffd23f'), shotgun: ringMat('#ff8a2e'), smg: ringMat('#4fb3ff'), med: ringMat('#f4f1ea') };
+
+const BRASS = '#d9a93a', COPPER = '#b8683a', STEEL = '#3a4049';
+const round = (x, y, z, r, h) => [tube(r, r, h, BRASS, { p: [x, y + h / 2, z] }), cone(r, r * 2.4, COPPER, { p: [x, y + h + r * 1.2, z], seg: 6 })];
+const shell = (x, z, y = -0.2, tilt = 0) => [
+  tube(0.075, 0.075, 0.3, '#c8321f', { p: [x, y + 0.23, z], r: [0, 0, tilt], seg: 8 }),
+  tube(0.082, 0.086, 0.1, BRASS, { p: [x + Math.sin(tilt) * 0.19, y + 0.04, z], r: [0, 0, tilt], seg: 8 }),
+];
+
+/** An open carton of short rounds. */
+const pistolAmmo = () => [
+  box(0.44, 0.2, 0.3, '#5d6b3c', { p: [0, -0.08, 0] }), box(0.45, 0.06, 0.31, '#e9dfc0', { p: [0, -0.08, 0] }),
+  ...[-0.14, 0, 0.14].flatMap((x) => [-0.075, 0.075].flatMap((z) => round(x, 0, z, 0.045, 0.1))),
+];
+/** Three shells standing together. */
+const shotgunAmmo = () => [...shell(-0.1, 0.06), ...shell(0.1, 0.06), ...shell(0, -0.11)];
+/** A curved magazine with a round on top. */
+const smgAmmo = () => [
+  box(0.17, 0.2, 0.11, STEEL, { p: [0, 0.14, 0] }), box(0.17, 0.2, 0.11, STEEL, { p: [0.025, -0.04, 0], r: [0, 0, 0.22] }),
+  box(0.17, 0.2, 0.11, STEEL, { p: [0.085, -0.21, 0], r: [0, 0, 0.44] }), box(0.21, 0.05, 0.14, '#23272d', { p: [0.13, -0.31, 0], r: [0, 0, 0.44] }),
+  ...[-0.02, 0.16].map((y) => box(0.13, 0.03, 0.12, '#6d7683', { p: [y < 0 ? 0.02 : 0, y, 0], r: [0, 0, y < 0 ? 0.2 : 0] })),
+  tube(0.04, 0.04, 0.13, BRASS, { p: [0.03, 0.27, 0], r: [0, 0, Math.PI / 2] }), cone(0.04, 0.1, COPPER, { p: [-0.085, 0.27, 0], r: [0, 0, Math.PI / 2], seg: 6 }),
+];
 
 /** Draws the drops in a list of { id, kind, x, y, z, t }. */
 export class PickupView {
@@ -12,9 +34,9 @@ export class PickupView {
     this.scene = scene;
     this.shown = new Map();
     geo ??= {
-      ammo: merge([
-        box(0.42, 0.24, 0.26, '#5d6b3c'), box(0.44, 0.05, 0.28, '#3c4628', { p: [0, 0.13, 0] }), box(0.12, 0.1, 0.27, '#e0b23c', { p: [0, 0, 0] }),
-      ]),
+      pistol: merge(pistolAmmo()),
+      shotgun: merge(shotgunAmmo()),
+      smg: merge(smgAmmo()),
       med: merge([
         box(0.42, 0.28, 0.2, '#ece8de'), box(0.2, 0.06, 0.21, '#c62a22'), box(0.06, 0.2, 0.21, '#c62a22'), box(0.16, 0.05, 0.06, '#8b8779', { p: [0, 0.17, 0] }),
       ]),

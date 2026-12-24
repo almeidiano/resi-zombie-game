@@ -4,7 +4,7 @@
 import { ORDER } from './weapons.js';
 import { STATES, TYPE_NAMES, traits } from './types.js';
 
-export const PROTOCOL = 2;            // raise when old pages can no longer talk to the server
+export const PROTOCOL = 3;            // raise when old pages can no longer talk to the server
 export const MAX_PLAYERS = 16;
 export const TICK = 1 / 20;           // server step, and time between snapshots
 export const VIEW_DELAY = 0.1;        // how far behind the server the zombies are drawn

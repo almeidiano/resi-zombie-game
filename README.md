@@ -21,7 +21,8 @@ Play online: <https://almeidiano.github.io/resi-zombie-game/>
 | What | File |
 | --- | --- |
 | Weapon damage, magazines, fire rate, spread | `WEAPONS` in `src/sim/weapons.js` |
-| Ammo from boxes and from clearing a wave | `SUPPLIES` in `src/sim/weapons.js` |
+| Ammo from drops and from clearing a wave | `SUPPLIES` in `src/sim/weapons.js` |
+| How often zombies drop something | `lootFrom` in `src/sim/pickups.js` |
 | Zombie health, speed, score | `TYPES` in `src/sim/types.js` |
 | Zombie attacks | the `switch` in `Zombie.update`, `src/sim/zombies.js` |
 | Height and circling distance of the flying harpies | `HOVER` and `RING` in `src/sim/zombies.js` |
