@@ -4,14 +4,15 @@ import { Waves } from '../src/sim/waves.ts';
 import { Pickups } from '../src/sim/pickups.ts';
 import { Acid } from '../src/sim/acid.ts';
 import { Rocks } from '../src/sim/rocks.ts';
+import { Grenades } from '../src/sim/grenades.ts';
 import { Snapshots } from '../src/sim/snapshots.ts';
 import type { Collision } from '../src/sim/collision.ts';
-import type { GameEvent, Host } from '../src/sim/host.ts';
+import type { GameEvent, Host, HostPlayer } from '../src/sim/host.ts';
 import { hitTestStates } from '../src/sim/pose.ts';
 import type { ZombiePose } from '../src/sim/types.ts';
-import { fireShot, type HitTest } from '../src/sim/weapons.ts';
+import { fireShot, type HitTest, type KillerKind, type Wound } from '../src/sim/weapons.ts';
 import { clamp, xyz, type Triple } from '../src/sim/util.ts';
-import { MAX_PLAYERS, TICK, encodeSnapshot, type RoomSummary, type Score, type ServerMessage, type ShotMessage } from '../src/sim/protocol.ts';
+import { MAX_PLAYERS, TICK, encodeSnapshot, type RoomSummary, type Score, type ServerMessage, type ShotMessage, type TossMessage } from '../src/sim/protocol.ts';
 import { ServerPlayer, type Send, type Untrusted } from './player.ts';
 
 const FIRST_BREAK = 20;    // seconds for friends to join before the first wave
@@ -43,6 +44,7 @@ export class Room implements Host {
   pickups: Pickups;
   acid: Acid;
   rocks: Rocks;
+  grenades: Grenades;
 
   constructor({ code, open, map }: { code: string; open: boolean; map: Collision }) {
     this.code = code;
@@ -53,6 +55,7 @@ export class Room implements Host {
     this.pickups = new Pickups(this);
     this.acid = new Acid(this);
     this.rocks = new Rocks(this);
+    this.grenades = new Grenades(this);
   }
 
   get full() { return this.players.length >= MAX_PLAYERS; }
@@ -119,14 +122,30 @@ export class Room implements Host {
     this.emit({ e: 'shot', by: player.id, w: shot.weapon, to });
     if (!result) return;
     player.hits++;
-    for (const { zombie, head } of result.kills) {
+    this.#credit(player, shot.weapon, result.kills);
+    player.send({ t: 'mark', head: result.head, kill: result.kills.length > 0 });
+  }
+
+  toss(player: ServerPlayer, m: Untrusted<TossMessage>) {
+    const thrown = !this.over && player.takeToss(m);
+    if (thrown) this.grenades.toss(player, thrown.origin, thrown.dir);
+  }
+
+  onBlast(by: HostPlayer, kills: Wound[]) {
+    const player = this.players.find((p) => p === by);
+    if (!player) return; // left while it was in the air
+    this.#credit(player, 'grenade', kills);
+    player.send({ t: 'mark', head: false, kill: kills.length > 0 });
+  }
+
+  #credit(player: ServerPlayer, w: KillerKind, kills: Wound[]) {
+    for (const { zombie, head } of kills) {
       player.kills++;
       if (head) player.heads++;
       player.score += Math.round(zombie.def.score * (head ? 1.5 : 1));
-      this.emit({ e: 'kill', by: player.id, name: player.name, w: shot.weapon, h: head ? 1 : 0, k: zombie.type });
+      this.emit({ e: 'kill', by: player.id, name: player.name, w, h: head ? 1 : 0, k: zombie.type });
       this.pickups.lootFrom(zombie, player);
     }
-    player.send({ t: 'mark', head: result.head, kill: result.kills.length > 0 });
   }
 
   onDown(player: ServerPlayer) {
@@ -154,7 +173,7 @@ export class Room implements Host {
   #restart() {
     this.over = false;
     this.began = this.time;
-    this.horde.clear(); this.acid.clear(); this.rocks.clear(); this.pickups.clear(); this.past.clear();
+    this.horde.clear(); this.acid.clear(); this.rocks.clear(); this.grenades.clear(); this.pickups.clear(); this.past.clear();
     this.waves.reset();
     this.events = [];
     for (const p of this.players) { p.newGame(); p.hp = 0; }
@@ -181,6 +200,7 @@ export class Room implements Host {
     this.pickups.update(TICK);
     this.acid.update(TICK);
     this.rocks.update(TICK);
+    this.grenades.update(TICK);
 
     const { waves, horde, players, time } = this;
     this.past.push({ time, zombies: horde.list.map((z) => ({

@@ -34,6 +34,17 @@ never be reloaded.
 The browser counts magazine and reserve separately. The server counts only the total per weapon
 (`ServerPlayer.ammo`) and does not follow reloading.
 
+## Grenades
+
+Everything about them is in `GRENADE` (`src/sim/weapons.ts`), the flight and the blast in `src/sim/grenades.ts`.
+
+- **A game starts without any.** They come from drops of common zombies and from clearing a wave, up to `max`.
+  Whoever carries `max` leaves the drop on the ground. They are kept after coming back from being down.
+- The blast loses strength with distance, and walls and cars give cover. It hurts zombies and whoever threw it,
+  never teammates.
+- Online the page only asks for a throw (`toss`). The server checks it, flies it and sets it off; the page flies
+  the same grenade for the eye with `flyGrenade`, and `boom` says where it really went off.
+
 ## Adding a weapon
 
 The type checker finds the places marked with ✓ once `WeaponKind` has the new name.

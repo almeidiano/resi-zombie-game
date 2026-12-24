@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makeArm, makeGun, makeGunSet, type GunSet } from './guns.ts';
 import type { Game, Input } from './main.ts';
-import { ORDER, WEAPONS, castShot, fireShot, suppliesOf, type HitTest, type Pellet, type Shot, type SupplyKind, type WeaponKind } from './sim/weapons.ts';
+import { GRENADE, ORDER, WEAPONS, castShot, fireShot, suppliesOf, type HitTest, type Pellet, type Shot, type SupplyKind, type WeaponKind } from './sim/weapons.ts';
 import type { Triple } from './sim/util.ts';
 import { BLOOD } from './events.ts';
 
@@ -26,8 +26,10 @@ export class Weapons {
   tp: GunSet;
 
   ammo = fullLoad();
+  grenades = 0;
   current: WeaponKind = 'pistol';
   cool = 0;       // seconds until the next shot
+  tossCool = 0;   // seconds until the next throw
   reloading = 0;  // seconds left of reloading
   bloom = 0;      // extra spread from firing
   raise = 0;      // 0 to 1 while a gun is drawn
@@ -61,6 +63,7 @@ export class Weapons {
 
   reset() {
     this.ammo = fullLoad();
+    this.grenades = 0; this.tossCool = 0;
     this.current = 'pistol';
     this.cool = 0; this.reloading = 0; this.bloom = 0; this.raise = 0; this.kick = 0; this.flashT = 0; this.swayX = this.swayY = 0;
     this.latch = false;
@@ -91,7 +94,11 @@ export class Weapons {
     this.game.audio.reload(this.current);
   }
 
-  resupply(kind: SupplyKind) { for (const [k, n] of suppliesOf(kind)) this.addAmmo(k, n); }
+  resupply(kind: SupplyKind) {
+    for (const [k, n] of suppliesOf(kind)) this.addAmmo(k, n);
+    if (kind === 'wave') this.addGrenades(GRENADE.wave);
+  }
+  addGrenades(n: number) { this.grenades = Math.min(GRENADE.max, this.grenades + n); }
   /** At least a starting load, as the server grants after a respawn. */
   restock() {
     for (const k of ORDER) {
@@ -102,7 +109,23 @@ export class Weapons {
   }
   addAmmo(k: WeaponKind, n: number) { const a = this.ammo[k]; a.reserve = Math.min(WEAPONS[k].max, a.reserve + n); }
 
+  /** Throws a grenade where the player looks. */
+  toss() {
+    const { game } = this, { player, camera } = game;
+    if (!player.alive || this.tossCool > 0) return;
+    if (this.grenades <= 0) { game.audio.click(0, 2600); game.hud.toast('No grenades'); return; }
+    this.grenades--;
+    this.tossCool = GRENADE.rate;
+    this.raise = Math.min(this.raise, 0.35); // the gun drops while the other hand throws
+    this.cool = Math.max(this.cool, 0.3);
+    _dir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    if (game.online) game.online.toss(player.eye, _dir);
+    else game.grenades.toss(player, player.eye, _dir);
+    game.audio.toss();
+  }
+
   update(dt: number, input: Input) {
+    this.tossCool -= dt;
     const d = this.def, a = this.ammo[this.current], p = this.game.player;
     this.cool -= dt;
     this.raise = Math.min(1, this.raise + dt * 4.5);

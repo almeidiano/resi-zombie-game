@@ -5,7 +5,7 @@ import type { Ragdoll } from './ragdoll.ts';
 import { makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
 import type { HostPlayer } from './sim/host.ts';
 import type { Point } from './sim/util.ts';
-import { describeSupply, type PickupKind, type SupplyKind } from './sim/weapons.ts';
+import { GRENADE, describeGrenades, describeSupply, type PickupKind, type SupplyKind } from './sim/weapons.ts';
 
 const RADIUS = 0.38, HEIGHT = 1.75, EYE = 1.62;
 const WALK = 4.7, SPRINT = 7.4, AIM = 2.9;
@@ -91,6 +91,7 @@ export class Player implements HostPlayer, SurvivorPose {
   }
 
   get alive() { return this.hp > 0; }
+  get grenades() { return this.game.weapons.grenades; }
 
   look(dx: number, dy: number, sens: number) {
     const k = sens * lerp(1, 0.6, this.aim);
@@ -118,9 +119,10 @@ export class Player implements HostPlayer, SurvivorPose {
 
   collect(kind: PickupKind | SupplyKind) {
     if (kind === 'med') this.heal(35);
+    else if (kind === 'grenade') this.game.weapons.addGrenades(GRENADE.drop);
     else this.game.weapons.resupply(kind);
     if (kind === 'wave') return; // the banner tells
-    this.game.hud.toast(kind === 'med' ? '+35 health' : describeSupply(kind));
+    this.game.hud.toast(kind === 'med' ? '+35 health' : kind === 'grenade' ? describeGrenades(GRENADE.drop) : describeSupply(kind));
     this.game.audio.pickup();
   }
 

@@ -18,6 +18,7 @@ export class Hud {
   game: Game;
   el: Elements;
   slotEls: HTMLElement[];
+  grenades = document.createElement('li');
   map: CanvasRenderingContext2D;
   mapSize = 184;
   feed: Feed;
@@ -33,6 +34,8 @@ export class Hud {
     this.el = Object.fromEntries(IDS.map((k) => [k, $(k)])) as Elements;
     this.el.slots.innerHTML = ORDER.map((k, i) => `<li data-k="${k}"><kbd>${i + 1}</kbd>${WEAPONS[k].name}</li>`).join('');
     this.slotEls = [...this.el.slots.querySelectorAll('li')];
+    this.grenades.innerHTML = '<kbd>G</kbd>Grenades <span></span>';
+    this.el.slots.append(this.grenades);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.map = this.el.map.getContext('2d')!;
     this.el.map.width = this.el.map.height = this.mapSize * dpr;
@@ -94,6 +97,8 @@ export class Hud {
       s.classList.toggle('on', k === weapons.current);
       s.classList.toggle('dry', w.mag + w.reserve === 0);
     });
+    this.grenades.lastElementChild!.textContent = String(weapons.grenades);
+    this.grenades.classList.toggle('dry', !weapons.grenades);
     const r = weapons.reloading > 0 ? 1 - weapons.reloading / weapons.def.reload : 0;
     this.el.reloadBar.style.opacity = r > 0 ? '1' : '0';
     (this.el.reloadBar.firstElementChild as HTMLElement).style.transform = `scaleX(${r})`;

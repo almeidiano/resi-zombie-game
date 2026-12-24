@@ -5,6 +5,7 @@ import { Snapshots } from './sim/snapshots.ts';
 import type { Game } from './main.ts';
 import type { Net } from './net.ts';
 import type { GameEvent } from './sim/host.ts';
+import { flyGrenade, type Grenade } from './sim/grenades.ts';
 import type { Drop } from './sim/pickups.ts';
 import { TICK, VIEW_DELAY, decodeSnapshot, encodeMove, type Message, type Score, type Snapshot } from './sim/protocol.ts';
 import type { ZombieState } from './sim/types.ts';
@@ -30,6 +31,7 @@ export class Online {
   queue: [number, GameEvent][] = []; // events waiting for the drawn moment to catch up with them
   zombies: ZombieState[] = [];
   pickups: { list: Drop[] };
+  grenades: { list: Grenade[] } = { list: [] };
   waves: WaveStatus = { n: 0, phase: 'break', timer: 0, remaining: 0 };
   roster: Score[] = [];
   health: { now: number; kind: Trouble; ms: number }[] = []; // the last seconds of the connection, for the score table
@@ -99,7 +101,7 @@ export class Online {
     this.watching = null;
     if (why === 'revive') { weapons.restock(); game.hud.toast('You are back in the fight'); return; }
     weapons.reset();
-    if (why === 'restart') { this.queue = []; this.past.clear(); this.pickups.list = []; game.fx.clear(); }
+    if (why === 'restart') { this.queue = []; this.past.clear(); this.pickups.list = []; this.grenades.list = []; game.fx.clear(); }
   }
 
   hurt({ n, hp, from, knock, lift }: Message<'hurt'>) {
@@ -132,6 +134,8 @@ export class Online {
       case 'over': hud.banner('The condo has fallen', `Your team reached wave ${ev.n}`); break;
       case 'drop': this.pickups.list.push({ id: ev.id, kind: ev.k, x: ev.p[0], y: ev.p[1], z: ev.p[2], t: 0 }); break;
       case 'gone': this.pickups.list = this.pickups.list.filter((p) => p.id !== ev.id); break;
+      case 'toss': this.grenades.list.push({ id: ev.id, pos: new THREE.Vector3(...ev.p), v: new THREE.Vector3(...ev.v), t: 0 }); break;
+      case 'boom': this.grenades.list = this.grenades.list.filter((g) => g.id !== ev.id); playEvent(game, ev); break;
       default: playEvent(game, ev);
     }
   }
@@ -151,6 +155,7 @@ export class Online {
     this.zombies = this.past.at(this.viewTime, 'zombies');
     game.zombieView.sync(this.zombies, this.viewTime, dt);
     for (const p of this.pickups.list) p.t += dt;
+    for (const g of this.grenades.list) flyGrenade(g, dt, game.world);
 
     const here = new Set();
     for (const s of this.past.at(this.viewTime, 'players')) {
@@ -178,6 +183,8 @@ export class Online {
     const round = (v: THREE.Vector3) => v.toArray().map((n) => Math.round(n * 1e4) / 1e4) as Triple;
     this.net.send({ t: 'shot', w: weapon, o: round(origin), d: round(dir), s: spread, seed, at: this.viewTime });
   }
+
+  toss(origin: THREE.Vector3, dir: THREE.Vector3) { this.net.send({ t: 'toss', o: origin.toArray(), d: dir.toArray() }); }
 
   /** While down, look over the shoulder of someone who is not. */
   spectate(camera: THREE.Camera) {

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { box, cone, merge, sharedMaterial, tube } from './lowpoly.ts';
+import { grenadeShape } from './grenades.ts';
 import type { Drop } from './sim/pickups.ts';
 import type { PickupKind } from './sim/weapons.ts';
 
 let geo: Record<PickupKind, THREE.BufferGeometry> | undefined;
 const ringGeo = new THREE.RingGeometry(0.4, 0.5, 20).rotateX(-Math.PI / 2);
 const ringMat = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false });
-const RING: Record<PickupKind, THREE.Material> = { pistol: ringMat('#ffd23f'), shotgun: ringMat('#ff8a2e'), smg: ringMat('#4fb3ff'), med: ringMat('#f4f1ea') };
+const RING: Record<PickupKind, THREE.Material> = { pistol: ringMat('#ffd23f'), shotgun: ringMat('#ff8a2e'), smg: ringMat('#4fb3ff'), med: ringMat('#f4f1ea'), grenade: ringMat('#8fd14a') };
 
 const BRASS = '#d9a93a', COPPER = '#b8683a', STEEL = '#3a4049';
 const round = (x: number, y: number, z: number, r: number, h: number) => [tube(r, r, h, BRASS, { p: [x, y + h / 2, z] }), cone(r, r * 2.4, COPPER, { p: [x, y + h + r * 1.2, z], seg: 6 })];
@@ -45,6 +46,7 @@ export class PickupView {
       med: merge([
         box(0.42, 0.28, 0.2, '#ece8de'), box(0.2, 0.06, 0.21, '#c62a22'), box(0.06, 0.2, 0.21, '#c62a22'), box(0.16, 0.05, 0.06, '#8b8779', { p: [0, 0.17, 0] }),
       ]),
+      grenade: grenadeShape().clone().scale(2.6, 2.6, 2.6),
     };
   }
 

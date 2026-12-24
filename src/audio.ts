@@ -1,12 +1,12 @@
 import musicUrl from './sons/trilha.mp3?url';
 import type { ZombieType } from './sim/types.ts';
-import type { WeaponKind } from './sim/weapons.ts';
+import type { KillerKind, WeaponKind } from './sim/weapons.ts';
 
 // Gunshots are recordings, one file per shot; everything else is synthesised.
 const files = import.meta.glob<string>('./sons/*.wav', { eager: true, query: '?url', import: 'default' });
 const urls = (name: string) => Object.keys(files).filter((f) => f.startsWith(`./sons/${name}`)).map((f) => files[f]);
-const SHOTS: Record<WeaponKind, string[]> = { pistol: urls('pistola'), shotgun: urls('shotgun'), smg: urls('sub') };
-const SHOT_VOLUME = { pistol: 0.6, shotgun: 0.95, smg: 0.42 };
+const SHOTS: Record<KillerKind, string[]> = { pistol: urls('pistola'), shotgun: urls('shotgun'), smg: urls('sub'), grenade: urls('granada') };
+const SHOT_VOLUME = { pistol: 0.6, shotgun: 0.95, smg: 0.42, grenade: 1.1 };
 const MUSIC = { menu: 0.4, game: 0.17 }; // quieter while playing, so that zombies can be heard
 
 /** A place on the ground; sounds without one are the player's own. */
@@ -33,7 +33,7 @@ export class Audio {
   /** When each kind of sound was last played. */
   last: Record<string, number> = {};
   lastTake = -1;
-  shots: Partial<Record<WeaponKind, AudioBuffer[]>> = {};
+  shots: Partial<Record<KillerKind, AudioBuffer[]>> = {};
   // The listener's place and direction.
   lx = 0;
   lz = 0;
@@ -54,7 +54,7 @@ export class Audio {
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.#ambience();
     this.#music();
-    for (const [kind, list] of Object.entries(SHOTS) as [WeaponKind, string[]][]) {
+    for (const [kind, list] of Object.entries(SHOTS) as [KillerKind, string[]][]) {
       Promise.all(list.map(async (u) => ctx.decodeAudioData(await (await fetch(u)).arrayBuffer())))
         .then((b) => { this.shots[kind] = b; }, (e) => console.warn(`No recording for ${kind}`, e)); // the synthesised shot stays
     }
@@ -169,6 +169,17 @@ export class Audio {
     this.#hiss(o, { dur: k[0] * 3.2, vol: 0.16, from: 900, to: 120 }); // echo off the buildings
     this.#tone(o, { dur: k[0] * 0.8, vol: 0.9, from: k[2], to: 42 });
     if (kind === 'shotgun' && !pos) { this.click(0.36, 1400); this.click(0.52, 1900); }
+  }
+  toss() { if (this.#ready('toss')) { this.click(0, 3200, 0.2); this.#hiss(this.#out(null, 0.2), { t: 0.06, dur: 0.22, type: 'bandpass', from: 500, to: 1700, q: 1.2 }); } }
+  boom(pos: Spot) {
+    if (!this.#ready('boom', 0.04)) return;
+    const take = this.shots.grenade?.[0], o = this.#out(pos, SHOT_VOLUME.grenade, 120);
+    if (!take) { this.#tone(o, { dur: 0.9, from: 120, to: 24 }); this.#hiss(o, { dur: 1.1, from: 2600, to: 70 }); return; }
+    const s = this.ctx!.createBufferSource();
+    s.buffer = take;
+    s.playbackRate.value = 0.94 + Math.random() * 0.12;
+    s.connect(o);
+    s.start();
   }
   click(t = 0, hz = 2200, vol = 0.16) {
     if (!this.ctx) return;

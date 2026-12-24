@@ -43,7 +43,7 @@ CI runs typecheck, tests and both builds on every pull request. Run them before 
 ## How it fits together
 
 - A `Host` (`src/sim/host.ts`) is what the rules run in: `Game` in single player, `Room` on the server.
-  Both own `horde, waves, pickups, acid, rocks`. A new part of the rules has to be created, updated
+  Both own `horde, waves, pickups, acid, rocks, grenades`. A new part of the rules has to be created, updated
   **and** cleared in both.
 - Rules never draw or play sounds. They call `host.emit(event)`; `src/events.ts` turns events into
   effects and `src/online.ts` handles the ones only a room has.

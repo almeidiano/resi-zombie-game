@@ -6,7 +6,9 @@ import { clamp, seeded } from './util.ts';
 import type { Horde, Zombie } from './zombies.ts';
 
 export type WeaponKind = 'pistol' | 'shotgun' | 'smg';
-export type PickupKind = WeaponKind | 'med';
+/** What can kill a zombie. */
+export type KillerKind = WeaponKind | 'grenade';
+export type PickupKind = WeaponKind | 'med' | 'grenade';
 export type SupplyKind = WeaponKind | 'wave';
 
 export interface WeaponDef {
@@ -49,6 +51,14 @@ export const suppliesOf = (kind: SupplyKind) => Object.entries(SUPPLIES[kind]) a
 const ROUNDS: Record<WeaponKind, string> = { shotgun: 'shells', smg: 'SMG rounds', pistol: 'pistol rounds' };
 /** '+8 shells, +32 SMG rounds, ...' */
 export const describeSupply = (kind: SupplyKind) => suppliesOf(kind).map(([k, n]) => `+${n} ${ROUNDS[k]}`).join(', ');
+
+/**
+ * Thrown with its own key; a game starts without any. drop and wave: how many one drop and clearing a wave
+ * give; max: the most that can be carried. rate: seconds between throws; speed and lift: of the throw;
+ * reach: metres of the blast; danger and own: metres and damage for the thrower.
+ */
+export const GRENADE = { drop: 1, wave: 3, max: 6, rate: 0.9, fuse: 2, speed: 16, lift: 3, gravity: 16, reach: 7, damage: 300, danger: 4.5, own: 45 };
+export const describeGrenades = (n: number) => `+${n} grenade${n === 1 ? '' : 's'}`;
 
 export interface Shot { weapon: WeaponKind; origin: THREE.Vector3; dir: THREE.Vector3; spread: number; seed: number }
 /** Where a ray meets a zombie. */

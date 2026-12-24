@@ -19,7 +19,7 @@ For multiplayer on your own machine, run `npm run server` in a second terminal. 
 Multiplayer in the menu, pick a nickname and create a room.
 
 Controls: WASD move, Shift sprint, Space jump, mouse aim, left click shoot, right click aim,
-1/2/3 or wheel to change weapon, R reload, V first/third person, F flashlight, Enter start the
+1/2/3 or wheel to change weapon, G grenade, R reload, V first/third person, F flashlight, Enter start the
 next wave early (single player), Tab scores (multiplayer), Esc pause.
 
 Play online: <https://almeidiano.github.io/resi-zombie-game/>
@@ -30,6 +30,7 @@ Play online: <https://almeidiano.github.io/resi-zombie-game/>
 | --- | --- |
 | Weapon damage, magazines, fire rate, spread | `WEAPONS` in `src/sim/weapons.ts` |
 | Ammo from drops and from clearing a wave | `SUPPLIES` in `src/sim/weapons.ts` |
+| Grenades: how many you get, fuse, blast | `GRENADE` in `src/sim/weapons.ts` |
 | How often zombies drop something | `lootFrom` in `src/sim/pickups.ts` |
 | Zombie health, speed, score | `TYPES` in `src/sim/types.ts` |
 | Zombie attacks | the `switch` in `Zombie.update`, `src/sim/zombies.ts` |

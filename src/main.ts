@@ -7,11 +7,12 @@ import { Player } from './player.ts';
 import { Weapons } from './weapons.ts';
 import { Ragdolls } from './ragdoll.ts';
 import { ZombieView } from './zombies.ts';
+import { GrenadeView } from './grenades.ts';
 import { PickupView } from './pickups.ts';
 import { playEvent } from './events.ts';
 import { Lobby } from './lobby.ts';
-import { ORDER } from './sim/weapons.ts';
-import type { GameEvent, Host } from './sim/host.ts';
+import { ORDER, type Wound } from './sim/weapons.ts';
+import type { GameEvent, Host, HostPlayer } from './sim/host.ts';
 import { TYPE_NAMES, type ZombieState } from './sim/types.ts';
 import { Horde, type Zombie } from './sim/zombies.ts';
 import { Waves, type WaveStatus } from './sim/waves.ts';
@@ -20,6 +21,7 @@ import type { Online } from './online.ts';
 import { dayPart } from './sim/daytime.ts';
 import { Acid } from './sim/acid.ts';
 import { Rocks } from './sim/rocks.ts';
+import { Grenades, type Grenade } from './sim/grenades.ts';
 import { Daylight } from './daylight.ts';
 import { Effects } from './effects.ts';
 import { Audio } from './audio.ts';
@@ -46,6 +48,7 @@ export interface Input { x: number; z: number; jump: boolean; sprint: boolean; f
 interface LiveView {
   readonly zombies: ZombieState[];
   readonly pickups: { list: Drop[] };
+  readonly grenades: { list: Grenade[] };
   readonly waves: WaveStatus;
   /** Seconds since the game began, for the time of day. */
   readonly clock: number;
@@ -84,11 +87,13 @@ export class Game implements Host, LiveView {
   ragdolls!: Ragdolls;
   zombieView!: ZombieView;
   pickupView!: PickupView;
+  grenadeView!: GrenadeView;
   horde!: Horde;
   waves!: Waves;
   pickups!: Pickups;
   acid!: Acid;
   rocks!: Rocks;
+  grenades!: Grenades;
   hud!: Hud;
   lobby!: Lobby;
   /** The game on the server this page takes part in, if any. */
@@ -150,12 +155,14 @@ export class Game implements Host, LiveView {
     this.weapons = new Weapons(this);
     this.zombieView = new ZombieView(this.scene, this.ragdolls, nav);
     this.pickupView = new PickupView(this.scene);
+    this.grenadeView = new GrenadeView(this.scene);
     this.players = [this.player];
     this.horde = new Horde(this);
     this.waves = new Waves(this);
     this.pickups = new Pickups(this);
     this.acid = new Acid(this);
     this.rocks = new Rocks(this);
+    this.grenades = new Grenades(this);
     this.hud = new Hud(this);
     this.reset();
 
@@ -183,8 +190,10 @@ export class Game implements Host, LiveView {
     this.pickups.clear();
     this.acid.clear();
     this.rocks.clear();
+    this.grenades.clear();
     this.zombieView.clear();
     this.pickupView.clear();
+    this.grenadeView.clear();
     this.waves.reset();
     this.weapons.reset();
     this.torch.visible = false; // F turns it on
@@ -263,6 +272,11 @@ export class Game implements Host, LiveView {
     this.pickups.lootFrom(z, this.player);
   }
 
+  onBlast(_by: HostPlayer, kills: Wound[]) {
+    for (const { zombie, head } of kills) this.onKill(zombie, head);
+    this.weapons.landed(false, kills.length > 0);
+  }
+
   onPlayerDeath() {
     this.setState('dying');
     const newBest = this.score > this.best.score;
@@ -290,6 +304,7 @@ export class Game implements Host, LiveView {
       input.keys.add(e.code);
       const digit = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
       if (digit) this.weapons.select(ORDER[Number(digit[1]) - 1]);
+      else if (e.code === 'KeyG') this.weapons.toss();
       else if (e.code === 'KeyR') this.weapons.reload();
       else if (e.code === 'KeyV') this.toggleView();
       else if (e.code === 'KeyF') this.torch.visible = !this.torch.visible;
@@ -379,9 +394,11 @@ export class Game implements Host, LiveView {
       this.waves.update(dt);
       this.horde.update(dt);
       this.pickups.update(dt);
+      this.grenades.update(dt);
       this.zombieView.sync(this.horde.list, this.time, dt);
     }
     this.pickupView.sync(this.live.pickups.list);
+    this.grenadeView.sync(this.live.grenades.list, dt);
     this.fx.update(dt, this.world);
     if (!online) { this.acid.update(dt); this.rocks.update(dt); }
     if (online) this.score = online.roster.find((r) => r.id === online.id)?.score ?? 0;

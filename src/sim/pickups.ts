@@ -1,12 +1,12 @@
 import type { Host } from './host.ts';
 import { xyz, type Point } from './util.ts';
-import { ORDER, type PickupKind } from './weapons.ts';
+import { GRENADE, ORDER, type PickupKind } from './weapons.ts';
 import type { Zombie } from './zombies.ts';
 
 const LIFE = 32; // seconds a drop stays on the ground
 export const anyAmmo = () => ORDER[Math.floor(Math.random() * ORDER.length)];
 
-/** Something on the ground: a medkit, or ammunition for a weapon. `t` is its age in seconds. */
+/** Something on the ground: a medkit, a grenade, or ammunition for a weapon. `t` is its age in seconds. */
 export interface Drop extends Point { id: number; kind: PickupKind; t: number }
 
 export class Pickups {
@@ -33,6 +33,7 @@ export class Pickups {
     else if (zombie.type === 'bloater') { this.drop(anyAmmo(), x, z); if (low) this.drop('med', x + 1, z); }
     else if (roll < (low ? 0.16 : 0.07)) this.drop('med', x, z);
     else if (roll < 0.3) this.drop(anyAmmo(), x, z);
+    else if (roll < 0.36) this.drop('grenade', x, z);
   }
 
   /** Things shaken loose from a boss, landing around it where they can be reached. */
@@ -49,7 +50,7 @@ export class Pickups {
     this.list = this.list.filter((p) => {
       p.t += dt;
       const who = this.host.players.find((q) => q.alive && Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < 1.15
-        && Math.abs(q.pos.y - p.y) < 1.8 && !(p.kind === 'med' && q.hp >= q.maxHp));
+        && Math.abs(q.pos.y - p.y) < 1.8 && !(p.kind === 'med' && q.hp >= q.maxHp) && !(p.kind === 'grenade' && q.grenades >= GRENADE.max));
       if (who) who.collect(p.kind);
       if (!who && p.t < LIFE) return true;
       this.host.emit({ e: 'gone', id: p.id });
