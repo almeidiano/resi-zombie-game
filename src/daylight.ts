@@ -13,14 +13,16 @@ interface Look {
   stars: number;
   /** The flashlight, which is hard to see in the sun. */
   torch: number;
+  /** How much of the condo shows on the minimap, from 0 to 1. Its dots stay bright. */
+  map: number;
 }
 
-const DAY: Look = { sky: ['#3d7cc0', '#79aede', '#c3dbea', '#b6cddb', '#8c9fa9'], fog: 0.006, hemi: ['#cfe2f7', '#9a8b74', 2], light: ['#fff0d4', 3.2], stars: 0, torch: 1 };
-const SUNSET: Look = { sky: ['#2c3c6b', '#8a6a86', '#f0955a', '#c98263', '#5c4a55'], fog: 0.009, hemi: ['#c99aa0', '#6e5a50', 1.7], light: ['#ff9a52', 3], stars: 0, torch: 3 };
+const DAY: Look = { sky: ['#3d7cc0', '#79aede', '#c3dbea', '#b6cddb', '#8c9fa9'], fog: 0.006, hemi: ['#cfe2f7', '#9a8b74', 2], light: ['#fff0d4', 3.2], stars: 0, torch: 1, map: 0.62 };
+const SUNSET: Look = { sky: ['#2c3c6b', '#8a6a86', '#f0955a', '#c98263', '#5c4a55'], fog: 0.009, hemi: ['#c99aa0', '#6e5a50', 1.7], light: ['#ff9a52', 3], stars: 0, torch: 3, map: 0.5 };
 /** Between sun and moon, when neither shines: the light changes places without anyone seeing it. */
-const DUSK: Look = { sky: ['#121a35', '#333a60', '#8a6478', '#57506b', '#2c2e44'], fog: 0.011, hemi: ['#8288b5', '#6a5f5a', 1.9], light: ['#000000', 0], stars: 0.35, torch: 5 };
-const NIGHT: Look = { sky: ['#020306', '#05080e', '#0f131b', '#0c0f16', '#080a0f'], fog: 0.0125, hemi: ['#7387b0', '#6e6254', 0.35], light: ['#b4c4e6', 0.5], stars: 1, torch: 5 };
-const DAWN: Look = { sky: ['#3a5688', '#9a92b4', '#f3b79a', '#cfa39a', '#6d6670'], fog: 0.0115, hemi: ['#b9a9c4', '#75655c', 1.8], light: ['#ffbd8a', 2.6], stars: 0, torch: 3 };
+const DUSK: Look = { sky: ['#121a35', '#333a60', '#8a6478', '#57506b', '#2c2e44'], fog: 0.011, hemi: ['#8288b5', '#6a5f5a', 1.9], light: ['#000000', 0], stars: 0.35, torch: 5, map: 0.36 };
+const NIGHT: Look = { sky: ['#020306', '#05080e', '#0f131b', '#0c0f16', '#080a0f'], fog: 0.0125, hemi: ['#7387b0', '#6e6254', 0.35], light: ['#b4c4e6', 0.5], stars: 1, torch: 5, map: 0.18 };
+const DAWN: Look = { sky: ['#3a5688', '#9a92b4', '#f3b79a', '#cfa39a', '#6d6670'], fog: 0.0115, hemi: ['#b9a9c4', '#75655c', 1.8], light: ['#ffbd8a', 2.6], stars: 0, torch: 3, map: 0.5 };
 
 const SET = 0.7, RISE = 0.3; // when the sun goes in the sunset, and comes in the dawn
 /** What each part of the day passes through, and when, from 0 to 1. Each has to begin as the one before it ends. */
@@ -39,7 +41,7 @@ const SKY = [0, 0.34, 0.49, 0.52, 1]; // 0 is straight up, 0.5 the horizon
 const lit = (color: string, strength: number) => new THREE.Color(color).multiplyScalar(strength);
 const prepare = (l: Look) => ({
   sky: l.sky.map((c) => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace)), // kept as written: the sky is blended and drawn in screen colours
-  above: lit(l.hemi[0], l.hemi[2]), below: lit(l.hemi[1], l.hemi[2]), light: lit(...l.light), fog: l.fog, stars: l.stars, torch: l.torch,
+  above: lit(l.hemi[0], l.hemi[2]), below: lit(l.hemi[1], l.hemi[2]), light: lit(...l.light), fog: l.fog, stars: l.stars, torch: l.torch, map: l.map,
 });
 const ready = new Map([DAY, SUNSET, DUSK, NIGHT, DAWN].map((l) => [l, prepare(l)]));
 
@@ -67,6 +69,8 @@ export class Daylight {
   fog = new THREE.FogExp2('#fff', 0.01);
   /** How strong the flashlight looks at this time of day. */
   torch = 0;
+  /** How bright the minimap is at this time of day. */
+  map = 0;
   uniforms = {
     sky: { value: SKY.map(() => new THREE.Color()) }, at: { value: SKY },
     body: { value: new THREE.Vector3() }, glow: { value: new THREE.Color() }, // the sun or the moon
@@ -128,6 +132,7 @@ export class Daylight {
     light.color.lerpColors(a.light, b.light, k);
     u.glow.value.copy(light.color);
     this.torch = lerp(a.torch, b.torch, k);
+    this.map = lerp(a.map, b.map, k);
 
     const moon = part === 'night' || (part === 'sunset' && share > SET) || (part === 'dawn' && share < RISE);
     if (moon) u.body.value.copy(MOON); else sunAt(part, share, u.body.value);

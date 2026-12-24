@@ -25,7 +25,7 @@ test('the light never jumps, not even when sun and moon change places', () => {
   const drawn = (moment: DayMoment) => {
     daylight.update(moment, focus);
     const way = light.position.clone().sub(light.target.position).normalize().multiplyScalar(light.color.r + light.color.g + light.color.b);
-    return [...way, ...light.color, ...hemi.color, ...hemi.groundColor, ...fog.color, fog.density * 100, daylight.torch, ...uniforms.sky.value.flatMap((c) => [...c]), uniforms.stars.value];
+    return [...way, ...light.color, ...hemi.color, ...hemi.groundColor, ...fog.color, fog.density * 100, daylight.torch, daylight.map, ...uniforms.sky.value.flatMap((c) => [...c]), uniforms.stars.value];
   };
   let before = drawn({ part: PARTS.at(-1)!, share: 1 });
   for (const part of PARTS) for (let i = 0; i < 1000; i++) {
