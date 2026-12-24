@@ -153,7 +153,7 @@ export class Online {
       here.add(s.id);
       const name = this.roster.find((r) => r.id === s.id)?.name ?? '';
       let mate = this.team.get(s.id);
-      if (!mate) this.team.set(s.id, (mate = new Teammate(game.scene, s.id, name)));
+      if (!mate) this.team.set(s.id, (mate = new Teammate(game, s.id, name)));
       else if (name) mate.rename(name);
       mate.update(s, dt, game.camera);
     }

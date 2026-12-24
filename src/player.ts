@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Rig } from './characters.ts';
 import type { Game, Input } from './main.ts';
+import type { Ragdoll } from './ragdoll.ts';
 import { makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
 import type { HostPlayer } from './sim/host.ts';
 import type { Point } from './sim/util.ts';
@@ -15,13 +16,12 @@ const _seg = new THREE.Line3(), _box = new THREE.Box3(), _tri = new THREE.Vector
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _wish = new THREE.Vector3(), _cam = new THREE.Vector3();
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
-/** The input of someone who can no longer move. */
-const NOTHING: Input = { x: 0, z: 0, jump: false, sprint: false, fire: false, aim: false };
 
 export class Player implements HostPlayer, SurvivorPose {
   game: Game;
   rig: Rig;
   gunMount: THREE.Group;
+  doll?: Ragdoll;              // the body, once dead
   thirdPerson = false;
 
   pos = new THREE.Vector3();
@@ -61,6 +61,8 @@ export class Player implements HostPlayer, SurvivorPose {
   }
 
   reset(x: number, z: number) {
+    this.doll?.dispose();
+    this.doll = undefined;
     const y = this.game.world.nav.heightAt(x, z);
     this.pos.set(x, y + 0.05, z);
     this.safe.copy(this.pos);
@@ -122,8 +124,27 @@ export class Player implements HostPlayer, SurvivorPose {
     this.game.audio.pickup();
   }
 
-  update(dt: number, input: Input) {
-    const ctl = this.alive ? input : NOTHING;
+  /** Dead: the body falls by itself, and the camera stays with it. */
+  #lie(dt: number) {
+    if (!this.doll) {
+      // What threw the player pushes the chest most, so the body goes over instead of sliding.
+      const blow = this.knock.clone().multiplyScalar(0.5);
+      this.doll = this.game.ragdolls.add(this.rig, { vel: _d.copy(this.vel).add(blow).setY(this.vy), blow }, this.gunMount);
+      this.vel.set(0, 0, 0);
+      this.knock.set(0, 0, 0);
+      this.vy = 0;
+      this.sprinting = this.moving = false;
+    }
+    this.deadT += dt;
+    this.aim = lerp(this.aim, 0, damp(14, dt));
+    this.gait = 0;
+    const hips = lerp(this.rig.dims.hip, 0.12, clamp(this.deadT / 0.7, 0, 1)); // their height above the ground
+    this.pos.copy(this.doll.pos).setY(this.doll.pos.y - hips);
+    this.#stayInWorld(dt);
+  }
+
+  update(dt: number, ctl: Input) {
+    if (!this.alive) { this.#lie(dt); return; }
     this.aim = lerp(this.aim, ctl.aim ? 1 : 0, damp(14, dt));
 
     _fwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
@@ -161,7 +182,6 @@ export class Player implements HostPlayer, SurvivorPose {
     this.phase += dt * (2.6 + this.gait * 1.25) * Math.min(1, this.gait);
     if (before * Math.sin(this.phase) < 0 && this.gait > 1) this.game.audio.step(this.sprinting);
 
-    if (!this.alive) this.deadT += dt;
     poseSurvivor(this.rig, this.gunMount, this);
   }
 

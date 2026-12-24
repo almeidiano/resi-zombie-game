@@ -16,6 +16,7 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@dimforge/rapier3d": "^0.21.0",
     "three": "^0.188.0",
     "three-mesh-bvh": "^0.10.1",
     "ws": "^8.23.4"

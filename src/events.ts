@@ -20,6 +20,7 @@ export function playEvent(game: Game, ev: GameEvent) {
   switch (ev.e) {
     case 'spawn': fx.burst(at(ev.p, 0.1), { n: 14, color: '#8d7b62', speed: 2.6, size: 0.1, life: 0.8 }); break;
     case 'hit':
+      game.zombieView.struck(ev.z, ev.p, ev.d);
       if (game.online && ev.by === game.online.id) break; // already shown when the trigger was pulled
       game.zombieView.flash(ev.z);
       fx.burst(at(ev.p), { n: ev.h ? 9 : 5, color: BLOOD[ev.k], speed: 2.6, size: 0.055, dir: _d.fromArray(ev.d) });
