@@ -26,7 +26,7 @@ function setup(names = ['Ana']) {
   return { room, people };
 }
 const run = (room: Room, seconds: number, each?: () => void) => { for (let t = 0; t < seconds; t += TICK) { each?.(); room.tick(); } };
-const moveTo = (p: ServerPlayer, pos: Point, over: Partial<Move> = {}) => p.move({ seq: p.seq, pos, yaw: Math.random(), pitch: 0, alive: true, onGround: true, sprinting: false, aiming: false, reloading: false, weapon: 'pistol', ...over });
+const moveTo = (p: ServerPlayer, pos: Point, over: Partial<Move> = {}) => p.move({ seq: p.seq, pos, yaw: Math.random(), pitch: 0, alive: true, onGround: true, sprinting: false, aiming: false, reloading: false, vest: false, weapon: 'pistol', ...over });
 const shotAt = (room: Room, p: ServerPlayer, z: Zombie, over: Untrusted<ShotMessage> = {}): Untrusted<ShotMessage> => ({ w: 'pistol', o: p.eye.toArray(), d: z.pos.clone().setY(z.pos.y + 1.1).sub(p.eye).normalize().toArray(), s: 0, seed: 1, at: room.time, ...over });
 /** A zombie standing three metres in front of a player, in plain view. */
 function target(room: Room, p: ServerPlayer, type: ZombieType = 'walker') {
@@ -96,7 +96,7 @@ test('zombies drop every kind of ammunition about equally often', () => {
   const { room, people: [{ player }] } = setup();
   const z = room.horde.spawn('bloater', player.pos.x + 5, player.pos.z, 1), count: Partial<Record<PickupKind, number>> = {};
   for (let i = 0; i < 3000; i++) room.pickups.lootFrom(z, player);
-  for (const { kind } of room.pickups.list) count[kind] = (count[kind] ?? 0) + 1;
+  for (const { kind } of room.pickups.list) if (kind !== 'vest') count[kind] = (count[kind] ?? 0) + 1;
   assert.deepEqual(Object.keys(count).sort(), [...ORDER].sort());
   for (const kind of ORDER) assert.ok(Math.abs((count[kind] ?? 0) - 1000) < 150, JSON.stringify(count));
 });

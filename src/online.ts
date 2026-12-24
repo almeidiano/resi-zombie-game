@@ -102,10 +102,11 @@ export class Online {
     if (why === 'restart') { this.queue = []; this.past.clear(); this.pickups.list = []; game.fx.clear(); }
   }
 
-  hurt({ n, hp, from, knock, lift }: Message<'hurt'>) {
+  hurt({ n, hp, armor, from, knock, lift }: Message<'hurt'>) {
     const { player, hud } = this.game;
     if (!player.alive) return;
     player.hp = hp;
+    player.armor = armor;
     player.feel(n, from && { x: from[0], y: from[1], z: from[2] }, knock, lift);
     if (!player.alive) hud.banner('You are down', this.waves.phase === 'fight' ? 'You return when the wave is cleared' : '');
   }

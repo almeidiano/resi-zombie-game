@@ -1,17 +1,33 @@
 import * as THREE from 'three';
 import { Rig } from './characters.ts';
+import { box, merge, sharedMaterial } from './lowpoly.ts';
 import { clamp, type Point } from './sim/util.ts';
 
 const WALK = 4.7;
 
-/** A player's body with an empty mount for guns. */
+let vestGeo: THREE.BufferGeometry | undefined;
+function makeVest() {
+  const cloth = '#2c3a55', plate = '#3d4f72';
+  vestGeo ??= merge([
+    box(0.5, 0.38, 0.33, cloth, { p: [0, 0.31, 0.015], tx: 0.96 }), box(0.3, 0.24, 0.03, plate, { p: [0, 0.35, 0.19] }),
+    ...[-0.13, 0, 0.13].map((x) => box(0.11, 0.09, 0.05, plate, { p: [x, 0.18, 0.2] })),
+    ...[-0.15, 0.15].map((x) => box(0.09, 0.12, 0.31, cloth, { p: [x, 0.54, 0.01] })),
+  ]);
+  const vest = new THREE.Mesh(vestGeo, sharedMaterial);
+  vest.castShadow = true;
+  vest.visible = false;
+  return vest;
+}
+
+/** A player's body with an empty mount for guns, and a vest to be shown while it lasts. */
 export function makeSurvivor(look = 0) {
   const rig = new Rig('survivor', { ownMaterial: false, look });
   const gunMount = new THREE.Group();
   gunMount.position.set(-0.3, 0.4, 0.42);
   gunMount.rotation.y = Math.PI;
-  rig.torso.add(gunMount);
-  return { rig, gunMount };
+  const vest = makeVest();
+  rig.torso.add(gunMount, vest);
+  return { rig, gunMount, vest };
 }
 
 export interface SurvivorPose {

@@ -30,6 +30,7 @@ Play online: <https://almeidiano.github.io/resi-zombie-game/>
 | --- | --- |
 | Weapon damage, magazines, fire rate, spread | `WEAPONS` in `src/sim/weapons.ts` |
 | Ammo from drops and from clearing a wave | `SUPPLIES` in `src/sim/weapons.ts` |
+| How much a ballistic vest holds, and its share of a blow | `VEST` in `src/sim/pickups.ts` |
 | How often zombies drop something | `lootFrom` in `src/sim/pickups.ts` |
 | Zombie health, speed, score | `TYPES` in `src/sim/types.ts` |
 | Zombie attacks | the `switch` in `Zombie.update`, `src/sim/zombies.ts` |

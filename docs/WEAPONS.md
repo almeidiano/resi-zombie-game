@@ -34,6 +34,17 @@ never be reloaded.
 The browser counts magazine and reserve separately. The server counts only the total per weapon
 (`ServerPlayer.ammo`) and does not follow reloading.
 
+## Ballistic vest
+
+A vest (`VEST` in `src/sim/pickups.ts`) takes its share of every blow until it is worn out. A second one tops it
+up, and whoever wears a full one leaves the next on the ground.
+
+- Common zombies drop it now and then, Bloaters more often.
+- `soak` runs wherever a player is damaged: `Player.damage` in single player, `ServerPlayer.damage` online.
+- Blows without a direction, such as acid underfoot or leaving the condo, go past it.
+- It is gone after a new game or after coming back from being down.
+- Everyone sees it on the body: the snapshot says whether a player wears one, `hurt` how much is left.
+
 ## Adding a weapon
 
 The type checker finds the places marked with ✓ once `WeaponKind` has the new name.

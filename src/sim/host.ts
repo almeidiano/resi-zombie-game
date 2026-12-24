@@ -16,6 +16,8 @@ export interface HostPlayer {
   readonly alive: boolean;
   readonly maxHp: number;
   hp: number;
+  /** What is left of the vest. */
+  armor: number;
   pos: Vector3;
   eye: Vector3;
   vel: Vector3;

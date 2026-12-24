@@ -6,7 +6,7 @@ import { clamp, seeded } from './util.ts';
 import type { Horde, Zombie } from './zombies.ts';
 
 export type WeaponKind = 'pistol' | 'shotgun' | 'smg';
-export type PickupKind = WeaponKind | 'med';
+export type PickupKind = WeaponKind | 'med' | 'vest';
 export type SupplyKind = WeaponKind | 'wave';
 
 export interface WeaponDef {

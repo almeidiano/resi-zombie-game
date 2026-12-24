@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { HostPlayer } from '../src/sim/host.ts';
 import { ORDER, WEAPONS, suppliesOf, type PickupKind, type Shot, type SupplyKind, type WeaponKind } from '../src/sim/weapons.ts';
+import { VEST, soak } from '../src/sim/pickups.ts';
 import { clamp, type Point, type Triple } from '../src/sim/util.ts';
 import { TICK, type KickReason, type Move, type PlaceReason, type PlayerState, type ServerMessage, type ShotMessage } from '../src/sim/protocol.ts';
 import type { Room } from './room.ts';
@@ -43,6 +44,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
 
   hp = 0;
   maxHp = 100;
+  armor = 0;    // what is left of the vest
   acidT = 0;
   outside = 0;  // seconds out of the horde's reach
   idle = 0;     // seconds without touching the mouse
@@ -76,6 +78,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   restock() { for (const k of ORDER) this.ammo[k] = Math.max(this.ammo[k], WEAPONS[k].loaded + WEAPONS[k].reserve); }
 
   get alive() { return this.hp > 0; }
+  get vest() { return this.armor > 0; }
 
   /** Puts the player somewhere. Positions they sent before hearing of it are ignored. */
   place(pos: THREE.Vector3, why: PlaceReason) {
@@ -86,7 +89,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
     this.seq = (this.seq + 1) & 0xff;
     this.slack = 4;
     if (why !== 'fix') {
-      this.hp = this.maxHp;
+      this.hp = this.maxHp; this.armor = 0;
       this.yaw = Math.PI * 0.02; this.pitch = 0;
       this.weapon = ORDER[0];
       this.onGround = true;
@@ -124,9 +127,10 @@ export class ServerPlayer implements HostPlayer, PlayerState {
 
   damage(amount: number, from: Point | null, knock = 0, lift = 0) {
     if (!this.alive || this.room.over) return;
+    if (from) amount = soak(this, amount); // a vest does not help against acid underfoot
     this.hp = Math.max(0, this.hp - amount);
     this.slack += knock / 5 + lift; // being thrown is not cheating
-    this.send({ t: 'hurt', n: amount, hp: this.hp, from: from && [from.x, from.y, from.z], knock, lift });
+    this.send({ t: 'hurt', n: amount, hp: this.hp, armor: this.armor, from: from && [from.x, from.y, from.z], knock, lift });
     if (!this.alive) this.room.onDown(this);
   }
 
@@ -134,6 +138,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
 
   collect(kind: PickupKind | SupplyKind) {
     if (kind === 'med') this.heal(35);
+    else if (kind === 'vest') this.armor = Math.min(VEST.max, this.armor + VEST.gain);
     else for (const [k, n] of suppliesOf(kind)) this.ammo[k] = Math.min(this.ammo[k] + n, WEAPONS[k].max + WEAPONS[k].mag);
     this.send({ t: 'got', k: kind });
   }

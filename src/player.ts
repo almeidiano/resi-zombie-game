@@ -4,6 +4,7 @@ import type { Game, Input } from './main.ts';
 import type { Ragdoll } from './ragdoll.ts';
 import { makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
 import type { HostPlayer } from './sim/host.ts';
+import { VEST, soak } from './sim/pickups.ts';
 import type { Point } from './sim/util.ts';
 import { describeSupply, type PickupKind, type SupplyKind } from './sim/weapons.ts';
 
@@ -21,6 +22,7 @@ export class Player implements HostPlayer, SurvivorPose {
   game: Game;
   rig: Rig;
   gunMount: THREE.Group;
+  vest: THREE.Mesh;
   doll?: Ragdoll;              // the body, once dead
   thirdPerson = false;
 
@@ -40,6 +42,7 @@ export class Player implements HostPlayer, SurvivorPose {
 
   hp = 100;
   maxHp = 100;
+  armor = 0;                   // what is left of the vest
   stamina = 1;
   acidT = 0;
   outside = 0;                 // seconds out of the horde's reach
@@ -56,7 +59,7 @@ export class Player implements HostPlayer, SurvivorPose {
 
   constructor(game: Game) {
     this.game = game;
-    ({ rig: this.rig, gunMount: this.gunMount } = makeSurvivor());
+    ({ rig: this.rig, gunMount: this.gunMount, vest: this.vest } = makeSurvivor());
     game.scene.add(this.rig.root);
   }
 
@@ -73,6 +76,7 @@ export class Player implements HostPlayer, SurvivorPose {
     this.yaw = Math.PI * 0.02;
     this.pitch = 0;
     this.hp = this.maxHp;
+    this.armor = 0;
     this.stamina = 1;
     this.onGround = true;
     this.air = 0;
@@ -100,6 +104,7 @@ export class Player implements HostPlayer, SurvivorPose {
 
   damage(amount: number, from: Point | null, knock = 0, lift = 0) {
     if (!this.alive) return;
+    if (from) amount = soak(this, amount); // a vest does not help against acid underfoot
     this.hp = Math.max(0, this.hp - amount);
     this.feel(amount, from, knock, lift);
     if (!this.alive) this.game.onPlayerDeath();
@@ -118,9 +123,10 @@ export class Player implements HostPlayer, SurvivorPose {
 
   collect(kind: PickupKind | SupplyKind) {
     if (kind === 'med') this.heal(35);
+    else if (kind === 'vest') this.armor = Math.min(VEST.max, this.armor + VEST.gain);
     else this.game.weapons.resupply(kind);
     if (kind === 'wave') return; // the banner tells
-    this.game.hud.toast(kind === 'med' ? '+35 health' : describeSupply(kind));
+    this.game.hud.toast(kind === 'med' ? '+35 health' : kind === 'vest' ? 'Ballistic vest' : describeSupply(kind));
     this.game.audio.pickup();
   }
 
@@ -182,6 +188,7 @@ export class Player implements HostPlayer, SurvivorPose {
     this.phase += dt * (2.6 + this.gait * 1.25) * Math.min(1, this.gait);
     if (before * Math.sin(this.phase) < 0 && this.gait > 1) this.game.audio.step(this.sprinting);
 
+    this.vest.visible = this.armor > 0;
     poseSurvivor(this.rig, this.gunMount, this);
   }
 
