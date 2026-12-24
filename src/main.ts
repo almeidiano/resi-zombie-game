@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { version } from '../package.json';
 import './style.css';
 import { $ } from './dom.ts';
 import { World } from './world.ts';
@@ -21,6 +22,8 @@ import { Rocks } from './sim/rocks.ts';
 import { Effects } from './effects.ts';
 import { Audio } from './audio.ts';
 import { Hud } from './hud.ts';
+
+const STAGE = 'Alpha'; // Beta once the main features are done, nothing from 1.0 on
 
 const store = {
   /** What was saved under a name, or `d`. */
@@ -416,6 +419,7 @@ export class Game implements Host, LiveView {
   }
 }
 
+$('version').textContent = `${STAGE} ${version}`; // first, so that it also shows when loading fails
 const game = new Game();
 if (import.meta.env.DEV) window.__game = game;
 game.load().catch((err) => {

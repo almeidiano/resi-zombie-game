@@ -50,6 +50,9 @@ button.primary:hover { background: #ffd57f; }
 button:disabled { opacity: .4; cursor: not-allowed; }
 body:not([data-online]) .online, [data-online] .solo { display: none; }
 
+/* On every screen, so that a screenshot tells which version it shows. Small enough to fit below the ammo. */
+#version { position: fixed; right: 28px; bottom: 7px; pointer-events: none; font-size: 12px; line-height: 1; color: #d3d2cc; text-shadow: 0 1px 2px #000, 0 0 8px #000b; }
+
 /* Multiplayer menu */
 #lobby { background: linear-gradient(90deg, #0b1018f5 0%, #0b1018e0 60%, #0b101860 100%); }
 h3 { font-size: 20px; line-height: 1.2; }
