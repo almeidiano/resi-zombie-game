@@ -35,6 +35,7 @@ export class Online {
   health: { now: number; kind: Trouble; ms: number }[] = []; // the last seconds of the connection, for the score table
   team = new Map<number, Teammate>();
   viewTime = 0;
+  began = 0; // when this game began, on the server's clock
   seq = 0;
   sendT = 0;
   watching: Teammate | null = null;
@@ -69,9 +70,10 @@ export class Online {
     if (me?.alive && this.game.player.alive) this.game.player.hp = me.hp;
   }
 
-  /** Once a second: scores and pings, and how late the server's slowest step was. */
-  scores({ list, late = 0 }: Message<'roster'>) {
+  /** Once a second: scores and pings, when the game began, and how late the server's slowest step was. */
+  scores({ list, late = 0, began = 0 }: Message<'roster'>) {
     this.roster = list;
+    this.began = began;
     this.#watch('late', late);
   }
 
@@ -135,6 +137,9 @@ export class Online {
   }
 
   // ---- each frame
+
+  /** Seconds since the game began. The view is a little behind the server, also when a new game starts. */
+  get clock() { return Math.max(0, this.viewTime - this.began); }
 
   update(dt: number) {
     const { game } = this, now = performance.now() / 1000;

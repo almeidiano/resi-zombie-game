@@ -44,6 +44,12 @@ in the order or number of `TYPES`, `STATES` or `ORDER`. Old pages are then asked
 - `/health` reports `idle`, the seconds since somebody last played. The instance switches itself off on it
   after 5 minutes, and opening the multiplayer menu wakes it (`src/net.ts`).
 
+## Time of day
+
+Everyone in a room sees the same sky without the server knowing about it: `roster` carries `began`, the
+moment the current game began, and each browser works out the rest with `dayPart` from `src/sim/daytime.ts`.
+A new game in the same room begins a new day.
+
 ## When zombies freeze
 
 It is rarely the CPU: the server used about 1% in real games. When this was looked into, the log showed single

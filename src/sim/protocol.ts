@@ -73,7 +73,7 @@ export type ServerMessage =
   | { t: 'mark'; head: boolean; kill: boolean }
   | { t: 'got'; k: PickupKind | SupplyKind }
   | { t: 'ev'; at: number; ev: GameEvent[] }
-  | { t: 'roster'; list: Score[]; /** ms the server's slowest step came too late. */ late: number };
+  | { t: 'roster'; list: Score[]; /** ms the server's slowest step came too late. */ late: number; /** When this game began, on the server's clock: it gives the time of day. */ began: number };
 
 /** One of the server's messages by its name. */
 export type Message<T extends ServerMessage['t']> = Extract<ServerMessage, { t: T }>;

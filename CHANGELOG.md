@@ -7,6 +7,13 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.2.0
+
+- Day and night: a game begins by day, then goes through sunset, night and dawn, and starts over.
+- The flashlight is faint in daylight and strong at night.
+- Everyone in a multiplayer room sees the same time of day, and a new game begins a new day.
+- Text over the game is easier to read against a bright sky.
+
 ## 0.1.0
 
 The first numbered version, with everything made before it:

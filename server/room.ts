@@ -27,6 +27,7 @@ export class Room implements Host {
   open: boolean;
   world: Collision;
   time = 0;
+  began = 0;               // the `time` at which the current game began
   players: ServerPlayer[] = [];
   events: GameEvent[] = [];
   past = new Snapshots<{ time: number; zombies: ZombiePose[] }>();
@@ -152,6 +153,7 @@ export class Room implements Host {
 
   #restart() {
     this.over = false;
+    this.began = this.time;
     this.horde.clear(); this.acid.clear(); this.rocks.clear(); this.pickups.clear(); this.past.clear();
     this.waves.reset();
     this.events = [];
@@ -186,7 +188,7 @@ export class Room implements Host {
     })) });
     if (this.events.length) { this.#say({ t: 'ev', at: time, ev: this.events }); this.events = []; }
     this.rosterT -= TICK;
-    if (this.rosterT <= 0) { this.rosterT = 1; this.#say({ t: 'roster', list: this.#roster, late: Math.round(this.late) }); this.late = 0; }
+    if (this.rosterT <= 0) { this.rosterT = 1; this.#say({ t: 'roster', list: this.#roster, late: Math.round(this.late), began: this.began }); this.late = 0; }
     this.#all(encodeSnapshot({
       time, wave: waves.n, phase: this.over ? 'over' : waves.phase, timer: this.over ? this.overT : waves.timer, remaining: waves.remaining, players, zombies: horde.list,
     }));

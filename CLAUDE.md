@@ -32,10 +32,11 @@ CI runs typecheck, tests and both builds on every pull request. Run them before 
 
 - `src/sim/`: the rules, without rendering or DOM. **Used by both the browser and the server.**
 - `src/`: the browser side: drawing, sound, input, HUD, lobby. `main.ts` holds `Game`, `online.ts` a
-  game that runs on the server, `ragdoll.ts` the falling bodies (Rapier, never on the server).
+  game that runs on the server, `ragdoll.ts` the falling bodies (Rapier, never on the server),
+  `daylight.ts` sky and light, which only follow `src/sim/daytime.ts` and change no rules.
 - `server/`: `app.ts` connections and rooms, `room.ts` one game, `player.ts` one person, `map.ts` reads the map.
 - `test/`: `sim` rules, `room` a room without a network, `app` the real server over WebSockets, `ragdoll` who
-  goes limp and when.
+  goes limp and when, `daytime` the day and night cycle.
 - `infra/`: CloudFormation and deploy script. `pages/`: the one page on GitHub Pages.
 - `ferramentas/`: tools that rebuild and measure the map, written in Portuguese.
 
@@ -80,6 +81,7 @@ Node.js runs the `.ts` files as they are (22.18 or newer), so there is no build 
 
 - Simulating is faster and more exact than playing: make a `Room` as `test/room.test.ts` does and call
   `room.tick()`, which advances the game by `TICK`.
-- During development `window.__game` is the running game, to look around in from the console.
+- During development `window.__game` is the running game, to look around in from the console. In single player
+  `__game.began -= 60` moves the time of day a minute ahead.
 - Headless browsers draw only a few frames per second. Distances and timings measured there are wrong,
   so step the game yourself or measure in a simulation.

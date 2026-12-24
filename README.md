@@ -37,7 +37,9 @@ Play online: <https://almeidiano.github.io/resi-zombie-game/>
 | Zombie and player looks | `src/characters.ts` |
 | How bodies fall: joints, gravity, how many at once | the constants and `LIMBS` in `src/ragdoll.ts`, `BLOW` in `src/zombies.ts` |
 | Wave size and mix, also per number of players | `Waves.roster` and `Waves.start` in `src/sim/waves.ts` |
-| Light, fog, flashlight | `#light` in `src/main.ts` |
+| Minutes of day, sunset, night and dawn, and which one a game begins with | `MINUTES` and `START` in `src/sim/daytime.ts` |
+| Colours of the sky, light, fog and flashlight strength at each time of day | `DAY`, `SUNSET`, `DUSK`, `NIGHT` and `DAWN` in `src/daylight.ts` |
+| Reach and width of the flashlight | `#light` in `src/main.ts` |
 | Multiplayer countdown, time between games, idle limit | the constants at the top of `server/room.ts` |
 
 How these parts work, and how to add a zombie or a weapon, is in [ZOMBIES](docs/ZOMBIES.md),
