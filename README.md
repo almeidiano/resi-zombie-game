@@ -6,6 +6,12 @@ Low-poly, wave-based zombie shooter in three.js, set in the condo from `condo.gl
     npm start        # opens the game in the browser
     npm run build    # static build in dist/
     npm test         # game rules and multiplayer server
+    npm run typecheck
+
+Everything is written in TypeScript. Vite compiles it for the browser; Node.js 22.18 or newer runs
+the server, the tests and the tools straight from the `.ts` files, without a build step. That only
+works with syntax that can be erased, so no `enum` or parameter properties, and imports name the
+real file (`./util.ts`). `npm run typecheck` reports anything else.
 
 For multiplayer on your own machine, run `npm run server` in a second terminal. Then choose
 Multiplayer in the menu, pick a nickname and create a room.
@@ -20,18 +26,18 @@ Play online: <https://almeidiano.github.io/resi-zombie-game/>
 
 | What | File |
 | --- | --- |
-| Weapon damage, magazines, fire rate, spread | `WEAPONS` in `src/sim/weapons.js` |
-| Ammo from drops and from clearing a wave | `SUPPLIES` in `src/sim/weapons.js` |
-| How often zombies drop something | `lootFrom` in `src/sim/pickups.js` |
-| Zombie health, speed, score | `TYPES` in `src/sim/types.js` |
-| Zombie attacks | the `switch` in `Zombie.update`, `src/sim/zombies.js` |
-| Boss waves: how often, how many at most | `BOSS_EVERY` and `MOST_BOSSES` in `src/sim/waves.js` |
-| Boss punch and rock | `'punch'` and `'throw'` in `src/sim/zombies.js`, damage of the rock in `src/sim/rocks.js` |
-| Height and circling distance of the flying harpies | `HOVER` and `RING` in `src/sim/zombies.js` |
-| Zombie and player looks | `src/characters.js` |
-| Wave size and mix, also per number of players | `Waves.roster` and `Waves.start` in `src/sim/waves.js` |
-| Light, fog, flashlight | `#light` in `src/main.js` |
-| Multiplayer countdown, time between games, idle limit | the constants at the top of `server/room.js` |
+| Weapon damage, magazines, fire rate, spread | `WEAPONS` in `src/sim/weapons.ts` |
+| Ammo from drops and from clearing a wave | `SUPPLIES` in `src/sim/weapons.ts` |
+| How often zombies drop something | `lootFrom` in `src/sim/pickups.ts` |
+| Zombie health, speed, score | `TYPES` in `src/sim/types.ts` |
+| Zombie attacks | the `switch` in `Zombie.update`, `src/sim/zombies.ts` |
+| Boss waves: how often, how many at most | `BOSS_EVERY` and `MOST_BOSSES` in `src/sim/waves.ts` |
+| Boss punch and rock | `'punch'` and `'throw'` in `src/sim/zombies.ts`, damage of the rock in `src/sim/rocks.ts` |
+| Height and circling distance of the flying harpies | `HOVER` and `RING` in `src/sim/zombies.ts` |
+| Zombie and player looks | `src/characters.ts` |
+| Wave size and mix, also per number of players | `Waves.roster` and `Waves.start` in `src/sim/waves.ts` |
+| Light, fog, flashlight | `#light` in `src/main.ts` |
+| Multiplayer countdown, time between games, idle limit | the constants at the top of `server/room.ts` |
 
 The map is only ever read from `condo.glb`. Collision, zombie pathfinding, spawn points and the
 minimap are computed from its triangles when the game loads, so a new export of the model

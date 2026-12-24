@@ -1,0 +1,10 @@
+{
+  // Everything that runs in Node.js: the server with the game rules, tests and tools.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "tsBuildInfoFile": "./node_modules/.cache/tsc/node.tsbuildinfo"
+  },
+  "include": ["server", "src/sim", "test", "scripts", "ferramentas", "vite.config.ts", "vite.server.config.ts"]
+}
