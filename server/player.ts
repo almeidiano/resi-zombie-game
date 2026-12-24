@@ -73,7 +73,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   }
 
   /** At least a starting load, so nobody comes back with nothing to shoot with. */
-  restock() { for (const k of ORDER) this.ammo[k] = Math.max(this.ammo[k], WEAPONS[k].mag + WEAPONS[k].reserve); }
+  restock() { for (const k of ORDER) this.ammo[k] = Math.max(this.ammo[k], WEAPONS[k].loaded + WEAPONS[k].reserve); }
 
   get alive() { return this.hp > 0; }
 
