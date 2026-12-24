@@ -5,7 +5,7 @@ import type { Ragdoll } from './ragdoll.ts';
 import { makeGunSet, type GunSet } from './guns.ts';
 import { makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
 import type { PlayerState } from './sim/protocol.ts';
-import { ORDER, type WeaponKind } from './sim/weapons.ts';
+import { ORDER, WEAPONS, type WeaponKind } from './sim/weapons.ts';
 import { lerp } from './sim/util.ts';
 
 const FASTEST = 16; // metres per second a body may keep; more was a teleport or a hiccup
@@ -110,7 +110,7 @@ export class Teammate implements SurvivorPose {
 
   /** Shows a shot; returns where the muzzle is. */
   fire(weapon: WeaponKind, out: THREE.Vector3) {
-    this.recoil += weapon === 'shotgun' ? 1.9 : 0.4;
+    this.recoil += WEAPONS[weapon].kick;
     this.flashT = 0.05;
     return this.guns[weapon].userData.muzzle.getWorldPosition(out);
   }

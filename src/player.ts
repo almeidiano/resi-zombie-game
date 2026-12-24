@@ -93,7 +93,7 @@ export class Player implements HostPlayer, SurvivorPose {
   get alive() { return this.hp > 0; }
 
   look(dx: number, dy: number, sens: number) {
-    const k = sens * lerp(1, 0.6, this.aim);
+    const k = sens * lerp(1, this.game.weapons.scoped ? 0.2 : 0.6, this.aim);
     this.yaw -= dx * k;
     this.pitch = clamp(this.pitch - dy * k, -1.45, 1.45);
   }
@@ -253,7 +253,8 @@ export class Player implements HostPlayer, SurvivorPose {
     this.camY = Math.abs(gap) > 1 ? this.pos.y - Math.sign(gap) : lerp(this.camY, this.pos.y, damp(this.onGround ? 16 : 40, dt));
     this.eye.set(this.pos.x, this.camY + EYE, this.pos.z);
 
-    const wantTP = this.thirdPerson || !this.alive;
+    const { scoped } = this.game.weapons;
+    const wantTP = (this.thirdPerson && !scoped) || !this.alive;
     this.tp = lerp(this.tp, wantTP ? 1 : 0, damp(13, dt));
     if (Math.abs(this.tp - (wantTP ? 1 : 0)) < 0.004) this.tp = wantTP ? 1 : 0;
 
@@ -277,7 +278,7 @@ export class Player implements HostPlayer, SurvivorPose {
       camera.position.addScaledVector(_cam, this.tpDist * this.tp);
     }
     this.rig.root.visible = this.tp * this.tpDist > 0.75;
-    const fov = lerp(75, 52, this.aim) + (this.sprinting ? 5 : 0);
+    const fov = lerp(75, scoped ? 13 : 52, this.aim) + (this.sprinting ? 5 : 0);
     camera.fov = lerp(camera.fov, fov, damp(12, dt));
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();

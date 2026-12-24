@@ -5,8 +5,8 @@ import type { WeaponKind } from './sim/weapons.ts';
 // Gunshots are recordings, one file per shot; everything else is synthesised.
 const files = import.meta.glob<string>('./sons/*.wav', { eager: true, query: '?url', import: 'default' });
 const urls = (name: string) => Object.keys(files).filter((f) => f.startsWith(`./sons/${name}`)).map((f) => files[f]);
-const SHOTS: Record<WeaponKind, string[]> = { pistol: urls('pistola'), shotgun: urls('shotgun'), smg: urls('sub') };
-const SHOT_VOLUME = { pistol: 0.6, shotgun: 0.95, smg: 0.42 };
+const SHOTS: Record<WeaponKind, string[]> = { pistol: urls('pistola'), shotgun: urls('shotgun'), smg: urls('sub'), sniper: urls('sniper') };
+const SHOT_VOLUME = { pistol: 0.6, shotgun: 0.95, smg: 0.42, sniper: 0.95 };
 const MUSIC = { menu: 0.4, game: 0.17 }; // quieter while playing, so that zombies can be heard
 
 /** A place on the ground; sounds without one are the player's own. */
@@ -160,15 +160,21 @@ export class Audio {
       s.playbackRate.value = 0.96 + Math.random() * 0.08;
       s.connect(this.#out(pos, SHOT_VOLUME[kind], 75));
       s.start();
-      if (kind === 'shotgun' && !pos) { this.click(0.36, 1400); this.click(0.52, 1900); }
+      this.#cycle(kind, pos);
       return;
     }
-    const o = this.#out(pos, { pistol: 0.5, shotgun: 0.8, smg: 0.36 }[kind], 75);
-    const k = { pistol: [0.16, 5200, 190], shotgun: [0.38, 3400, 120], smg: [0.1, 6200, 230] }[kind];
+    const o = this.#out(pos, { pistol: 0.5, shotgun: 0.8, smg: 0.36, sniper: 0.85 }[kind], 75);
+    const k = { pistol: [0.16, 5200, 190], shotgun: [0.38, 3400, 120], smg: [0.1, 6200, 230], sniper: [0.45, 4600, 150] }[kind];
     this.#hiss(o, { dur: k[0], vol: 1, from: k[1], to: 260 });
     this.#hiss(o, { dur: k[0] * 3.2, vol: 0.16, from: 900, to: 120 }); // echo off the buildings
     this.#tone(o, { dur: k[0] * 0.8, vol: 0.9, from: k[2], to: 42 });
-    if (kind === 'shotgun' && !pos) { this.click(0.36, 1400); this.click(0.52, 1900); }
+    this.#cycle(kind, pos);
+  }
+  /** The player's own pump or bolt after a shot. */
+  #cycle(kind: WeaponKind, pos: Spot | null) {
+    if (pos) return;
+    if (kind === 'shotgun') { this.click(0.36, 1400); this.click(0.52, 1900); }
+    if (kind === 'sniper') { this.click(0.45, 1500, 0.2); this.click(0.62, 1200, 0.2); this.click(0.86, 1900, 0.2); }
   }
   click(t = 0, hz = 2200, vol = 0.16) {
     if (!this.ctx) return;
@@ -177,6 +183,7 @@ export class Audio {
   reload(kind: WeaponKind) {
     if (!this.#ready('reload')) return;
     if (kind === 'shotgun') this.click(0, 1500, 0.2);
+    else if (kind === 'sniper') { this.click(0.15, 1200, 0.2); this.click(1.3, 1600, 0.2); this.click(2.0, 2300, 0.22); }
     else { this.click(0.1, 1200, 0.2); this.click(kind === 'smg' ? 1.0 : 0.65, 1700, 0.2); this.click(kind === 'smg' ? 1.5 : 0.95, 2500, 0.22); }
   }
   hit(head: boolean) {
