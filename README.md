@@ -2,6 +2,8 @@
 
 Low-poly, wave-based zombie shooter in three.js, set in the condo from `condo.glb`.
 
+![The main menu, with the condo by day behind it](docs/menu.jpg)
+
     npm install
     npm start        # opens the game in the browser
     npm run build    # static build in dist/
