@@ -39,6 +39,9 @@ Play online: <https://almeidiano.github.io/resi-zombie-game/>
 | Light, fog, flashlight | `#light` in `src/main.ts` |
 | Multiplayer countdown, time between games, idle limit | the constants at the top of `server/room.ts` |
 
+How these parts work, and how to add a zombie or a weapon, is in [ZOMBIES](docs/ZOMBIES.md),
+[WEAPONS](docs/WEAPONS.md), [MULTIPLAYER](docs/MULTIPLAYER.md) and [MAP](docs/MAP.md).
+
 The map is only ever read from `condo.glb`. Collision, zombie pathfinding, spawn points and the
 minimap are computed from its triangles when the game loads, so a new export of the model
 works without changes as long as it keeps the same position and scale.

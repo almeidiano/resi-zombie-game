@@ -1,0 +1,81 @@
+# Zombies and waves
+
+Health, speed, size and score are in `TYPES` (`src/sim/types.ts`), behaviour in `src/sim/zombies.ts`,
+waves in `src/sim/waves.ts`.
+
+## The five types
+
+The names in the code differ from the ones players see.
+
+| In the code | Player sees | From wave | Attacks | How to survive it |
+| --- | --- | --- | --- | --- |
+| `walker` | Walker | 1 | `claw` up close | Keep moving |
+| `runner` | Leaper | 2 | `crouch`, then `leap`; `scratch` up close | Step aside as it jumps, not while it crouches |
+| `bloater` | Bloater | 3 | `vomit` acid that leaves a puddle; `slam` up close | Leave the acid, jump the slam |
+| `flyer` | Harpy | 4 | `poise` with a shriek, then `swoop` | Step aside just after the dive starts |
+| `brute` | Brute | every 4th | `throw` a rock; `punch` that launches people | Sidestep the rock, sprint away from the punch |
+
+- **Attacks announce themselves.** Each has a wind-up, because that is what makes it fair. Keep one in new attacks.
+- **Leaper, Harpy and Bloater aim ahead** of a moving player, and so do rocks. Changing direction beats
+  running straight on.
+- **Harpy:** crawls out of the ground, takes off and circles `HOVER` above the player at distance `RING`.
+  When it cannot see the player it flies low along the walkable paths, then climbs again. Its body falls
+  onto whatever is below, but its loot lands where players can reach it.
+- **Brute:** shots neither slow nor push it, and it does not hurry when few zombies are left. The punch
+  hits everyone in front of it, which includes people on top of a car. Circling around it does not help.
+  Rocks also hurt people close to where they land (`src/sim/rocks.ts`).
+
+## Behaviour
+
+`Zombie.update` is a state machine: `chooseAttack` decides, the `switch` plays the state, and `this.t` is
+the time spent in it. `hitDone` marks the blow being struck (sound and effect), `hurtDone` the damage,
+which comes `host.strikeDelay` later.
+
+- Zombies go for the nearest living player, with some preference for the one they already chase.
+- They follow the flow field of the `NavGrid` (see [MAP.md](MAP.md)).
+- `unstick` moves zombies that are wedged or left far behind to a new spawn point.
+- `weight` decides who gives way in a crowd and how much shots push.
+- Size, speed and looks follow from the id (`traits`), so they are never sent over the network.
+
+The pose is a pure function of the state (`src/sim/pose.ts`). The server poses zombies too, to judge shots,
+so what can be hit always matches what is drawn. Keep randomness and frame-by-frame memory out of it.
+
+## Waves
+
+`Waves.roster(n, crowd)` makes the list of a wave, and `Waves.start` sets the rest.
+
+- More players mean more zombies, more of them at once, and faster spawning.
+- Normal zombies get more health with each wave. Brutes get more health with each extra player
+  instead, since their number already grows with the waves.
+- The queue is taken from its **end**, so whatever comes last in the list spawns first.
+- They spawn 20 to 60 m away on foot, out of sight if possible.
+
+### Boss waves
+
+Every `BOSS_EVERY` waves, `Waves.bosses(n)` doubles the number of Brutes: 1, 2, 4, 8, up to `MOST_BOSSES`.
+
+- The first boss wave also brings about half the usual horde. Later ones are Brutes only.
+- Nothing else drops ammo then, so a Brute scatters some with every quarter of health it loses, more when
+  it has more health. When this was set, that came to about 2.5 times the ammo needed to kill it. Check
+  that it still holds after changing its health, weapon damage or `SUPPLIES`.
+- Each Brute has a health bar at the top of the screen (`#drawBosses` in `src/hud.ts`).
+
+## Adding a zombie
+
+The type checker finds the places marked with ✓ once `ZombieType` has the new name.
+
+1. `src/sim/types.ts`: `ZombieType`, then `TYPES` ✓ at the **end**, and new states at the end of `STATES`.
+   Both are sent as positions in the list, with room for 8 types and 32 states.
+2. `src/sim/protocol.ts`: raise `PROTOCOL`, so that open pages are asked to reload.
+3. `src/sim/zombies.ts`: a branch in `chooseAttack` and its states in the `switch`. A type without a
+   branch attacks like a Bloater.
+4. `src/sim/pose.ts`: how it moves. A type without a branch is posed as a Bloater. Extra parts that can be
+   hit go in `hitTestRig`.
+5. `src/characters.ts`: its shape in `BUILDERS` ✓ and `VARIANTS` ✓.
+6. `src/sim/waves.ts`: when and how many, in `roster`.
+7. `src/events.ts`: `BLOOD` ✓, a hint for its first wave in `HINTS`, and any new event, which also goes in
+   `SimEvent` in `src/sim/host.ts`.
+8. `src/hud.ts`: minimap colour in `DOT` ✓. `src/style.css`: its colour in the kill feed (`#feed .name`).
+9. `src/audio.ts`: its voice in `groan` ✓.
+10. Loot, if special: `lootFrom` in `src/sim/pickups.ts`.
+11. A test in `test/room.test.ts`: it reaches the player, its attack hurts, and it can be shot.
