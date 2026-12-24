@@ -77,6 +77,11 @@ h3 { font-size: 20px; line-height: 1.2; }
 .top { position: absolute; top: 22px; left: 50%; translate: -50%; text-align: center; display: grid; }
 .top strong { font-size: 30px; line-height: 1.1; }
 .top span { color: #d3d2cc; }
+#bosses { display: flex; flex-wrap: wrap; gap: 4px; width: 340px; margin-top: 8px; padding: 0; list-style: none; }
+#bosses:empty { display: none; }
+#bosses::before { content: attr(data-label); width: 100%; font-size: 14px; font-weight: 700; line-height: 1.2; color: #ff8a72; }
+#bosses li { flex: 1 1 22%; }
+#bosses li i { background: #e03a2a; }
 .scorebox { position: absolute; top: 22px; left: 28px; display: grid; }
 .scorebox span { font-size: 14px; color: #d3d2cc; }
 .scorebox strong { font-size: 30px; line-height: 1.05; }
@@ -88,7 +93,7 @@ h3 { font-size: 20px; line-height: 1.2; }
 #feed li.old { opacity: 0; }
 #feed .who { font-weight: 700; max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #feed svg { height: 12px; fill: var(--plaster); }
-#feed .walker { color: #ff8a72; } #feed .runner { color: #ffb02e; } #feed .bloater { color: #b7f23c; } #feed .flyer { color: #d79bff; }
+#feed .walker { color: #ff8a72; } #feed .runner { color: #ffb02e; } #feed .bloater { color: #b7f23c; } #feed .flyer { color: #d79bff; } #feed .brute { color: #ff5a4a; font-weight: 700; }
 #feed .bad { color: #ff9a86; }
 #team { position: absolute; top: 92px; left: 28px; list-style: none; padding: 0; display: grid; gap: 4px; font-size: 14px; line-height: 1.2; }
 #team li { display: grid; grid-template-columns: 8.5em 54px; gap: 8px; align-items: center; }
@@ -102,7 +107,7 @@ h3 { font-size: 20px; line-height: 1.2; }
 #board th, #board td { padding: 3px 16px; text-align: right; white-space: nowrap; }
 #board th:first-child, #board td:first-child { text-align: left; padding-left: 0; }
 #boardNet { margin-top: 14px; font-size: 14px; color: var(--muted); }
-#lag { position: absolute; top: 96px; left: 50%; translate: -50%; padding: 3px 12px; background: #0b1018c0; border-radius: 3px; color: #ff9a86; }
+#lag { position: absolute; top: 134px; left: 50%; translate: -50%; padding: 3px 12px; background: #0b1018c0; border-radius: 3px; color: #ff9a86; }
 #board tr.mine td { color: var(--lamp); }
 .vitals { position: absolute; left: 28px; bottom: 26px; display: flex; align-items: flex-end; gap: 14px; }
 .vitals strong { font-size: 58px; line-height: .8; min-width: 1.65em; }

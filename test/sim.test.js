@@ -9,10 +9,10 @@ import { castShot } from '../src/sim/weapons.js';
 import { decodeMove, decodeSnapshot, encodeMove, encodeSnapshot } from '../src/sim/protocol.js';
 
 const near = (a, b, e, what) => assert.ok(Math.abs(a - b) <= e, `${what}: ${a} is not within ${e} of ${b}`);
-const zombie = (id, type, over = {}) => ({ id, type, state: 'chase', t: 0, pos: new THREE.Vector3(), yaw: 0, gait: 0, phase: 0, climb: false, fall: 1, ...traits(id, type), ...over });
+const zombie = (id, type, over = {}) => ({ id, type, state: 'chase', t: 0, pos: new THREE.Vector3(), yaw: 0, gait: 0, phase: 0, climb: false, fall: 1, health: 1, ...traits(id, type), ...over });
 
 test('a snapshot survives the trip', () => {
-  const zombies = STATES.flatMap((state, i) => TYPE_NAMES.map((type, j) => zombie(i * 10 + j + 60000, type, { state, t: i * 0.4, pos: new THREE.Vector3(-97.3 + i, 21.7, 97.2 - j), yaw: -2 + i, gait: 5.9, phase: 40 + i, climb: i % 2 === 0, fall: i % 2 ? 1 : -1 })));
+  const zombies = STATES.flatMap((state, i) => TYPE_NAMES.map((type, j) => zombie(i * 10 + j + 60000, type, { state, t: i * 0.3, health: i / 20, pos: new THREE.Vector3(-97.3 + i, 21.7, 97.2 - j), yaw: -2 + i, gait: 5.9, phase: 40 + i, climb: i % 2 === 0, fall: i % 2 ? 1 : -1 })));
   const player = { id: 16, alive: true, onGround: false, sprinting: true, aiming: false, reloading: true, weapon: 'smg', hp: 41.2, pos: new THREE.Vector3(1.5, 2.25, -3), yaw: 9, pitch: -1.45 };
   const s = decodeSnapshot(encodeSnapshot({ time: 1234.55, phase: 'fight', wave: 12, timer: 0, remaining: 345, players: [player], zombies }));
   assert.deepEqual([s.time, s.phase, s.wave, s.remaining, s.zombies.length], [1234.55, 'fight', 12, 345, zombies.length]);
@@ -25,6 +25,7 @@ test('a snapshot survives the trip', () => {
     assert.deepEqual([z.id, z.type, z.state, z.climb, z.fall, z.size, z.speed], [o.id, o.type, o.state, o.climb, o.fall, o.size, o.speed]);
     for (const k of ['x', 'y', 'z']) near(z.pos[k], o.pos[k], 1 / 256, k);
     near(z.t, o.t, 0.011, 'state time');
+    near(z.health, o.health, 0.02, 'health');
     near(Math.cos(z.phase), Math.cos(o.phase), 0.03, 'phase');
   });
 });
@@ -74,4 +75,11 @@ test('harpies arrive with the fourth wave', () => {
   const flyers = (n, crowd) => Waves.roster(n, crowd).filter((t) => t === 'flyer').length;
   assert.deepEqual([1, 2, 3, 4, 6].map((n) => flyers(n)), [0, 0, 0, 2, 3]);
   assert.equal(flyers(4, 2), 4);
+});
+
+test('bosses come every fourth wave and double each time', () => {
+  const bosses = (n, crowd) => Waves.roster(n, crowd).filter((t) => t === 'brute').length;
+  assert.deepEqual([1, 3, 4, 5, 8, 12, 16].map((n) => bosses(n)), [0, 0, 1, 0, 2, 4, 8]);
+  assert.equal(bosses(8, 8.5), 2, 'their number does not depend on the players');
+  assert.deepEqual(Waves.roster(8).slice(-2), ['brute', 'brute'], 'they come out first');
 });

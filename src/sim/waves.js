@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 const BREAK = 12; // seconds between waves
+const BOSS_EVERY = 4, MOST_BOSSES = 16;
 const _a = new THREE.Vector3();
 
 export class Waves {
@@ -11,16 +12,20 @@ export class Waves {
 
   get remaining() { return this.phase === 'fight' ? this.queue.length + this.host.horde.aliveCount : 0; }
 
+  /** One boss on wave 4, then twice as many every fourth wave. */
+  static bosses(n) { return n % BOSS_EVERY ? 0 : Math.min(2 ** (n / BOSS_EVERY - 1), MOST_BOSSES); }
+
   /** @param crowd how much bigger the wave gets for the number of players */
   static roster(n, crowd = 1) {
-    const total = Math.round((6 + n * 3.2 + n ** 1.35 * 0.4) * crowd);
-    const bloaters = n < 3 ? 0 : Math.round((Math.floor((n - 1) / 2) + (n % 5 === 0 ? 2 : 0)) * crowd);
+    const bosses = Waves.bosses(n), share = bosses ? crowd / 2 : crowd; // bosses bring half a horde
+    const total = Math.round((6 + n * 3.2 + n ** 1.35 * 0.4) * share);
+    const bloaters = n < 3 ? 0 : Math.round((Math.floor((n - 1) / 2) + (n % 5 === 0 ? 2 : 0)) * share);
     const runners = n < 2 ? 0 : Math.round(total * Math.min(0.45, 0.14 + n * 0.035));
     const flyers = n < 4 ? 0 : Math.round(Math.min(2 + Math.floor((n - 4) / 2), 8) * crowd);
     const list = [...Array(bloaters).fill('bloater'), ...Array(runners).fill('runner'), ...Array(flyers).fill('flyer')];
     while (list.length < total) list.push('walker');
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[list[i], list[j]] = [list[j], list[i]]; }
-    return list;
+    return [...list, ...Array(bosses).fill('brute')]; // the last ones come out first
   }
 
   start() {
@@ -29,10 +34,11 @@ export class Waves {
     this.phase = 'fight';
     this.queue = Waves.roster(this.n, 1 + (party - 1) * 0.5);
     this.hpScale = 1 + (this.n - 1) * 0.07;
+    this.bossScale = 1 + (party - 1) * 0.6; // their number already grows with the waves
     this.maxAlive = Math.min(8 + this.n * 2 + (party - 1) * 3, party > 1 ? 48 : 28);
     this.pace = party ** 0.7;
     this.spawnT = 0;
-    this.host.emit({ e: 'wave', n: this.n, count: this.queue.length });
+    this.host.emit({ e: 'wave', n: this.n, count: this.queue.length, bosses: Waves.bosses(this.n) });
   }
 
   /** Single player only: the server has no message that leads here. */
@@ -48,7 +54,7 @@ export class Waves {
     this.spawnT -= dt;
     if (this.queue.length && this.spawnT <= 0 && horde.aliveCount < this.maxAlive) {
       const p = this.findSpawn();
-      if (p) horde.spawn(this.queue.pop(), p.x, p.z, this.hpScale);
+      if (p) { const type = this.queue.pop(); horde.spawn(type, p.x, p.z, type === 'brute' ? this.bossScale : this.hpScale); }
       this.spawnT = Math.max(0.35, 1.3 - this.n * 0.08) / this.pace;
     }
     if (!this.queue.length && horde.aliveCount === 0) {

@@ -156,6 +156,43 @@ function flyerParts(v) {
   };
 }
 
+function bruteParts(v) {
+  const skin = pick(['#a08478', '#8b8a7c'], v), dark = pick(['#6f4f49', '#5c5d4e'], v), raw = '#8f2f2b', vein = '#5d3247', pants = pick(['#39404d', '#4a4034'], v), bone = '#ddd2ba';
+  const spine = [];
+  for (let i = 0; i < 5; i++) spine.push(cone(0.05, 0.17, bone, { p: [0, 0.12 + i * 0.16, -0.27 - Math.sin(i * 0.8) * 0.06], r: [-1.8, 0, 0] }));
+  const upper = (s) => [
+    ball(0.3, skin, { p: [s * 0.04, 0.0, 0], s: [1, 0.95, 1] }), box(0.29, 0.5, 0.31, skin, { p: [0, -0.3, 0], tx: 1.15 }),
+    box(0.05, 0.34, 0.04, vein, { p: [s * 0.11, -0.25, 0.15], r: [0, 0, s * 0.2] }),
+  ];
+  return {
+    dims: { hip: 0.78, thigh: 0.36, torso: 0.82, shoulder: 0.58, legX: 0.2, arm: 0.56 },
+    eyes: { color: '#ff3b1f', x: 0.06, y: 0.13, z: 0.145, s: 0.036 },
+    torso: [
+      box(0.56, 0.4, 0.42, skin, { p: [0, 0.16, 0], tx: 1.3 }), box(0.98, 0.42, 0.56, skin, { p: [0, 0.56, 0], tx: 0.9 }),
+      ball(0.27, skin, { p: [0.24, 0.55, 0.22], s: [1.05, 0.85, 0.6] }), ball(0.27, skin, { p: [-0.24, 0.55, 0.22], s: [1.05, 0.85, 0.6] }),
+      ball(0.33, dark, { p: [0.27, 0.74, -0.15], s: [1.1, 0.7, 0.9] }), ball(0.33, dark, { p: [-0.27, 0.74, -0.15], s: [1.1, 0.7, 0.9] }),
+      box(0.3, 0.24, 0.05, raw, { p: [-0.2, 0.28, 0.23], r: [0, 0, 0.3] }), box(0.24, 0.025, 0.05, bone, { p: [-0.2, 0.32, 0.245], r: [0, 0, 0.2] }),
+      box(0.22, 0.025, 0.05, bone, { p: [-0.2, 0.25, 0.245], r: [0, 0, 0.2] }), rock(0.13, raw, { p: [0.4, 0.86, -0.08] }), ...spine,
+    ],
+    hips: [box(0.52, 0.26, 0.38, pants, { p: [0, 0, 0], tx: 1.1 }), box(0.54, 0.06, 0.4, '#241f1c', { p: [0, 0.12, 0] })],
+    head: [
+      box(0.23, 0.22, 0.26, skin, { p: [0, 0.12, 0], tx: 0.85, tz: 0.85 }), box(0.27, 0.13, 0.25, dark, { p: [0, 0.0, 0.05] }),
+      box(0.2, 0.05, 0.05, '#260b09', { p: [0, 0.035, 0.165] }), box(0.24, 0.05, 0.08, dark, { p: [0, 0.18, 0.12], r: [0.2, 0, 0] }),
+      ...[-0.07, -0.025, 0.025, 0.07].map((x) => box(0.028, 0.04, 0.02, bone, { p: [x, 0.02, 0.19] })), box(0.12, 0.05, 0.16, raw, { p: [0.05, 0.23, -0.02] }),
+    ],
+    armL: upper(1),
+    armR: upper(-1),
+    fore: [
+      box(0.25, 0.46, 0.27, skin, { p: [0, -0.2, 0], tx: 0.85, tz: 0.85 }), box(0.3, 0.14, 0.32, dark, { p: [0, -0.4, 0] }),
+      box(0.34, 0.27, 0.34, skin, { p: [0, -0.57, 0.02] }), ...[-0.12, -0.04, 0.04, 0.12].map((x) => box(0.068, 0.1, 0.1, raw, { p: [x, -0.68, 0.13] })),
+      box(0.04, 0.34, 0.03, vein, { p: [0.05, -0.2, 0.135], r: [0, 0, 0.15] }),
+    ],
+    thigh: [box(0.27, 0.4, 0.31, pants, { p: [0, -0.17, 0], tx: 1.15 })],
+    shin: [box(0.22, 0.2, 0.24, pants, { p: [0, -0.08, 0], tx: 1.1 }), box(0.18, 0.2, 0.2, skin, { p: [0, -0.24, 0] }), box(0.24, 0.12, 0.38, dark, { p: [0, -0.34, 0.06] })],
+    rock: [rock(0.34, '#77716a', { jitter: 0.16 }), rock(0.19, '#5f5a55', { p: [0.2, 0.14, 0.08], jitter: 0.16 }), box(0.3, 0.09, 0.26, '#6b4f38', { p: [-0.05, -0.27, 0], r: [0.2, 0.3, 0.1] })],
+  };
+}
+
 /** One jacket per player; the first is the single-player look. */
 export const JACKETS = ['#b5452f', '#2f6fb5', '#d19a2a', '#4f8f4a', '#7d4fa3', '#2f9a94', '#c2608c', '#8a8f98'];
 
@@ -183,8 +220,8 @@ function survivorParts(v) {
   };
 }
 
-const BUILDERS = { walker: walkerParts, runner: runnerParts, bloater: bloaterParts, flyer: flyerParts, survivor: survivorParts };
-const VARIANTS = { walker: 12, runner: 3, bloater: 2, flyer: 3, survivor: JACKETS.length };
+const BUILDERS = { walker: walkerParts, runner: runnerParts, bloater: bloaterParts, flyer: flyerParts, brute: bruteParts, survivor: survivorParts };
+const VARIANTS = { walker: 12, runner: 3, bloater: 2, flyer: 3, brute: 2, survivor: JACKETS.length };
 const cache = new Map();
 const eyeGeo = new THREE.BoxGeometry(1, 1, 1);
 const glowMats = new Map();
@@ -198,7 +235,7 @@ function template(kind, v) {
   if (!cache.has(key)) {
     const p = BUILDERS[kind](v);
     const geo = {};
-    for (const k of ['torso', 'hips', 'head', 'armL', 'armR', 'fore', 'thigh', 'shin', 'glow']) if (p[k]) geo[k] = merge(p[k]);
+    for (const k of ['torso', 'hips', 'head', 'armL', 'armR', 'fore', 'thigh', 'shin', 'glow', 'rock']) if (p[k]) geo[k] = merge(p[k]);
     cache.set(key, { geo, dims: p.dims, eyes: p.eyes });
   }
   return cache.get(key);
@@ -236,11 +273,14 @@ export class Rig {
       e.position.set(s * eyes.x, eyes.y, eyes.z);
       this.head.add(e);
     }
+    if (geo.rock) { this.rock = mesh(geo.rock, this.torso); this.rock.visible = false; }
     if (geo.glow) {
       this.glow = new THREE.Mesh(geo.glow, glowMat('#b7f23c'));
       this.torso.add(this.glow);
     }
   }
+  /** Boulder geometry of a kind that throws them, for the one in flight. */
+  static rock(kind) { return template(kind, 0).geo.rock; }
   dispose() {
     this.root.removeFromParent();
     if (this.material !== sharedMaterial) this.material.dispose();

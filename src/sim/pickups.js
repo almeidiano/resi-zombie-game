@@ -1,7 +1,7 @@
 import { ORDER } from './weapons.js';
 
 const LIFE = 32; // seconds a drop stays on the ground
-const anyAmmo = () => ORDER[Math.floor(Math.random() * ORDER.length)];
+export const anyAmmo = () => ORDER[Math.floor(Math.random() * ORDER.length)];
 
 export class Pickups {
   constructor(host) { this.host = host; this.list = []; this.nextId = 0; }
@@ -20,9 +20,19 @@ export class Pickups {
     const c = zombie.def.flies ? nav.nearestOpen(x, z, 40) : -1; // it may have died over a roof
     if (c >= 0 && c !== nav.index(x, z)) { x = nav.cellX(c); z = nav.cellZ(c); }
     const low = killer.hp < 45, roll = Math.random();
-    if (zombie.type === 'bloater') { this.drop(anyAmmo(), x, z); if (low) this.drop('med', x + 1, z); }
+    if (zombie.type === 'brute') this.scatter(zombie, [...ORDER, 'med']);
+    else if (zombie.type === 'bloater') { this.drop(anyAmmo(), x, z); if (low) this.drop('med', x + 1, z); }
     else if (roll < (low ? 0.16 : 0.07)) this.drop('med', x, z);
     else if (roll < 0.3) this.drop(anyAmmo(), x, z);
+  }
+
+  /** Things shaken loose from a boss, landing around it where they can be reached. */
+  scatter(zombie, kinds) {
+    const { nav } = this.host.world, turn = Math.random() * 6.28;
+    kinds.forEach((kind, i) => {
+      const a = turn + (i / kinds.length) * 6.28, c = nav.nearestOpen(zombie.pos.x + Math.cos(a) * 2.2, zombie.pos.z + Math.sin(a) * 2.2, 40);
+      if (c >= 0) this.drop(kind, nav.cellX(c), nav.cellZ(c));
+    });
   }
 
   update(dt) {
