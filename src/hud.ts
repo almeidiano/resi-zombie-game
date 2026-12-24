@@ -11,7 +11,7 @@ import { colorOf } from './teammate.ts';
 const MAP_RADIUS = 42; // metres shown from the centre to the edge of the minimap
 const DOT: Record<ZombieType, string> = { walker: '#ff6a4d', runner: '#ffb02e', bloater: '#b7f23c', flyer: '#d79bff', brute: '#ff2e2e' };
 const DOT_SIZE: Partial<Record<ZombieType, number>> = { bloater: 2.2, brute: 3 };
-const IDS = ['hud', 'hp', 'hpBar', 'vest', 'armor', 'stamina', 'wave', 'waveNote', 'bosses', 'score', 'mag', 'reserve', 'slots', 'cross', 'marker', 'banner', 'bannerTitle', 'bannerNote', 'toast', 'warn', 'vignette', 'hurtDir', 'map', 'reloadBar', 'team', 'board', 'boardTitle', 'boardRows', 'boardNet', 'lag'] as const;
+const IDS = ['hud', 'hp', 'hpBar', 'vest', 'armor', 'stamina', 'wave', 'waveNote', 'bosses', 'score', 'mag', 'reserve', 'slots', 'cross', 'scope', 'marker', 'banner', 'bannerTitle', 'bannerNote', 'toast', 'warn', 'vignette', 'hurtDir', 'map', 'reloadBar', 'team', 'board', 'boardTitle', 'boardRows', 'boardNet', 'lag'] as const;
 type Id = (typeof IDS)[number];
 type Elements = Record<Id, HTMLElement> & { map: HTMLCanvasElement };
 
@@ -19,6 +19,7 @@ export class Hud {
   game: Game;
   el: Elements;
   slotEls: HTMLElement[];
+  grenades = document.createElement('li');
   map: CanvasRenderingContext2D;
   mapSize = 184;
   feed: Feed;
@@ -34,6 +35,8 @@ export class Hud {
     this.el = Object.fromEntries(IDS.map((k) => [k, $(k)])) as Elements;
     this.el.slots.innerHTML = ORDER.map((k, i) => `<li data-k="${k}"><kbd>${i + 1}</kbd>${WEAPONS[k].name}</li>`).join('');
     this.slotEls = [...this.el.slots.querySelectorAll('li')];
+    this.grenades.innerHTML = '<kbd>G</kbd>Grenades <span></span>';
+    this.el.slots.append(this.grenades);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.map = this.el.map.getContext('2d')!;
     this.el.map.width = this.el.map.height = this.mapSize * dpr;
@@ -97,6 +100,8 @@ export class Hud {
       s.classList.toggle('on', k === weapons.current);
       s.classList.toggle('dry', w.mag + w.reserve === 0);
     });
+    this.grenades.lastElementChild!.textContent = String(weapons.grenades);
+    this.grenades.classList.toggle('dry', !weapons.grenades);
     const r = weapons.reloading > 0 ? 1 - weapons.reloading / weapons.def.reload : 0;
     this.el.reloadBar.style.opacity = r > 0 ? '1' : '0';
     (this.el.reloadBar.firstElementChild as HTMLElement).style.transform = `scaleX(${r})`;
@@ -106,6 +111,10 @@ export class Hud {
     const gap = Math.max(3, (weapons.spread / Math.tan(fov)) * (innerHeight / 2));
     this.el.cross.style.setProperty('--gap', `${gap.toFixed(1)}px`);
     this.el.cross.classList.toggle('dim', player.sprinting || !player.alive);
+
+    const scoped = weapons.scoped && player.aim > 0.8;
+    this.el.scope.hidden = !scoped;
+    this.el.cross.hidden = scoped;
 
     this.vig = Math.max(0, this.vig - dt * 1.4);
     this.el.vignette.style.opacity = String(Math.max(this.vig, hp <= 30 ? 0.45 + Math.sin(this.game.time * 5) * 0.15 : 0));

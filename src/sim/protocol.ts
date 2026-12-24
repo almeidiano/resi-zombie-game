@@ -56,12 +56,16 @@ export interface ShotMessage {
   at: number;
 }
 
+/** A grenade, from where and in which direction. */
+export interface TossMessage { t: 'toss'; o: Triple; d: Triple }
+
 export type ClientMessage =
   | { t: 'hello'; v: number; name: string }
   | { t: 'rooms' | 'leave' }
   | { t: 'create'; open: boolean }
   | { t: 'join'; code: string }
-  | ShotMessage;
+  | ShotMessage
+  | TossMessage;
 
 export type ServerMessage =
   | { t: 'rooms'; list: RoomSummary[] }

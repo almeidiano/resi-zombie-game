@@ -1,12 +1,13 @@
 import type { Vector3 } from 'three';
 import type { Acid } from './acid.ts';
 import type { Collision } from './collision.ts';
+import type { Grenades } from './grenades.ts';
 import type { Pickups } from './pickups.ts';
 import type { Rocks } from './rocks.ts';
 import type { ZombieType } from './types.ts';
 import type { Point, Triple } from './util.ts';
 import type { Waves } from './waves.ts';
-import type { PickupKind, SupplyKind, WeaponKind } from './weapons.ts';
+import type { KillerKind, PickupKind, SupplyKind, WeaponKind, Wound } from './weapons.ts';
 import type { Horde } from './zombies.ts';
 
 /** A player as the rules see one, be it the person at this page or someone in a room. */
@@ -22,6 +23,8 @@ export interface HostPlayer {
   eye: Vector3;
   vel: Vector3;
   onGround: boolean;
+  /** How many they carry. */
+  readonly grenades: number;
   /** Seconds until acid may burn again. */
   acidT?: number;
   damage(amount: number, from: Point | null, knock?: number, lift?: number): void;
@@ -38,11 +41,14 @@ export interface Host {
   readonly pickups: Pickups;
   readonly acid: Acid;
   readonly rocks: Rocks;
+  readonly grenades: Grenades;
   /** Seconds between a blow landing on screen and it hurting. */
   readonly strikeDelay: number;
   /** Tells whoever draws the game what just happened. */
   emit(event: GameEvent): void;
   onWaveCleared(n: number): void;
+  /** A grenade hurt zombies, and killed these. */
+  onBlast(by: HostPlayer, kills: Wound[]): void;
 }
 
 /** What happens in the simulation. `p` is where, `k` a kind and `h` 1 for a headshot. */
@@ -52,14 +58,15 @@ export type SimEvent =
   | { e: 'hit'; z: number; k: ZombieType; h: 0 | 1; p: Triple; d: Triple; by?: number }
   | { e: 'die'; z: number; k: ZombieType; p: Triple; at: Triple }
   | { e: 'spit' | 'rock'; id: number; p: Triple; v: Triple; g: number }
-  | { e: 'splat' | 'crash'; id: number; p: Triple }
+  | { e: 'toss'; id: number; p: Triple; v: Triple }
+  | { e: 'splat' | 'crash' | 'boom'; id: number; p: Triple }
   | { e: 'puddle'; p: Triple; r: number; life: number }
   | { e: 'drop'; id: number; k: PickupKind; p: Triple }
   | { e: 'gone'; id: number }
   | { e: 'wave'; n: number; count: number; bosses: number }
   | { e: 'clear'; n: number };
 
-export interface KillEvent { e: 'kill'; by: number; name: string; w: WeaponKind; h: 0 | 1; k: ZombieType }
+export interface KillEvent { e: 'kill'; by: number; name: string; w: KillerKind; h: 0 | 1; k: ZombieType }
 
 /** What only happens among several players. */
 export type RoomEvent =

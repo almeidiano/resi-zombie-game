@@ -41,6 +41,7 @@ export class Effects {
   flash: THREE.PointLight;
   rings: Ring[] = [];
   ringGeo: THREE.BufferGeometry;
+  fireGeo = new THREE.IcosahedronGeometry(1, 1);
   puddles: Puddle[] = [];
   puddleMat: THREE.MeshBasicMaterial;
   globs: Glob[] = [];
@@ -125,6 +126,21 @@ export class Effects {
       _v.set(x + Math.cos(a) * radius * 0.5, m.position.y, z + Math.sin(a) * radius * 0.5);
       this.burst(_v, { n: 2, color, speed: 2.5, size: 0.09, life: 0.5 });
     }
+  }
+
+  /** Fireball, smoke, flying dirt and a flash. */
+  explosion(pos: Point) {
+    const p = new THREE.Vector3().copy(pos);
+    const m = new THREE.Mesh(this.fireGeo, new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.copy(p).y += 0.4;
+    this.scene.add(m);
+    this.rings.push({ m, t: 0, radius: 3.2 });
+    if (Number.isFinite(this.nav.heightAt(p.x, p.z))) this.shockwave(p.x, p.z, 6, '#c9b48c');
+    this.burst(p, { n: 34, color: '#ffc04d', speed: 9, size: 0.13, life: 0.45, gravity: 6 });
+    this.burst(p, { n: 26, color: '#ff6a2b', speed: 6, size: 0.17, life: 0.6, gravity: 2 });
+    this.burst(p, { n: 30, color: '#4a4742', speed: 2.6, size: 0.34, life: 1.5, gravity: -1.2 });
+    this.burst(p, { n: 22, color: '#6d5f4b', speed: 8, size: 0.08, life: 1.1 });
+    this.muzzleFlash(p.setY(p.y + 1), 7);
   }
 
   /** Acid in flight. It stops at the first wall; splat() removes it when it hits anything else. */

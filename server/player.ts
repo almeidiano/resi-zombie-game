@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { HostPlayer } from '../src/sim/host.ts';
-import { ORDER, WEAPONS, suppliesOf, type PickupKind, type Shot, type SupplyKind, type WeaponKind } from '../src/sim/weapons.ts';
+import { GRENADE, ORDER, WEAPONS, suppliesOf, type PickupKind, type Shot, type SupplyKind, type WeaponKind } from '../src/sim/weapons.ts';
 import { VEST, soak } from '../src/sim/pickups.ts';
 import { clamp, type Point, type Triple } from '../src/sim/util.ts';
-import { TICK, type KickReason, type Move, type PlaceReason, type PlayerState, type ServerMessage, type ShotMessage } from '../src/sim/protocol.ts';
+import { TICK, type KickReason, type Move, type PlaceReason, type PlayerState, type ServerMessage, type ShotMessage, type TossMessage } from '../src/sim/protocol.ts';
 import type { Room } from './room.ts';
 
 const EYE = 1.62;
@@ -58,7 +58,10 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   downs = 0;
   shots = 0;
   hits = 0;
-  ammo: Record<WeaponKind, number> = { pistol: 0, shotgun: 0, smg: 0 };
+  ammo: Record<WeaponKind, number> = { pistol: 0, shotgun: 0, smg: 0, sniper: 0 };
+
+  grenades = 0;
+  tossCool = 0; // seconds until the next throw
 
   constructor(room: Room, id: number, name: string, send: Send) {
     this.room = room;
@@ -70,7 +73,8 @@ export class ServerPlayer implements HostPlayer, PlayerState {
 
   newGame() {
     this.score = 0; this.kills = 0; this.heads = 0; this.downs = 0; this.shots = 0; this.hits = 0;
-    this.ammo = { pistol: 0, shotgun: 0, smg: 0 };
+    this.ammo = { pistol: 0, shotgun: 0, smg: 0, sniper: 0 };
+    this.grenades = 0;
     this.restock();
   }
 
@@ -94,7 +98,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
       this.weapon = ORDER[0];
       this.onGround = true;
       this.sprinting = this.aiming = this.reloading = false;
-      this.outside = 0; this.acidT = 0; this.cool = BURST;
+      this.outside = 0; this.acidT = 0; this.cool = BURST; this.tossCool = 0;
     }
     this.send({ t: 'place', why, seq: this.seq, p: pos.toArray() });
   }
@@ -122,7 +126,18 @@ export class ServerPlayer implements HostPlayer, PlayerState {
     this.ammo[w]--;
     this.shots++;
     this.idle = 0;
-    return { weapon: w, origin, dir: dir.normalize(), spread: clamp(s, d.spread * 0.3, 0.2), seed, at };
+    return { weapon: w, origin, dir: dir.normalize(), spread: clamp(s, d.scope ? 0 : d.spread * 0.3, 0.2), seed, at };
+  }
+
+  /** Checks a throw; null when it is not allowed. */
+  takeToss({ o, d }: Untrusted<TossMessage>) {
+    if (!this.alive || !isTriple(o) || !isTriple(d) || this.grenades <= 0 || this.tossCool > 0) return null;
+    const origin = new THREE.Vector3(...o), dir = new THREE.Vector3(...d);
+    if (origin.distanceTo(this.eye) > 3 || dir.lengthSq() < 0.5) return null;
+    this.grenades--;
+    this.tossCool = GRENADE.rate - BURST;
+    this.idle = 0;
+    return { origin, dir: dir.normalize() };
   }
 
   damage(amount: number, from: Point | null, knock = 0, lift = 0) {
@@ -138,14 +153,18 @@ export class ServerPlayer implements HostPlayer, PlayerState {
 
   collect(kind: PickupKind | SupplyKind) {
     if (kind === 'med') this.heal(35);
+    else if (kind === 'grenade') this.#addGrenades(GRENADE.drop);
     else if (kind === 'vest') this.armor = Math.min(VEST.max, this.armor + VEST.gain);
     else for (const [k, n] of suppliesOf(kind)) this.ammo[k] = Math.min(this.ammo[k] + n, WEAPONS[k].max + WEAPONS[k].mag);
+    if (kind === 'wave') this.#addGrenades(GRENADE.wave);
     this.send({ t: 'got', k: kind });
   }
+  #addGrenades(n: number) { this.grenades = Math.min(GRENADE.max, this.grenades + n); }
 
   update() {
     this.slack = Math.min(LEASH, this.slack + TOP_SPEED * TICK);
     this.cool = Math.min(BURST, this.cool + TICK);
+    this.tossCool -= TICK;
     this.vel.lerp(this.last.subVectors(this.pos, this.last).divideScalar(TICK).setY(0), 0.4);
     this.last.copy(this.pos);
     if (!this.alive) return;

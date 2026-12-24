@@ -6,7 +6,7 @@ import { makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
 import type { HostPlayer } from './sim/host.ts';
 import { VEST, soak } from './sim/pickups.ts';
 import type { Point } from './sim/util.ts';
-import { describeSupply, type PickupKind, type SupplyKind } from './sim/weapons.ts';
+import { GRENADE, describeGrenades, describeSupply, type PickupKind, type SupplyKind } from './sim/weapons.ts';
 
 const RADIUS = 0.38, HEIGHT = 1.75, EYE = 1.62;
 const WALK = 4.7, SPRINT = 7.4, AIM = 2.9;
@@ -95,9 +95,10 @@ export class Player implements HostPlayer, SurvivorPose {
   }
 
   get alive() { return this.hp > 0; }
+  get grenades() { return this.game.weapons.grenades; }
 
   look(dx: number, dy: number, sens: number) {
-    const k = sens * lerp(1, 0.6, this.aim);
+    const k = sens * lerp(1, this.game.weapons.scoped ? 0.2 : 0.6, this.aim);
     this.yaw -= dx * k;
     this.pitch = clamp(this.pitch - dy * k, -1.45, 1.45);
   }
@@ -123,10 +124,11 @@ export class Player implements HostPlayer, SurvivorPose {
 
   collect(kind: PickupKind | SupplyKind) {
     if (kind === 'med') this.heal(35);
+    else if (kind === 'grenade') this.game.weapons.addGrenades(GRENADE.drop);
     else if (kind === 'vest') this.armor = Math.min(VEST.max, this.armor + VEST.gain);
     else this.game.weapons.resupply(kind);
     if (kind === 'wave') return; // the banner tells
-    this.game.hud.toast(kind === 'med' ? '+35 health' : kind === 'vest' ? 'Ballistic vest' : describeSupply(kind));
+    this.game.hud.toast(kind === 'med' ? '+35 health' : kind === 'grenade' ? describeGrenades(GRENADE.drop) : kind === 'vest' ? 'Ballistic vest' : describeSupply(kind));
     this.game.audio.pickup();
   }
 
@@ -260,7 +262,8 @@ export class Player implements HostPlayer, SurvivorPose {
     this.camY = Math.abs(gap) > 1 ? this.pos.y - Math.sign(gap) : lerp(this.camY, this.pos.y, damp(this.onGround ? 16 : 40, dt));
     this.eye.set(this.pos.x, this.camY + EYE, this.pos.z);
 
-    const wantTP = this.thirdPerson || !this.alive;
+    const { scoped } = this.game.weapons;
+    const wantTP = (this.thirdPerson && !scoped) || !this.alive;
     this.tp = lerp(this.tp, wantTP ? 1 : 0, damp(13, dt));
     if (Math.abs(this.tp - (wantTP ? 1 : 0)) < 0.004) this.tp = wantTP ? 1 : 0;
 
@@ -284,7 +287,7 @@ export class Player implements HostPlayer, SurvivorPose {
       camera.position.addScaledVector(_cam, this.tpDist * this.tp);
     }
     this.rig.root.visible = this.tp * this.tpDist > 0.75;
-    const fov = lerp(75, 52, this.aim) + (this.sprinting ? 5 : 0);
+    const fov = lerp(75, scoped ? 13 : 52, this.aim) + (this.sprinting ? 5 : 0);
     camera.fov = lerp(camera.fov, fov, damp(12, dt));
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
