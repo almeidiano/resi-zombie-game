@@ -9,7 +9,7 @@ type Icon = [string, string];
 const ICONS: Record<WeaponKind, Icon> = {
   pistol: ['0 0 26 16', 'M1 2h22v5H12l-1 3H8l-2 6H1l2-8H1z'],
   shotgun: ['0 0 52 16', 'M0 6l12-3h38v3H34v3H20l-6-1-4 3-9 4z'],
-  smg: ['0 0 40 16', 'M0 3h10V1h16v3h12v2H26v2h-4l1 8h-5l-1-8h-3l-2 6H8l2-7H2v3H0z'],
+  smg: ['0 0 40 16', 'M0 2h2v2h8V2h15V0h3v2h7v2h5v2h-5v2H24l3 7-4 1-3-8h-4l-2 6h-4l2-7H2v5H0z'],
   sniper: ['0 0 64 16', 'M0 6l12-1h5V4h2V3h-3V0h20v3h-3v1h2v1h27v2H40v2H26l-1 3h-5l1-3h-5l-2 4h-4l1-4-9 1-2 3H0z'],
 };
 const HEADSHOT: Icon = ['0 0 16 16', 'M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm0 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2zM8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'];

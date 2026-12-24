@@ -9,7 +9,7 @@ import { BLOOD } from './events.ts';
 const HIP: Record<WeaponKind, Triple> = {
   pistol: [0.2, -0.2, -0.42], shotgun: [0.19, -0.2, -0.36], smg: [0.19, -0.2, -0.38], sniper: [0.19, -0.21, -0.34],
 };
-const SIGHT: Record<WeaponKind, Triple> = { pistol: [0, -0.104, -0.4], shotgun: [0, -0.1, -0.3], smg: [0, -0.128, -0.36], sniper: [0, -0.125, -0.3] };
+const SIGHT: Record<WeaponKind, Triple> = { pistol: [0, -0.104, -0.4], shotgun: [0, -0.1, -0.3], smg: [0, -0.137, -0.42], sniper: [0, -0.125, -0.3] };
 
 const _o = new THREE.Vector3(), _dir = new THREE.Vector3(), _base = new THREE.Vector3(), _aim = new THREE.Vector3(),
   _muzzle = new THREE.Vector3(), _p = new THREE.Vector3();
