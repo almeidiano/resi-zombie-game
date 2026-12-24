@@ -29,7 +29,7 @@ const store = {
  */
 class Game {
   constructor() {
-    this.settings = { sens: 1, volume: 0.7, quality: 'high', ...store.get('settings', {}) };
+    this.settings = { sens: 1, volume: 0.7, music: 0.7, quality: 'high', ...store.get('settings', {}) };
     this.best = store.get('best', { score: 0, wave: 0 });
     this.state = 'loading';
     this.time = 0;
@@ -105,6 +105,7 @@ class Game {
 
     this.audio = new Audio();
     this.audio.volume = this.settings.volume;
+    this.audio.musicVolume = this.settings.music;
     this.fx = new Effects(this.scene, nav);
     this.player = new Player(this);
     this.player.thirdPerson = store.get('third', false);
@@ -159,7 +160,7 @@ class Game {
     this.hud?.show(s === 'playing' || s === 'paused' || s === 'dying');
     $('best').textContent = this.best.score ? `Best: ${this.best.score.toLocaleString('en-US')} points, wave ${this.best.wave}` : '';
     if (s !== 'playing') { this.input.keys.clear(); this.input.fire = this.input.aim = false; }
-    if (this.audio) this.audio.pause(s === 'paused' && !this.online);
+    if (this.audio) { this.audio.scene(['playing', 'paused', 'dying'].includes(s)); this.audio.pause(s === 'paused' && !this.online); }
   }
 
   /** What is on screen: this page's own game, or the server's. */
@@ -273,22 +274,24 @@ class Game {
     addEventListener('wheel', (e) => { if (this.state === 'playing' && e.deltaY) this.weapons.cycle(Math.sign(e.deltaY)); }, { passive: true });
     document.addEventListener('pointerlockchange', () => { if (!this.locked && this.state === 'playing') this.setState('paused'); });
 
+    addEventListener('pointerdown', () => this.audio.unlock(), { once: true }); // menu music starts with the first click
     $('play').onclick = $('again').onclick = () => this.play(true);
     $('resume').onclick = () => this.play(false);
     $('multi').onclick = () => this.lobby.show();
     $('quit').textContent = 'Quit to menu';
     $('quit').onclick = $('toMenu').onclick = () => {
       if (this.online) { this.online.leave(); this.exitOnline(); return; }
-      this.reset(); this.setState('menu'); this.audio.pause(true);
+      this.reset(); this.setState('menu');
     };
 
     const s = this.settings;
     for (const root of document.querySelectorAll('.settings')) {
-      const [sens, vol, qual] = ['sens', 'volume', 'quality'].map((n) => root.querySelector(`[name=${n}]`));
-      const sync = () => { sens.value = s.sens; vol.value = s.volume; qual.value = s.quality; };
+      const [sens, vol, music, qual] = ['sens', 'volume', 'music', 'quality'].map((n) => root.querySelector(`[name=${n}]`));
+      const sync = () => { sens.value = s.sens; vol.value = s.volume; music.value = s.music; qual.value = s.quality; };
       sync();
       root.addEventListener('input', () => {
         s.sens = +sens.value; s.volume = +vol.value; this.audio.setVolume(s.volume);
+        s.music = +music.value; this.audio.setMusicVolume(s.music);
         if (qual.value !== s.quality) { s.quality = qual.value; this.applyQuality(); }
         store.set('settings', s);
         document.dispatchEvent(new Event('settings'));

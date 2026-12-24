@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#222}canvas{display:block}</style>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MAP_OFFSET, MAP_SCALE } from '../src/sim/collision.js';
+// Vista do alto (x para a direita, z para baixo), em metros. ?x=&z=&s=&f=arquivo&h=altura de corte
+const q = new URLSearchParams(location.search), n = (k, d) => +(q.get(k) ?? d);
+const W = innerWidth, H = innerHeight, s = n('s', 110), x = n('x', 0), z = n('z', 0);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); document.body.append(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#88f'); sc.add(new THREE.AmbientLight('#fff', 3));
+const g = await new GLTFLoader().loadAsync('../' + (q.get('f') ?? 'condo.glb'));
+const root = new THREE.Group(); root.scale.set(...MAP_SCALE); root.position.set(...MAP_OFFSET); root.add(g.scene); sc.add(root);
+root.traverse(o => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ map: o.material.map, side: 2 }); });
+const half = s, asp = W / H, cut = n('h', 200);
+const cam = new THREE.OrthographicCamera(-half * asp, half * asp, half, -half, 200 - cut, 400);
+cam.position.set(x, 200, z); cam.up.set(0, 0, -1); cam.lookAt(x, 0, z);
+const step = n('g', s > 60 ? 20 : 10), P = [];
+for (let i = -200; i <= 200; i += step) P.push(i, 0, -200, i, 0, 200, -200, 0, i, 200, 0, i);
+r.autoClear = false; r.clear(); r.render(sc, cam);
+const gs = new THREE.Scene(), gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+gs.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: '#ff0', transparent: true, opacity: .45, depthTest: false })));
+cam.near = 0; cam.updateProjectionMatrix(); r.render(gs, cam);
+const put = (t, a, b) => { const d = document.createElement('div'); d.textContent = t; d.style = `position:fixed;left:${a}px;top:${b}px;color:#ff0;font:bold 12px sans-serif;text-shadow:0 0 3px #000`; document.body.append(d); };
+for (let i = -200; i <= 200; i += step) { const a = ((i - x) / (half * asp) + 1) / 2 * W, b = ((i - z) / half + 1) / 2 * H; put(i, a + 2, 0); put(i, 0, b); }
+document.title = 'pronto';
+</script>

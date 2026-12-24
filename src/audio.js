@@ -1,6 +1,14 @@
-// Every sound is synthesised, so the game ships with no audio files.
+import musicUrl from './sons/trilha.mp3?url';
+
+// Gunshots are recordings, one file per shot; everything else is synthesised.
+const files = import.meta.glob('./sons/*.wav', { eager: true, query: '?url', import: 'default' });
+const urls = (name) => Object.keys(files).filter((f) => f.startsWith(`./sons/${name}`)).map((f) => files[f]);
+const SHOTS = { pistol: urls('pistola'), shotgun: urls('shotgun'), smg: urls('sub') };
+const SHOT_VOLUME = { pistol: 0.6, shotgun: 0.95, smg: 0.42 };
+const MUSIC = { menu: 0.4, game: 0.17 }; // quieter while playing, so that zombies can be heard
+
 export class Audio {
-  constructor() { this.ctx = null; this.volume = 0.7; this.last = {}; }
+  constructor() { this.ctx = null; this.volume = 0.7; this.musicVolume = 0.7; this.last = {}; this.shots = {}; this.inGame = false; this.stopped = false; }
 
   unlock() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -9,18 +17,42 @@ export class Audio {
     const ctx = (this.ctx = new Ctx());
     this.master = ctx.createGain();
     this.master.gain.value = this.volume;
-    const comp = ctx.createDynamicsCompressor();
+    const comp = (this.comp = ctx.createDynamicsCompressor());
     this.master.connect(comp).connect(ctx.destination);
     const len = ctx.sampleRate * 2;
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.#ambience();
+    this.#music();
+    for (const [kind, list] of Object.entries(SHOTS)) {
+      Promise.all(list.map(async (u) => ctx.decodeAudioData(await (await fetch(u)).arrayBuffer())))
+        .then((b) => { this.shots[kind] = b; }, (e) => console.warn(`No recording for ${kind}`, e)); // the synthesised shot stays
+    }
   }
+
+  #music() {
+    const el = (this.track = document.createElement('audio'));
+    el.src = musicUrl; el.loop = true;
+    this.trackGain = this.ctx.createGain();
+    this.trackGain.gain.value = 0;
+    this.ctx.createMediaElementSource(el).connect(this.trackGain).connect(this.comp); // not through master: it has its own volume
+    document.addEventListener('visibilitychange', () => this.#playMusic());
+    this.#playMusic();
+  }
+  #playMusic(fade = 0.6) {
+    if (!this.track) return;
+    this.trackGain.gain.setTargetAtTime((this.inGame ? MUSIC.game : MUSIC.menu) * this.musicVolume, this.ctx.currentTime, fade);
+    if (this.stopped || document.hidden) this.track.pause();
+    else this.track.play().catch(() => {}); // refused until the first click
+  }
+  setMusicVolume(v) { this.musicVolume = v; this.#playMusic(0.03); }
+  /** Music level for the menus or for a game. */
+  scene(inGame) { this.inGame = inGame; this.#playMusic(); }
 
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
   setListener(pos, yaw) { this.lx = pos.x; this.lz = pos.z; this.yaw = yaw; }
-  pause(p) { if (this.ctx) p ? this.ctx.suspend() : this.ctx.resume(); }
+  pause(p) { this.stopped = p; if (this.ctx) p ? this.ctx.suspend() : this.ctx.resume(); this.#playMusic(); }
 
   #ambience() {
     const { ctx } = this;
@@ -87,6 +119,19 @@ export class Audio {
   /** @param pos where a teammate fired; leave out for the player's own gun */
   shot(kind, pos = null) {
     if (!this.#ready(pos ? 'theirs' : 'shot', pos ? 0.03 : 0)) return;
+    const takes = this.shots[kind];
+    if (takes?.length) {
+      let i = Math.floor(Math.random() * takes.length); // never the same take twice in a row
+      if (takes.length > 1 && i === this.lastTake) i = (i + 1) % takes.length;
+      this.lastTake = i;
+      const s = this.ctx.createBufferSource();
+      s.buffer = takes[i];
+      s.playbackRate.value = 0.96 + Math.random() * 0.08;
+      s.connect(this.#out(pos, SHOT_VOLUME[kind], 75));
+      s.start();
+      if (kind === 'shotgun' && !pos) { this.click(0.36, 1400); this.click(0.52, 1900); }
+      return;
+    }
     const o = this.#out(pos, { pistol: 0.5, shotgun: 0.8, smg: 0.36 }[kind], 75);
     const k = { pistol: [0.16, 5200, 190], shotgun: [0.38, 3400, 120], smg: [0.1, 6200, 230] }[kind];
     this.#hiss(o, { dur: k[0], vol: 1, from: k[1], to: 260 });
