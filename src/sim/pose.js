@@ -65,6 +65,9 @@ export function poseZombie(rig, z, time) {
     }
   } else if (z.type === 'flyer') {
     poseFlyer(r, z, sw, cw, amt);
+  } else if (z.type === 'brute') {
+    legs(0.65, 0.8);
+    poseBrute(r, z, sw, cw, amt, idle);
   } else {
     legs(0.35, 0.45);
     r.hips.position.y -= Math.abs(cw) * 0.03 * amt;
@@ -98,7 +101,7 @@ export function poseZombie(rig, z, time) {
   } else if (z.state === 'dead') {
     const k = clamp(t / 0.55, 0, 1), e = k * k;
     root.rotation.x = z.fall * e * 1.5;
-    root.position.y += Math.sin(k * Math.PI) * 0.08 + e * (z.type === 'bloater' ? 0.5 : 0.14);
+    root.position.y += Math.sin(k * Math.PI) * 0.08 + e * ({ bloater: 0.5, brute: 0.6 }[z.type] ?? 0.14);
     r.armL.rotation.set(-0.6 * e, 0, 0.9 * e); r.armR.rotation.set(-1.4 * e, 0, -0.7 * e);
     r.legL.rotation.set(-0.3 * e, 0, 0.2 * e); r.legR.rotation.set(0.15 * e, 0, -0.15 * e);
     r.shinL.rotation.x = 0.6 * e;
@@ -108,6 +111,38 @@ export function poseZombie(rig, z, time) {
       r.armL.rotation.set(0, 0, lerp(2.4, 1.35, e) + flail); r.armR.rotation.set(0, 0, -lerp(2.4, 1.6, e) + flail);
       r.foreL.rotation.set(0, 0, -0.5); r.foreR.rotation.set(0, 0, 0.2);
     }
+  }
+}
+
+/** Walks on its knuckles: the arms hang straight down from a body that leans far forward. */
+function poseBrute(r, z, sw, cw, amt, idle) {
+  const { t } = z, lean = 0.7 + idle * 0.02, hang = -lean;
+  r.hips.position.y -= Math.abs(cw) * 0.05 * amt;
+  r.torso.rotation.set(lean, sw * 0.14 * amt, sw * 0.05 * amt);
+  r.head.rotation.set(-lean * 0.8, -sw * 0.14 * amt, idle * 0.06);
+  r.armL.rotation.set(hang + sw * 0.6 * amt, 0, 0.16); r.armR.rotation.set(hang - sw * 0.6 * amt, 0, -0.16);
+  r.foreL.rotation.set(-0.18, 0, -0.1); r.foreR.rotation.set(-0.18, 0, 0.1);
+  r.rock.visible = false;
+  if (z.state === 'punch') { // the whole body goes into it
+    const w = clamp(t / 0.42, 0, 1), s = clamp((t - 0.42) / 0.12, 0, 1), back = clamp((t - 0.72) / 0.4, 0, 1);
+    r.torso.rotation.y = lerp(lerp(0, -0.85, w), 0.8, s) * (1 - back);
+    r.torso.rotation.x = lerp(lerp(lean, 0.35, w), 0.75, s);
+    r.head.rotation.y = -r.torso.rotation.y * 0.8;
+    r.armR.rotation.set(lerp(lerp(lerp(hang, 0.7, w), -1.95, s), hang, back), 0, lerp(-0.16, -0.5, w * (1 - s)));
+    r.foreR.rotation.x = lerp(lerp(lerp(-0.18, -1.5, w), -0.05, s), -0.18, back);
+    r.armL.rotation.x = lerp(hang, 0.1, s * (1 - back));
+  } else if (z.state === 'throw') {
+    const down = clamp(t / 0.3, 0, 1), up = clamp((t - 0.45) / 0.4, 0, 1), s = clamp((t - 0.95) / 0.13, 0, 1), back = clamp((t - 1.15) / 0.35, 0, 1);
+    const e = up * up * (3 - 2 * up), mix = (...v) => v.reduce((x, y, i) => lerp(x, y, [down, e, s, back][i - 1]));
+    const x = mix(hang, -1.15, -2.95, -1.3, hang);
+    r.torso.rotation.set(mix(lean, 1.15, -0.05, 0.85, lean), 0, 0);
+    r.head.rotation.set(-r.torso.rotation.x * 0.7, 0, 0);
+    r.armL.rotation.set(x, 0, mix(0.16, -0.12, -0.12, 0.1, 0.16)); r.armR.rotation.set(x, 0, mix(-0.16, 0.12, 0.12, -0.1, -0.16));
+    r.foreL.rotation.set(mix(-0.18, 0, 0, 0, -0.18), 0, 0); r.foreR.rotation.set(r.foreL.rotation.x, 0, 0);
+    r.rock.visible = t > 0.3 && t < 1;
+    const reach = r.dims.arm + 0.72;
+    r.rock.position.set(0, r.dims.torso - 0.08 - Math.cos(x) * reach, -Math.sin(x) * reach);
+    r.rock.rotation.set(x, 0.4, 0);
   }
 }
 
@@ -149,7 +184,7 @@ export function hitTestRig(rig, z, origin, dir, far) {
   rig.head.getWorldPosition(b);
   // Broad phase around the middle of the body.
   a.copy(z.pos).lerp(b, 0.5);
-  if (ray.distanceSqToPoint(a) > 3.2) return null;
+  if (ray.distanceSqToPoint(a) > 3.2 * def.scale * def.scale) return null;
 
   const up = c.set(0, 0.14 * s, 0).applyQuaternion(rig.head.getWorldQuaternion(_q));
   const h0 = b.clone().add(up);
@@ -159,6 +194,11 @@ export function hitTestRig(rig, z, origin, dir, far) {
   let body = Math.min(capsule(a, b.clone(), def.bodyR * s), capsule(feet, a, def.bodyR * 0.8 * s));
   if (def.flies) for (const [arm, fore] of [[rig.armL, rig.foreL], [rig.armR, rig.foreR]]) { // the inner half of each wing counts too
     body = Math.min(body, capsule(arm.getWorldPosition(a), fore.getWorldPosition(_feet), 0.14 * s));
+  }
+  if (z.type === 'brute') for (const fore of [rig.foreL, rig.foreR]) { // arms like tree trunks are hard to miss
+    fore.parent.getWorldPosition(_feet);
+    fore.getWorldPosition(a);
+    body = Math.min(body, capsule(_feet, a, 0.2 * s), capsule(a, fore.localToWorld(_feet.set(0, -0.6, 0)), 0.18 * s));
   }
   const dist = Math.min(head, body);
   if (dist > far || dist === Infinity) return null;
@@ -186,7 +226,7 @@ export function hitTestStates(list, time, origin, dir, far) {
     a.copy(z.pos).setY(z.pos.y + 0.9);
     ray.origin.copy(origin);
     ray.direction.copy(dir);
-    if (ray.distanceSqToPoint(a) > 6) continue; // not worth posing
+    if (ray.distanceSqToPoint(a) > 6 * TYPES[z.type].scale ** 2) continue; // not worth posing
     best = hitTestRig(posed(z, time), z, origin, dir, best ? best.dist : far) ?? best;
   }
   return best;

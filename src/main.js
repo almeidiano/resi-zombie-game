@@ -13,6 +13,7 @@ import { Horde } from './sim/zombies.js';
 import { Waves } from './sim/waves.js';
 import { Pickups } from './sim/pickups.js';
 import { Acid } from './sim/acid.js';
+import { Rocks } from './sim/rocks.js';
 import { Effects } from './effects.js';
 import { Audio } from './audio.js';
 import { Hud } from './hud.js';
@@ -118,6 +119,7 @@ class Game {
     this.waves = new Waves(this);
     this.pickups = new Pickups(this);
     this.acid = new Acid(this);
+    this.rocks = new Rocks(this);
     this.online = null;
     this.hud = new Hud(this);
     this.reset();
@@ -143,6 +145,7 @@ class Game {
     this.fx.clear();
     this.pickups.clear();
     this.acid.clear();
+    this.rocks.clear();
     this.zombieView.clear();
     this.pickupView.clear();
     this.waves.reset();
@@ -339,7 +342,7 @@ class Game {
     }
     this.pickupView.sync(this.live.pickups.list);
     this.fx.update(dt, this.world);
-    if (!online) this.acid.update(dt);
+    if (!online) { this.acid.update(dt); this.rocks.update(dt); }
     if (online) this.score = online.roster.find((r) => r.id === online.id)?.score ?? 0;
     this.hud.update(dt);
   }

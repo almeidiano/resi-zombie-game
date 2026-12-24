@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { clamp } from './sim/util.js';
 import { describeSupply } from './sim/weapons.js';
 
-export const BLOOD = { walker: '#7a1512', runner: '#a3201a', bloater: '#8fb52a', flyer: '#7d1f48' };
-const HINTS = { 1: 'Walkers: slow, and they claw up close', 2: 'Leapers: they crouch, then pounce', 3: 'Bloaters: dodge the acid, jump the slam', 4: 'Harpies: when one shrieks above you, move' };
+export const BLOOD = { walker: '#7a1512', runner: '#a3201a', bloater: '#8fb52a', flyer: '#7d1f48', brute: '#7a1512' };
+const HINTS = { 1: 'Walkers: slow, and they claw up close', 2: 'Leapers: they crouch, then pounce', 3: 'Bloaters: dodge the acid, jump the slam', 5: 'Harpies: when one shrieks above you, move' };
 
 const _p = new THREE.Vector3(), _d = new THREE.Vector3();
 const at = (a, up = 0) => _p.set(a[0], a[1] + up, a[2]);
+
+const jolt = (player, p, most, reach) => { player.shakeAmt = Math.max(player.shakeAmt, clamp(most * (1.2 - Math.hypot(player.pos.x - p[0], player.pos.z - p[2]) / reach), 0, most)); };
 
 /** Turns what happened in the simulation, here or on the server, into sights and sounds. */
 export function playEvent(game, ev) {
@@ -45,8 +47,25 @@ export function playEvent(game, ev) {
       audio.splash(_p);
       break;
     case 'puddle': fx.puddle(ev.p[0], ev.p[2], ev.r, ev.life); break;
+    case 'roar': audio.roar(at(ev.p)); jolt(player, ev.p, 0.5, 30); break;
+    case 'punch':
+      fx.burst(at(ev.p), { n: 14, color: '#b9ab92', speed: 4, size: 0.09 });
+      audio.slam(_p);
+      jolt(player, ev.p, 0.7, 12);
+      break;
+    case 'rock':
+      fx.throwRock(ev.id, at(ev.p), _d.fromArray(ev.v), ev.g);
+      audio.swipe(_p);
+      break;
+    case 'crash':
+      fx.crash(ev.id);
+      fx.burst(at(ev.p), { n: 26, color: '#77716a', speed: 5, size: 0.14, life: 0.9 });
+      audio.crash(_p);
+      jolt(player, ev.p, 0.6, 12);
+      break;
     case 'wave':
-      hud.banner(`Wave ${ev.n}`, HINTS[ev.n] ?? (ev.n % 5 === 0 ? 'Heavy horde' : `${ev.count} infected`));
+      if (ev.bosses) hud.banner('Boss fight', `${ev.bosses > 1 ? `${ev.bosses} Brutes` : 'A Brute'}: dodge the rocks, stay out of arm's reach`);
+      else hud.banner(`Wave ${ev.n}`, HINTS[ev.n] ?? (ev.n % 5 === 0 ? 'Heavy horde' : `${ev.count} infected`));
       audio.wave(true);
       break;
     case 'clear':

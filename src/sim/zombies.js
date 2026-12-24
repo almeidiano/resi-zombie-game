@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { TYPES, traits } from './types.js';
 import { headPosition } from './pose.js';
+import { anyAmmo } from './pickups.js';
 import { angleTo, clamp, lerp, rand, xyz } from './util.js';
 
 // Zombie behaviour without any rendering. The `host` it runs in is either the browser (single
 // player) or a room on the server, and provides:
-//   world, time, players, waves, acid   the state of the game
+//   world, time, players, waves, acid, rocks, pickups   the state of the game
 //   strikeDelay                         seconds between a blow landing on screen and it hurting
 //   emit(event)                         tells whoever draws the game what just happened
 
@@ -29,7 +30,7 @@ class Zombie {
     this.vel = new THREE.Vector3();
     this.push = new THREE.Vector3();
     this.dir = new THREE.Vector3();
-    this.hp = this.def.hp * hpScale;
+    this.hp = this.maxHp = this.def.hp * hpScale;
     this.target = null;
     this.pickTarget();
     this.yaw = this.target ? Math.atan2(this.target.pos.x - x, this.target.pos.z - z) : 0;
@@ -43,14 +44,17 @@ class Zombie {
     this.stuck = 0;
     this.fall = 1;
     this.climb = false;
+    this.throwT = rand(1.5, 3); // seconds until a brute may throw again
     this.side = id & 1 ? 1 : -1; // which way round a harpy circles
     this.sideT = 0;
     this.mark = this.pos.clone();
     this.set('spawn');
     host.emit({ e: 'spawn', p: xyz(this.pos) });
+    if (type === 'brute') host.emit({ e: 'roar', p: xyz(this.pos) });
   }
 
   get alive() { return this.state !== 'dead'; }
+  get health() { return Math.max(0, this.hp / this.maxHp); }
   set(state) { this.state = state; this.t = 0; this.hitDone = false; this.hurtDone = false; }
 
   /** The nearest player still standing; the current one gets some preference. */
@@ -67,10 +71,13 @@ class Zombie {
 
   damage(amount, head, dir, power, point, by) {
     if (!this.alive) return false;
-    const heavy = this.type === 'bloater';
+    const { weight = 1 } = this.def, boss = this.type === 'brute';
+    const quarter = Math.ceil(this.health * 4);
     this.hp -= amount * (head ? this.def.headMult : 1);
-    this.slow = heavy ? 0.06 : 0.22;
-    if (this.state !== 'leap') this.push.addScaledVector(dir, (heavy ? 0.15 : 1) * power).setY(0);
+    this.slow = boss ? 0 : weight > 1 ? 0.06 : 0.22;
+    if (this.state !== 'leap' && !boss) this.push.addScaledVector(dir, (weight > 1 ? 0.15 : 1) * power).setY(0);
+    // Every quarter of a boss's health shakes ammunition loose, more from a tougher one: it may be all there is.
+    if (boss && this.hp > 0 && Math.ceil(this.health * 4) < quarter) this.host.pickups.scatter(this, Array.from({ length: Math.max(2, Math.round(this.maxHp / 1000)) }, anyAmmo));
     this.host.emit({ e: 'hit', z: this.id, k: this.type, h: head ? 1 : 0, p: xyz(point), d: xyz(dir), by: by?.id });
     if (this.hp > 0) return false;
     this.die(dir);
@@ -117,6 +124,7 @@ class Zombie {
     const toPlayer = Math.atan2(dx, dz);
     this.slow = Math.max(0, this.slow - dt);
     this.cooldown -= dt;
+    this.throwT -= dt;
     if (thinking) {
       this.think = 0.22 + Math.random() * 0.1;
       this.los = dist < 26 && world.hasLineOfSight(a.copy(this.pos).setY(this.pos.y + 1.5), player.eye);
@@ -229,6 +237,31 @@ class Zombie {
         break;
       }
 
+      case 'punch': { // brute: half a second to get away, or out of its front
+        const free = this.t < 0.5;
+        this.yaw = turn(this.yaw, toPlayer, dt * (free ? 5 : 0.5));
+        if (free && dist > 1.7) move.set(dx / dist, 0, dz / dist).multiplyScalar(2.5);
+        if (!free && !this.hitDone) {
+          this.hitDone = true;
+          host.emit({ e: 'punch', p: xyz(a.set(this.pos.x + Math.sin(this.yaw) * 1.7, this.pos.y + 1, this.pos.z + Math.cos(this.yaw) * 1.7)) });
+        }
+        if (this.t > 0.5 + host.strikeDelay && !this.hurtDone) {
+          this.hurtDone = true;
+          for (const p of players) {
+            const d = flat(p.pos, this.pos), off = Math.abs(angleTo(this.yaw, Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z)));
+            if (p.alive && d < 3.1 && (off < 1.1 || d < 0.8) && Math.abs(p.pos.y - this.pos.y) < 2.6) p.damage(45, this.pos, 16, 7);
+          }
+        }
+        if (this.t > 1.15) { this.cooldown = rand(0.8, 1.4); this.set('chase'); }
+        break;
+      }
+
+      case 'throw': // brute: tears a rock out of the ground, lifts it, lets go after a second
+        this.yaw = turn(this.yaw, toPlayer, dt * (this.t < 1 ? 5 : 1));
+        if (this.t > 1 && !this.hitDone) { this.hitDone = true; this.hurl(player); }
+        if (this.t > 1.5) { this.throwT = rand(4, 7); this.set('chase'); }
+        break;
+
       case 'slam': // bloater: shock wave, can be jumped over
         this.yaw = turn(this.yaw, toPlayer, dt * 2);
         if (this.t > 0.85 && !this.hitDone) {
@@ -251,11 +284,15 @@ class Zombie {
     if (airborne) { if (this.state !== 'swoop') this.fly(dt, move, player); }
     else if (this.state !== 'leap') this.walk(dt, move, nav);
     this.gait = lerp(this.gait, move.length(), Math.min(1, dt * 8));
-    this.phase += airborne ? dt * 10 : dt * (this.type === 'runner' ? 2.0 : 2.7) * this.gait; // wings never rest
+    this.phase += airborne ? dt * 10 : dt * (this.type === 'runner' ? 2.0 : this.type === 'brute' ? 1.5 : 2.7) * this.gait; // wings never rest
     return true;
   }
 
   chooseAttack(dist, dy) {
+    if (this.type === 'brute') {
+      if (dist < 2.7 && Math.abs(dy) < 2.4) return this.cooldown <= 0 && 'punch'; // tall enough to reach the top of a car
+      return this.throwT <= 0 && dist > 5 && this.los && 'throw';
+    }
     if (this.cooldown > 0) return null;
     const level = Math.abs(dy) < 1.7;
     if (this.type === 'walker') return dist < 1.6 && level && 'claw';
@@ -289,6 +326,16 @@ class Zombie {
     const tx = player.pos.x + player.vel.x * T * 0.55, tz = player.pos.z + player.vel.z * T * 0.55;
     b.set((tx - a.x) / T, (player.pos.y + 0.5 - a.y + 0.5 * g * T * T) / T, (tz - a.z) / T);
     this.host.acid.lob(a, b, g);
+  }
+
+  hurl(player) {
+    const { world, rocks } = this.host, fx = Math.sin(this.yaw) * 0.9, fz = Math.cos(this.yaw) * 0.9;
+    a.set(this.pos.x + fx, this.pos.y + 2.9, this.pos.z + fz);
+    if (!world.hasLineOfSight(b.copy(this.pos).setY(this.pos.y + 1.5), a)) a.y = this.pos.y + 1.6; // under a tree
+    const g = 9, T = clamp(flat(player.pos, a) / 19, 0.35, 1.6);
+    const tx = player.pos.x + player.vel.x * T * 0.6, tz = player.pos.z + player.vel.z * T * 0.6;
+    b.set((tx - a.x) / T, (player.pos.y + 1 - a.y + 0.5 * g * T * T) / T, (tz - a.z) / T);
+    rocks.throw(a, b, g);
   }
 
   /** Harpy: round and round a player it sees; along the walkable way to one it does not. */
@@ -412,14 +459,14 @@ export class Horde {
         const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, r = p.def.radius + q.def.radius + 0.12, d = Math.hypot(dx, dz);
         if (d >= r || d < 1e-4) continue;
         const f = ((r - d) / d) * Math.min(0.5, dt * 14); // the lighter one gives way
-        const share = p.type === q.type ? 0.5 : p.type === 'bloater' ? 0.15 : q.type === 'bloater' ? 0.85 : 0.5;
+        const wp = p.def.weight ?? 1, wq = q.def.weight ?? 1, share = wq / (wp + wq);
         shift(p, -dx * f * share, -dz * f * share);
         shift(q, dx * f * (1 - share), dz * f * (1 - share));
       }
     }
-    const hurry = this.host.waves.remaining <= 3 ? 1.3 : 1;
+    const hurry = this.host.waves.remaining <= 3 ? 1.3 : 1; // the last few come running, except bosses
     this.list = L.filter((z) => {
-      if (z.update(dt, hurry)) return true;
+      if (z.update(dt, z.type === 'brute' ? 1 : hurry)) return true;
       this.byId.delete(z.id);
       return false;
     });

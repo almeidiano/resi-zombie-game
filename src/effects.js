@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { Rig } from './characters.js';
+import { sharedMaterial } from './lowpoly.js';
 
 const MAX_PARTICLES = 420, MAX_TRACERS = 40;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3();
@@ -101,6 +103,17 @@ export class Effects {
     this.globs.push({ id, m, v: velocity.clone(), g: gravity, t: 0 });
   }
 
+  /** The same for a brute's rock; crash() ends it. */
+  throwRock(id, from, velocity, gravity) {
+    const m = new THREE.Mesh(Rig.rock('brute'), sharedMaterial);
+    m.scale.setScalar(1.45);
+    m.castShadow = true;
+    m.position.copy(from);
+    this.scene.add(m);
+    this.globs.push({ id: `rock${id}`, m, v: velocity.clone(), g: gravity, t: 0, dust: '#8d8276' });
+  }
+  crash(id) { this.splat(`rock${id}`); }
+
   splat(id) {
     this.globs = this.globs.filter((g) => { if (g.id === id) g.m.removeFromParent(); return g.id !== id; });
   }
@@ -164,7 +177,7 @@ export class Effects {
       g.m.position.add(step);
       g.v.y -= g.g * dt;
       g.m.rotation.x += dt * 9;
-      if (Math.random() < dt * 40) this.burst(g.m.position, { n: 1, color: '#a4e02c', speed: 0.5, size: 0.07, life: 0.4 });
+      if (Math.random() < dt * 40) this.burst(g.m.position, { n: 1, color: g.dust ?? '#a4e02c', speed: 0.5, size: 0.07, life: 0.4 });
       return true;
     });
 

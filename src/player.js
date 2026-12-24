@@ -32,6 +32,7 @@ export class Player {
     this.safe.copy(this.pos);
     this.vel.set(0, 0, 0);
     this.knock.set(0, 0, 0);
+    this.flung = false; // knocked off the feet and still in the air
     this.vy = 0;
     this.yaw = Math.PI * 0.02;
     this.pitch = 0;
@@ -61,15 +62,16 @@ export class Player {
     this.pitch = clamp(this.pitch - dy * k, -1.45, 1.45);
   }
 
-  damage(amount, from, knock = 0) {
+  damage(amount, from, knock = 0, lift = 0) {
     if (!this.alive) return;
     this.hp = Math.max(0, this.hp - amount);
-    this.feel(amount, from, knock);
+    this.feel(amount, from, knock, lift);
     if (!this.alive) this.game.onPlayerDeath();
   }
 
   /** What a blow does besides costing health. */
-  feel(amount, from, knock) {
+  feel(amount, from, knock, lift = 0) {
+    if (lift) { this.knock.set(0, 0, 0); this.vy = lift; this.onGround = false; this.air = 1; this.flung = true; }
     if (from && knock) this.knock.add(_d.set(this.pos.x - from.x, 0, this.pos.z - from.z).normalize().multiplyScalar(knock));
     this.shakeAmt = Math.min(1, this.shakeAmt + amount / 45);
     this.game.audio.hurt();
@@ -104,7 +106,7 @@ export class Player {
     const k = damp(this.onGround ? 13 : 3.5, dt);
     this.vel.x = lerp(this.vel.x, _wish.x * speed, k);
     this.vel.z = lerp(this.vel.z, _wish.z * speed, k);
-    this.knock.multiplyScalar(Math.exp(-dt * 6));
+    this.knock.multiplyScalar(Math.exp(-dt * (this.flung ? 0.4 : 6)));
 
     if (ctl.jump && this.air < 0.12 && this.vy <= 0.5) { this.vy = JUMP; this.air = 1; this.onGround = false; }
 
@@ -112,6 +114,7 @@ export class Player {
     const steps = Math.max(2, Math.ceil(dt / 0.006));
     for (let i = 0; i < steps; i++) this.#step(dt / steps);
     this.air = this.onGround ? 0 : this.air + dt;
+    if (this.onGround) this.flung = false;
     // Standing still on a slope should not creep downhill.
     if (this.onGround && !this.moving && this.knock.lengthSq() < 0.05 && this.vel.lengthSq() < 0.05
       && Math.hypot(this.pos.x - x0, this.pos.z - z0) < 0.03) { this.pos.x = x0; this.pos.z = z0; }

@@ -4,6 +4,7 @@ import { loadMap } from '../server/map.js';
 import { Room } from '../server/room.js';
 import { TICK } from '../src/sim/protocol.js';
 import { ORDER, SUPPLIES } from '../src/sim/weapons.js';
+import { TYPES } from '../src/sim/types.js';
 
 let map;
 before(async () => { map = await loadMap(new URL('../condo.glb', import.meta.url)); });
@@ -203,4 +204,63 @@ test('a harpy takes off, swoops, and can be shot out of the air', () => {
   for (let i = 0; i < 100 && !room.pickups.list.length; i++) room.pickups.lootFrom(z, player);
   const [loot] = room.pickups.list;
   assert.ok(nav.main[nav.index(loot.x, loot.z)], 'what it drops can be reached');
+});
+
+/** A room with nothing in it but a brute at this distance, in plain view of the player. */
+function bossRoom(distance) {
+  const { room, people: [{ player, inbox, events }] } = setup();
+  room.waves.update = () => {};
+  room.tick();
+  const { nav } = room.world;
+  for (let a = 0; a < 6.3; a += 0.1) {
+    const x = player.pos.x + Math.cos(a) * distance, z = player.pos.z + Math.sin(a) * distance;
+    if (!nav.canStand(x, z, player.pos.y) || Math.abs(nav.heightAt(x, z) - player.pos.y) > 0.5) continue;
+    const boss = room.horde.spawn('brute', x, z, 1);
+    if (room.world.hasLineOfSight(player.eye, boss.pos.clone().setY(boss.pos.y + 1.5))) return { room, player, inbox, events, boss };
+    room.horde.clear();
+  }
+  throw new Error('no free spot for the boss');
+}
+
+test('a brute throws rocks from afar and its punch launches people', () => {
+  const far = bossRoom(14);
+  run(far.room, 8, () => { far.player.hp = 100; });
+  assert.ok(far.events().some((e) => e.e === 'rock') && far.events().some((e) => e.e === 'crash'));
+  assert.ok(far.inbox.some((m) => m.t === 'hurt' && m.lift > 0), 'the rock hits someone who stands still');
+
+  const close = bossRoom(2.5);
+  run(close.room, 4, () => { close.player.hp = 100; });
+  const punch = close.inbox.find((m) => m.t === 'hurt' && m.lift >= 6);
+  assert.ok(punch?.knock >= 15, 'far away');
+  const { player } = close, from = player.pos.clone();
+  player.slack = 14; // even right after coming back into the game
+  const seq = player.seq;
+  for (let i = 1; i <= 15; i++) { moveTo(player, { x: from.x + i * 0.8, y: from.y + 0.5, z: from.z }); player.update(); }
+  assert.equal(player.seq, seq, 'the server accepts the flight');
+});
+
+test('a wave of bosses alone is played to its end', () => {
+  const { room, people: [{ player, events }] } = setup();
+  room.waves.n = 7; room.waves.timer = 0;
+  run(room, 12, () => { player.hp = 100; player.idle = 0; });
+  assert.deepEqual(room.horde.list.map((z) => z.type), ['brute', 'brute']);
+  assert.ok(events().some((e) => e.e === 'wave' && e.n === 8 && e.bosses === 2 && e.count === 2));
+  for (const z of room.horde.list) z.damage(1e9, false, z.pos.clone().normalize(), 1, z.pos, player);
+  room.tick();
+  assert.ok(room.waves.phase === 'break' && events().some((e) => e.e === 'clear' && e.n === 8));
+});
+
+test('a brute drops supplies along the way and when it falls', () => {
+  const { room, player, boss } = bossRoom(10), dir = boss.pos.clone().sub(player.pos).normalize();
+  const hit = (n) => boss.damage(n, false, dir, 1, boss.pos, player);
+  const { hp } = TYPES.brute;
+  assert.equal(hit(hp * 0.2), false);
+  assert.equal(room.pickups.list.length, 0);
+  hit(hp * 0.1);
+  assert.ok(room.pickups.list.length >= 2, 'the first quarter is gone');
+  assert.ok(Math.abs(boss.health - 0.7) < 1e-9);
+  assert.equal(hit(hp * 0.7), true);
+  room.pickups.list = [];
+  room.pickups.lootFrom(boss, player);
+  assert.deepEqual(room.pickups.list.map((p) => p.kind).sort(), ['med', ...ORDER].sort());
 });

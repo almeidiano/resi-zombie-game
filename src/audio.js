@@ -167,9 +167,9 @@ export class Audio {
   groan(type, pos, dying = false) {
     if (!this.#ready('groan', dying ? 0.05 : 0.35)) return;
     const { ctx } = this;
-    const base = { walker: 95, runner: 210, bloater: 52, flyer: 330 }[type] * (0.85 + Math.random() * 0.3);
+    const base = { walker: 95, runner: 210, bloater: 52, flyer: 330, brute: 42 }[type] * (0.85 + Math.random() * 0.3);
     const dur = dying ? 0.6 : 0.9 + Math.random() * 0.6;
-    const out = this.#out(pos, type === 'bloater' ? 0.65 : 0.4);
+    const out = this.#out(pos, type === 'brute' ? 0.9 : type === 'bloater' ? 0.65 : 0.4);
     const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = type === 'flyer' ? 1700 : type === 'runner' ? 1100 : 480; f1.Q.value = 2.2;
     f1.connect(out);
     for (const det of [1, 1.017]) {
@@ -198,6 +198,19 @@ export class Audio {
     const o = this.#out(pos, 1);
     this.#tone(o, { dur: 0.6, from: 110, to: 26 });
     this.#hiss(o, { dur: 0.5, from: 1200, to: 90, vol: 0.8 });
+  }
+  /** A brute, heard across the whole map. */
+  roar(pos) {
+    if (!this.#ready('roar', 0.4)) return;
+    const o = this.#out(pos, 1, 90);
+    for (const [hz, v] of [[92, 0.7], [137, 0.45], [61, 0.7]]) this.#tone(o, { dur: 1.5, type: 'sawtooth', from: hz * 1.35, to: hz * 0.6, vol: v * 0.5, attack: 0.16 });
+    this.#hiss(o, { dur: 1.4, type: 'bandpass', from: 900, to: 260, q: 1.4, vol: 1 });
+  }
+  crash(pos) {
+    if (!this.#ready('crash', 0.05)) return;
+    const o = this.#out(pos, 0.9, 45);
+    this.#hiss(o, { dur: 0.45, from: 2400, to: 160 });
+    this.#tone(o, { dur: 0.3, from: 130, to: 38, vol: 0.8 });
   }
   pickup() { if (this.#ready('pickup')) [520, 780].forEach((hz, i) => this.#tone(this.#out(null, 0.12), { t: i * 0.08, dur: 0.16, type: 'triangle', from: hz, to: hz })); }
   wave(start) {

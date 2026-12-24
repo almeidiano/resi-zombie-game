@@ -82,11 +82,11 @@ export class ServerPlayer {
     return { weapon: m.w, origin, dir: dir.normalize(), spread: clamp(m.s, d.spread * 0.3, 0.2), seed: m.seed };
   }
 
-  damage(amount, from, knock = 0) {
+  damage(amount, from, knock = 0, lift = 0) {
     if (!this.alive || this.room.over) return;
     this.hp = Math.max(0, this.hp - amount);
-    this.slack += knock / 5; // being thrown is not cheating
-    this.send({ t: 'hurt', n: amount, hp: this.hp, from: from && [from.x, from.y, from.z], knock });
+    this.slack += knock / 5 + lift; // being thrown is not cheating
+    this.send({ t: 'hurt', n: amount, hp: this.hp, from: from && [from.x, from.y, from.z], knock, lift });
     if (!this.alive) this.room.onDown(this);
   }
 

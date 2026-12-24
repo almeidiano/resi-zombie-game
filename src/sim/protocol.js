@@ -4,7 +4,7 @@
 import { ORDER } from './weapons.js';
 import { STATES, TYPE_NAMES, traits } from './types.js';
 
-export const PROTOCOL = 3;            // raise when old pages can no longer talk to the server
+export const PROTOCOL = 4;            // raise when old pages can no longer talk to the server
 export const MAX_PLAYERS = 16;
 export const TICK = 1 / 20;           // server step, and time between snapshots
 export const VIEW_DELAY = 0.1;        // how far behind the server the zombies are drawn
@@ -13,7 +13,7 @@ export const CODE_LENGTH = 5;
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 
 const SNAPSHOT = 1, MOVE = 2;
-const HEAD = 16, PLAYER = 12, ZOMBIE = 14, MOVE_SIZE = 12;
+const HEAD = 16, PLAYER = 12, ZOMBIE = 15, MOVE_SIZE = 12;
 const POS = 256;                      // steps per metre: +-128 m fits in 16 bits
 const ANGLE = 65536 / (Math.PI * 2);
 const PHASES = ['break', 'fight', 'over'];
@@ -47,12 +47,13 @@ export function encodeSnapshot({ time, phase, wave, timer, remaining, players, z
   }
   for (const z of zombies) {
     v.setUint16(o, z.id, true);
-    v.setUint8(o + 2, TYPE_NAMES.indexOf(z.type) | (STATES.indexOf(z.state) << 2) | (z.climb ? 64 : 0) | (z.fall < 0 ? 128 : 0));
+    v.setUint8(o + 2, TYPE_NAMES.indexOf(z.type) | (STATES.indexOf(z.state) << 3));
     v.setUint8(o + 3, byte(z.t * 50));
     putPos(v, o + 4, z.pos);
     v.setUint16(o + 10, Math.round(z.yaw * ANGLE) & 0xffff, true);
     v.setUint8(o + 12, byte(z.gait * 30));
     v.setUint8(o + 13, Math.round(z.phase * (256 / (Math.PI * 2))) & 0xff);
+    v.setUint8(o + 14, Math.ceil(Math.max(0, Math.min(1, z.health)) * 63) | (z.climb ? 64 : 0) | (z.fall < 0 ? 128 : 0));
     o += ZOMBIE;
   }
   return v.buffer;
@@ -70,9 +71,9 @@ export function decodeSnapshot(buffer) {
     snap.players.push({ id: v.getUint8(o), ...getFlags(v.getUint8(o + 1)), hp: v.getUint8(o + 2), pos: getPos(v, o + 3), yaw: v.getUint16(o + 9, true) / ANGLE, pitch: v.getInt8(o + 11) / 80 });
   }
   for (let i = v.getUint16(2, true); i > 0; i--, o += ZOMBIE) {
-    const id = v.getUint16(o, true), k = v.getUint8(o + 2), type = TYPE_NAMES[k & 3];
+    const id = v.getUint16(o, true), k = v.getUint8(o + 2), f = v.getUint8(o + 14), type = TYPE_NAMES[k & 7];
     snap.zombies.push({
-      id, type, state: STATES[(k >> 2) & 15], climb: !!(k & 64), fall: k & 128 ? -1 : 1, t: v.getUint8(o + 3) / 50, pos: getPos(v, o + 4),
+      id, type, state: STATES[k >> 3], climb: !!(f & 64), fall: f & 128 ? -1 : 1, health: (f & 63) / 63, t: v.getUint8(o + 3) / 50, pos: getPos(v, o + 4),
       yaw: v.getUint16(o + 10, true) / ANGLE, gait: v.getUint8(o + 12) / 30, phase: v.getUint8(o + 13) * ((Math.PI * 2) / 256), ...traits(id, type),
     });
   }
