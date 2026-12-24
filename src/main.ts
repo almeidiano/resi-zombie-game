@@ -4,6 +4,7 @@ import { $ } from './dom.ts';
 import { World } from './world.ts';
 import { Player } from './player.ts';
 import { Weapons } from './weapons.ts';
+import { Ragdolls } from './ragdoll.ts';
 import { ZombieView } from './zombies.ts';
 import { PickupView } from './pickups.ts';
 import { playEvent } from './events.ts';
@@ -68,6 +69,7 @@ export class Game implements Host, LiveView {
   player!: Player;
   players!: Player[];
   weapons!: Weapons;
+  ragdolls!: Ragdolls;
   zombieView!: ZombieView;
   pickupView!: PickupView;
   horde!: Horde;
@@ -151,10 +153,11 @@ export class Game implements Host, LiveView {
     this.audio.volume = this.settings.volume;
     this.audio.musicVolume = this.settings.music;
     this.fx = new Effects(this.scene, nav);
+    this.ragdolls = new Ragdolls(this.world);
     this.player = new Player(this);
     this.player.thirdPerson = store.get('third', false);
     this.weapons = new Weapons(this);
-    this.zombieView = new ZombieView(this.scene);
+    this.zombieView = new ZombieView(this.scene, this.ragdolls, nav);
     this.pickupView = new PickupView(this.scene);
     this.players = [this.player];
     this.horde = new Horde(this);
@@ -363,6 +366,7 @@ export class Game implements Host, LiveView {
   step(dt: number) {
     const input = this.readInput(), p = this.player, { online } = this;
     this.time += dt;
+    this.ragdolls.update(dt);
     if (online) online.update(dt);
     else {
       this.fieldT -= dt;

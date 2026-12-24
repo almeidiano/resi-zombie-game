@@ -40,6 +40,19 @@ which comes `host.strikeDelay` later.
 The pose is a pure function of the state (`src/sim/pose.ts`). The server poses zombies too, to judge shots,
 so what can be hit always matches what is drawn. Keep randomness and frame-by-frame memory out of it.
 
+### Falling
+
+Zombies and players that die turn into ragdolls (`src/ragdoll.ts`), moved by the physics engine Rapier.
+
+- **Only the browser does this.** The rules and the server do not know about it, so loot, acid and the wave
+  go by `pos`, and two players may see the same body come to rest differently.
+- The colliders are made from the shapes in `src/characters.ts`, so a new zombie needs nothing extra.
+- `LIMBS` holds the joints: what hangs from what, its weight, and how stiff it is. `BLOW` in `src/zombies.ts`
+  is how hard a shot pushes.
+- Bodies touch the map, but not each other. After a few seconds they are taken out of the physics.
+- The `'dead'` pose in `src/sim/pose.ts` is only for bodies that lay there before the page saw them, for
+  someone who joins a room late.
+
 ## Waves
 
 `Waves.roster(n, crowd)` makes the list of a wave, and `Waves.start` sets the rest.

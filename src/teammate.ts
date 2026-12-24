@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { JACKETS, type Rig } from './characters.ts';
+import type { Game } from './main.ts';
+import type { Ragdoll } from './ragdoll.ts';
 import { makeGunSet, type GunSet } from './guns.ts';
 import { makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
 import type { PlayerState } from './sim/protocol.ts';
 import { ORDER, type WeaponKind } from './sim/weapons.ts';
 import { lerp } from './sim/util.ts';
 
+const FASTEST = 16; // metres per second a body may keep; more was a teleport or a hiccup
+const _to = new THREE.Vector3();
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 function nameTag(name: string, color: string) {
@@ -34,12 +38,14 @@ export const textColorOf = (id: number) => `#${new THREE.Color(colorOf(id)).lerp
 export class Teammate implements SurvivorPose {
   id: number;
   name?: string;
-  scene: THREE.Scene;
+  game: Game;
   rig: Rig;
+  doll?: Ragdoll;
   gunMount: THREE.Group;
   guns: GunSet;
   tag?: THREE.Sprite;
   pos = new THREE.Vector3();
+  vel = new THREE.Vector3();
   camY = 0;
   yaw = 0;
   pitch = 0;
@@ -56,12 +62,12 @@ export class Teammate implements SurvivorPose {
   weapon: WeaponKind = ORDER[0];
   #placed = false;
 
-  constructor(scene: THREE.Scene, id: number, name: string) {
+  constructor(game: Game, id: number, name: string) {
     this.id = id;
     ({ rig: this.rig, gunMount: this.gunMount } = makeSurvivor(id));
     this.guns = makeGunSet(this.gunMount);
-    scene.add(this.rig.root);
-    this.scene = scene;
+    game.scene.add(this.rig.root);
+    this.game = game;
     this.rename(name);
   }
 
@@ -70,12 +76,14 @@ export class Teammate implements SurvivorPose {
     this.name = name;
     this.#dropTag();
     this.tag = nameTag(name, textColorOf(this.id));
-    this.scene.add(this.tag);
+    this.game.scene.add(this.tag);
   }
 
   update(s: PlayerState, dt: number, camera: THREE.Camera) {
-    if (!this.#placed) { this.#placed = true; this.pos.copy(s.pos); this.camY = s.pos.y; }
-    const speed = dt > 0 ? Math.hypot(s.pos.x - this.pos.x, s.pos.z - this.pos.z) / dt : 0;
+    const died = this.#placed && this.alive && !s.alive;
+    if (!this.#placed) { this.#placed = true; this.pos.copy(s.pos); this.camY = s.pos.y; if (!s.alive) this.deadT = 1; }
+    if (s.alive && dt > 0) this.vel.subVectors(_to.copy(s.pos), this.pos).divideScalar(dt);
+    const speed = s.alive ? Math.hypot(this.vel.x, this.vel.z) : 0;
     this.pos.copy(s.pos);
     const gap = s.pos.y - this.camY;
     this.camY = Math.abs(gap) > 1 ? s.pos.y : lerp(this.camY, s.pos.y, damp(18, dt));
@@ -88,10 +96,13 @@ export class Teammate implements SurvivorPose {
     this.weapon = s.weapon;
     this.flashT -= dt;
     for (const k of ORDER) { this.guns[k].visible = k === s.weapon; this.guns[k].userData.star.visible = this.flashT > 0; }
-    poseSurvivor(this.rig, this.gunMount, this);
+    if (s.alive) { this.doll?.dispose(); this.doll = undefined; }
+    else if (died) this.doll = this.game.ragdolls.add(this.rig, { vel: this.vel.clampLength(0, FASTEST) }, this.gunMount);
+    if (!this.doll) poseSurvivor(this.rig, this.gunMount, this); // also those who were down before this page saw them
 
     const tag = this.tag!;
-    tag.position.set(this.pos.x, this.camY + (s.alive ? 2.12 : 0.8), this.pos.z);
+    if (this.doll) tag.position.copy(this.doll.pos).setY(this.doll.pos.y + 0.7);
+    else tag.position.set(this.pos.x, this.camY + (s.alive ? 2.12 : 0.8), this.pos.z);
     const size = Math.max(0.22, camera.position.distanceTo(tag.position) * 0.026); // readable from afar
     tag.scale.set(size * 6.4, size, 1);
     tag.material.opacity = s.alive ? 0.95 : 0.5;
@@ -110,5 +121,5 @@ export class Teammate implements SurvivorPose {
     this.tag.material.map?.dispose();
     this.tag.material.dispose();
   }
-  dispose() { this.#dropTag(); this.rig.dispose(); }
+  dispose() { this.#dropTag(); this.doll?.freeze(); this.rig.dispose(); }
 }

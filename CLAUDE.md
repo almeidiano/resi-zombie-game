@@ -32,9 +32,10 @@ CI runs typecheck, tests and both builds on every pull request. Run them before 
 
 - `src/sim/`: the rules, without rendering or DOM. **Used by both the browser and the server.**
 - `src/`: the browser side: drawing, sound, input, HUD, lobby. `main.ts` holds `Game`, `online.ts` a
-  game that runs on the server.
+  game that runs on the server, `ragdoll.ts` the falling bodies (Rapier, never on the server).
 - `server/`: `app.ts` connections and rooms, `room.ts` one game, `player.ts` one person, `map.ts` reads the map.
-- `test/`: `sim` rules, `room` a room without a network, `app` the real server over WebSockets.
+- `test/`: `sim` rules, `room` a room without a network, `app` the real server over WebSockets, `ragdoll` who
+  goes limp and when.
 - `infra/`: CloudFormation and deploy script. `pages/`: the one page on GitHub Pages.
 - `ferramentas/`: tools that rebuild and measure the map, written in Portuguese.
 
