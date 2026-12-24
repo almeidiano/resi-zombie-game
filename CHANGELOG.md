@@ -7,6 +7,18 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.4.0
+
+- Sniper rifle, on key 4: aiming looks through a telescopic sight, and one bullet stops most zombies. It starts
+  empty and has its own ammo drop.
+- Grenades, thrown with G. A game starts without any: each cleared wave gives 3 and a drop gives 1, up to 6.
+  The blast hurts zombies and whoever threw it, but not teammates. Walls and cars give cover.
+- Ballistic vest, dropped by zombies: it takes 60% of each blow until it is worn out, but does not help against
+  acid on the ground. Everyone can see who wears one.
+- The health bar is red, and the vest has a blue bar right below it.
+- New look for the submachine gun.
+- New sounds for the sniper and for explosions.
+
 ## 0.3.0
 
 - The shotgun and the SMG start with an empty magazine, so only the pistol has ammo at first.
