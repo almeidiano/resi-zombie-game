@@ -4,8 +4,9 @@ Everything that affects the rules is in `src/sim/weapons.ts`: `WEAPONS` (damage,
 spread and so on, with units in `WeaponDef`), `ORDER` and `SUPPLIES`. `src/weapons.ts` is the browser side:
 input, reloading, and the gun on screen.
 
-The weapons are `pistol`, `shotgun` and `smg`, on keys 1 to 3. A game starts with all three, and only the
-pistol has spare rounds.
+The weapons are `pistol`, `shotgun` and `smg`, on keys 1 to 3. A game starts with all three, but only the
+pistol has ammo. `mag` is what a magazine holds and `loaded` what is in it at the start; a `mag` of 0 could
+never be reloaded.
 
 ## Shooting
 

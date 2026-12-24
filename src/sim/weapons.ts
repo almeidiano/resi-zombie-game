@@ -13,7 +13,9 @@ export interface WeaponDef {
   name: string;
   damage: number;
   pellets: number;
+  /** Rounds the magazine holds, and how many of them are in it at the start. */
   mag: number;
+  loaded: number;
   /** Spare rounds at the start, and the most that can be carried. */
   reserve: number;
   max: number;
@@ -31,9 +33,9 @@ export interface WeaponDef {
 }
 
 export const WEAPONS: Record<WeaponKind, WeaponDef> = {
-  pistol: { name: 'Pistol', damage: 36, pellets: 1, mag: 12, reserve: 36, max: 120, rate: 0.17, auto: false, reload: 1.2, spread: 0.006, bloom: 0.012, kick: 0.5, push: 1.6, range: 120 },
-  shotgun: { name: 'Shotgun', damage: 17, pellets: 9, mag: 6, reserve: 0, max: 48, rate: 0.85, auto: false, reload: 0.48, shells: true, spread: 0.05, bloom: 0.0, kick: 1.9, push: 1.3, range: 45 },
-  smg: { name: 'SMG', damage: 21, pellets: 1, mag: 32, reserve: 0, max: 256, rate: 0.078, auto: true, reload: 1.8, spread: 0.029, bloom: 0.007, kick: 0.32, push: 0.7, range: 90 },
+  pistol: { name: 'Pistol', damage: 36, pellets: 1, mag: 12, loaded: 12, reserve: 36, max: 120, rate: 0.17, auto: false, reload: 1.2, spread: 0.006, bloom: 0.012, kick: 0.5, push: 1.6, range: 120 },
+  shotgun: { name: 'Shotgun', damage: 17, pellets: 9, mag: 6, loaded: 0, reserve: 0, max: 48, rate: 0.85, auto: false, reload: 0.48, shells: true, spread: 0.05, bloom: 0.0, kick: 1.9, push: 1.3, range: 45 },
+  smg: { name: 'SMG', damage: 21, pellets: 1, mag: 32, loaded: 0, reserve: 0, max: 256, rate: 0.078, auto: true, reload: 1.8, spread: 0.029, bloom: 0.007, kick: 0.32, push: 0.7, range: 90 },
 };
 export const ORDER: WeaponKind[] = ['pistol', 'shotgun', 'smg'];
 /** Ammunition handed out: a drop on the ground is for one weapon, 'wave' is for clearing a wave. */

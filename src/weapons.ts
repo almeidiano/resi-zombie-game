@@ -16,7 +16,7 @@ const _o = new THREE.Vector3(), _dir = new THREE.Vector3(), _base = new THREE.Ve
 const lerp = THREE.MathUtils.lerp;
 
 type Ammo = Record<WeaponKind, { mag: number; reserve: number }>;
-const fullLoad = () => Object.fromEntries(ORDER.map((k) => [k, { mag: WEAPONS[k].mag, reserve: WEAPONS[k].reserve }])) as Ammo;
+const fullLoad = () => Object.fromEntries(ORDER.map((k) => [k, { mag: WEAPONS[k].loaded, reserve: WEAPONS[k].reserve }])) as Ammo;
 
 export class Weapons {
   game: Game;
@@ -95,7 +95,7 @@ export class Weapons {
   /** At least a starting load, as the server grants after a respawn. */
   restock() {
     for (const k of ORDER) {
-      const a = this.ammo[k], short = WEAPONS[k].mag + WEAPONS[k].reserve - a.mag - a.reserve;
+      const a = this.ammo[k], short = WEAPONS[k].loaded + WEAPONS[k].reserve - a.mag - a.reserve;
       if (short > 0) a.reserve += short;
     }
     this.reloading = 0;

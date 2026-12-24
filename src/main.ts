@@ -162,7 +162,8 @@ export class Game implements Host, LiveView {
     // Draw one of everything now, so nothing stutters when it first appears.
     for (const t of TYPE_NAMES) this.horde.spawn(t, this.player.pos.x, this.player.pos.z - 6, 1);
     this.zombieView.sync(this.horde.list, 0, 0);
-    await this.renderer.compileAsync(this.scene, this.camera);
+    // With the flashlight on and off, since the number of lights is part of the shaders.
+    for (const on of [true, false]) { this.torch.visible = on; await this.renderer.compileAsync(this.scene, this.camera); }
     this.reset();
 
     this.lobby = new Lobby(this, store);
@@ -186,6 +187,7 @@ export class Game implements Host, LiveView {
     this.pickupView.clear();
     this.waves.reset();
     this.weapons.reset();
+    this.torch.visible = false; // F turns it on
     this.player.reset(nav.cellX(home), nav.cellZ(home));
     this.fieldT = 0;
     this.hud.reset();
