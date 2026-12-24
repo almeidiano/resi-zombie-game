@@ -5,7 +5,7 @@ import type { ZombieType } from './types.ts';
 import { clamp, seeded } from './util.ts';
 import type { Horde, Zombie } from './zombies.ts';
 
-export type WeaponKind = 'pistol' | 'shotgun' | 'smg';
+export type WeaponKind = 'pistol' | 'shotgun' | 'smg' | 'sniper';
 /** What can kill a zombie. */
 export type KillerKind = WeaponKind | 'grenade';
 export type PickupKind = WeaponKind | 'med' | 'grenade';
@@ -32,23 +32,28 @@ export interface WeaponDef {
   kick: number;
   push: number;
   range: number;
+  /** Has a telescopic sight, and is only accurate through it. */
+  scope?: boolean;
 }
 
 export const WEAPONS: Record<WeaponKind, WeaponDef> = {
   pistol: { name: 'Pistol', damage: 36, pellets: 1, mag: 12, loaded: 12, reserve: 36, max: 120, rate: 0.17, auto: false, reload: 1.2, spread: 0.006, bloom: 0.012, kick: 0.5, push: 1.6, range: 120 },
   shotgun: { name: 'Shotgun', damage: 17, pellets: 9, mag: 6, loaded: 0, reserve: 0, max: 48, rate: 0.85, auto: false, reload: 0.48, shells: true, spread: 0.05, bloom: 0.0, kick: 1.9, push: 1.3, range: 45 },
   smg: { name: 'SMG', damage: 21, pellets: 1, mag: 32, loaded: 0, reserve: 0, max: 256, rate: 0.078, auto: true, reload: 1.8, spread: 0.029, bloom: 0.007, kick: 0.32, push: 0.7, range: 90 },
+  sniper: { name: 'Sniper', damage: 260, pellets: 1, mag: 5, loaded: 0, reserve: 0, max: 30, rate: 1.3, auto: false, reload: 2.4, spread: 0.05, bloom: 0, kick: 2.2, push: 4, range: 200, scope: true },
 };
-export const ORDER: WeaponKind[] = ['pistol', 'shotgun', 'smg'];
+// Sent in 2 bits: a fifth weapon needs a wider field in protocol.ts.
+export const ORDER: WeaponKind[] = ['pistol', 'shotgun', 'smg', 'sniper'];
 /** Ammunition handed out: a drop on the ground is for one weapon, 'wave' is for clearing a wave. */
 export const SUPPLIES: Record<SupplyKind, Partial<Record<WeaponKind, number>>> = {
   shotgun: { shotgun: 8 },
   smg: { smg: 32 },
   pistol: { pistol: 16 },
-  wave: { shotgun: 6, smg: 32, pistol: 16 },
+  sniper: { sniper: 4 },
+  wave: { shotgun: 6, smg: 32, pistol: 16, sniper: 5 },
 };
 export const suppliesOf = (kind: SupplyKind) => Object.entries(SUPPLIES[kind]) as [WeaponKind, number][];
-const ROUNDS: Record<WeaponKind, string> = { shotgun: 'shells', smg: 'SMG rounds', pistol: 'pistol rounds' };
+const ROUNDS: Record<WeaponKind, string> = { shotgun: 'shells', smg: 'SMG rounds', pistol: 'pistol rounds', sniper: 'sniper rounds' };
 /** '+8 shells, +32 SMG rounds, ...' */
 export const describeSupply = (kind: SupplyKind) => suppliesOf(kind).map(([k, n]) => `+${n} ${ROUNDS[k]}`).join(', ');
 

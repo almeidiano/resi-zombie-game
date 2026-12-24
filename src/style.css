@@ -135,6 +135,12 @@ h3 { font-size: 20px; line-height: 1.2; }
 #cross i:nth-child(3) { right: var(--gap); } #cross i:nth-child(4) { left: var(--gap); }
 #cross b { position: absolute; width: 2px; height: 2px; left: -1px; top: -1px; background: #fff; }
 #cross.dim { opacity: .25; }
+/* Telescopic sight: a round window in a black screen */
+#scope { --r: min(43vh, 46vw); position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at center, #0000 calc(var(--r) - 26px), #000a calc(var(--r) - 5px), #000 var(--r)); }
+#scope i { position: absolute; background: #000c; }
+#scope i:nth-child(1) { left: 50%; top: calc(50% - var(--r)); width: 2px; height: calc(var(--r) * 2); margin-left: -1px; }
+#scope i:nth-child(2) { top: 50%; left: calc(50% - var(--r)); height: 2px; width: calc(var(--r) * 2); margin-top: -1px; }
+#scope b { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #ff3b24; }
 #marker { opacity: 0; color: #fff; }
 #marker.on { opacity: 1; }
 #marker[data-kind=head] { color: var(--lamp); }

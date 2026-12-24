@@ -7,6 +7,11 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.3.0
+
+- The shotgun and the SMG start with an empty magazine, so only the pistol has ammo at first.
+- The flashlight is off when a game starts. F turns it on.
+
 ## 0.2.0
 
 - Day and night: a game begins by day, then goes through sunset, night and dawn, and starts over.

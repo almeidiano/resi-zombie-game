@@ -56,7 +56,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   downs = 0;
   shots = 0;
   hits = 0;
-  ammo: Record<WeaponKind, number> = { pistol: 0, shotgun: 0, smg: 0 };
+  ammo: Record<WeaponKind, number> = { pistol: 0, shotgun: 0, smg: 0, sniper: 0 };
 
   grenades = 0;
   tossCool = 0; // seconds until the next throw
@@ -71,7 +71,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
 
   newGame() {
     this.score = 0; this.kills = 0; this.heads = 0; this.downs = 0; this.shots = 0; this.hits = 0;
-    this.ammo = { pistol: 0, shotgun: 0, smg: 0 };
+    this.ammo = { pistol: 0, shotgun: 0, smg: 0, sniper: 0 };
     this.grenades = 0;
     this.restock();
   }
@@ -123,7 +123,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
     this.ammo[w]--;
     this.shots++;
     this.idle = 0;
-    return { weapon: w, origin, dir: dir.normalize(), spread: clamp(s, d.spread * 0.3, 0.2), seed, at };
+    return { weapon: w, origin, dir: dir.normalize(), spread: clamp(s, d.scope ? 0 : d.spread * 0.3, 0.2), seed, at };
   }
 
   /** Checks a throw; null when it is not allowed. */

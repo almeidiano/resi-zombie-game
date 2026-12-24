@@ -302,7 +302,7 @@ export class Game implements Host, LiveView {
       if (['Space', 'Tab', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Quote', 'Slash'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       input.keys.add(e.code);
-      const digit = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
+      const digit = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
       if (digit) this.weapons.select(ORDER[Number(digit[1]) - 1]);
       else if (e.code === 'KeyG') this.weapons.toss();
       else if (e.code === 'KeyR') this.weapons.reload();

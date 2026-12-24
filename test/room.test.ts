@@ -95,10 +95,11 @@ test('drops hand out ammunition for one weapon, cleared waves for all', () => {
 test('zombies drop every kind of ammunition about equally often', () => {
   const { room, people: [{ player }] } = setup();
   const z = room.horde.spawn('bloater', player.pos.x + 5, player.pos.z, 1), count: Partial<Record<PickupKind, number>> = {};
-  for (let i = 0; i < 3000; i++) room.pickups.lootFrom(z, player);
+  const each = 1000;
+  for (let i = 0; i < each * ORDER.length; i++) room.pickups.lootFrom(z, player);
   for (const { kind } of room.pickups.list) count[kind] = (count[kind] ?? 0) + 1;
   assert.deepEqual(Object.keys(count).sort(), [...ORDER].sort());
-  for (const kind of ORDER) assert.ok(Math.abs((count[kind] ?? 0) - 1000) < 150, JSON.stringify(count));
+  for (const kind of ORDER) assert.ok(Math.abs((count[kind] ?? 0) - each) < 150, JSON.stringify(count));
 });
 
 test('a kill is scored and reaches everyone\'s kill feed', () => {

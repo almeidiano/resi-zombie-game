@@ -123,7 +123,7 @@ export class Online {
         if (!mate) return; // this player's own shots are already on screen
         mate.fire(ev.w, _muzzle);
         for (const p of ev.to) fx.tracer(_muzzle, _to.fromArray(p));
-        fx.muzzleFlash(_muzzle, ev.w === 'shotgun' ? 1.4 : 0.8);
+        fx.muzzleFlash(_muzzle, ev.w === 'shotgun' || ev.w === 'sniper' ? 1.4 : 0.8);
         audio.shot(ev.w, mate.pos);
         break;
       }
