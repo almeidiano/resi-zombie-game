@@ -249,7 +249,7 @@ class Zombie {
           this.hurtDone = true;
           for (const p of players) {
             const d = flat(p.pos, this.pos), off = Math.abs(angleTo(this.yaw, Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z)));
-            if (p.alive && d < 3.1 && (off < 1.1 || d < 0.8) && Math.abs(p.pos.y - this.pos.y) < 2.6) p.damage(30, this.pos, 16, 7);
+            if (p.alive && d < 3.1 && (off < 1.1 || d < 0.8) && Math.abs(p.pos.y - this.pos.y) < 2.6) p.damage(45, this.pos, 16, 7);
           }
         }
         if (this.t > 1.15) { this.cooldown = rand(0.8, 1.4); this.set('chase'); }

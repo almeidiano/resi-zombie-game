@@ -8,7 +8,7 @@ export const TYPES = {
   // Circles out of reach, then swoops. Two pistol shots bring it down.
   flyer: { name: 'Harpy', hp: 60, speed: [4.4, 5.4], scale: 1, bodyR: 0.27, headR: 0.21, radius: 0.5, score: 200, headMult: 2.4, flies: true },
   // The boss. Throws rocks from range, and a punch that sends people flying.
-  brute: { name: 'Brute', hp: 2000, speed: [3.4, 3.8], scale: 1.45, bodyR: 0.5, headR: 0.2, radius: 0.95, score: 2000, headMult: 1.5, weight: 30 },
+  brute: { name: 'Brute', hp: 3000, speed: [3.4, 3.8], scale: 1.45, bodyR: 0.5, headR: 0.2, radius: 0.95, score: 2000, headMult: 1.5, weight: 30 },
 };
 // Sent as 3 bits (types) and 5 bits (states), see protocol.js.
 export const TYPE_NAMES = Object.keys(TYPES);
