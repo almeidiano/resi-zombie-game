@@ -25,7 +25,7 @@ Play online: <https://almeidiano.github.io/resi-zombie-game/>
 | How often zombies drop something | `lootFrom` in `src/sim/pickups.js` |
 | Zombie health, speed, score | `TYPES` in `src/sim/types.js` |
 | Zombie attacks | the `switch` in `Zombie.update`, `src/sim/zombies.js` |
-| Boss waves: how often, how many | `BOSS_EVERY` and `Waves.bosses` in `src/sim/waves.js` |
+| Boss waves: how often, how many at most | `BOSS_EVERY` and `MOST_BOSSES` in `src/sim/waves.js` |
 | Boss punch and rock | `'punch'` and `'throw'` in `src/sim/zombies.js`, damage of the rock in `src/sim/rocks.js` |
 | Height and circling distance of the flying harpies | `HOVER` and `RING` in `src/sim/zombies.js` |
 | Zombie and player looks | `src/characters.js` |

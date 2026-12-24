@@ -30,7 +30,8 @@ export class Pickups {
   scatter(zombie, kinds) {
     const { nav } = this.host.world, turn = Math.random() * 6.28;
     kinds.forEach((kind, i) => {
-      const a = turn + (i / kinds.length) * 6.28, c = nav.nearestOpen(zombie.pos.x + Math.cos(a) * 2.2, zombie.pos.z + Math.sin(a) * 2.2, 40);
+      const a = turn + (i / Math.min(kinds.length, 8)) * 6.28, r = 2.2 + Math.floor(i / 8); // rings of eight
+      const c = nav.nearestOpen(zombie.pos.x + Math.cos(a) * r, zombie.pos.z + Math.sin(a) * r, 40);
       if (c >= 0) this.drop(kind, nav.cellX(c), nav.cellZ(c));
     });
   }

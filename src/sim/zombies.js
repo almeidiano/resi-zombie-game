@@ -76,8 +76,8 @@ class Zombie {
     this.hp -= amount * (head ? this.def.headMult : 1);
     this.slow = boss ? 0 : weight > 1 ? 0.06 : 0.22;
     if (this.state !== 'leap' && !boss) this.push.addScaledVector(dir, (weight > 1 ? 0.15 : 1) * power).setY(0);
-    // Every quarter of a boss's health shakes ammunition loose, so the fight cannot run dry.
-    if (boss && this.hp > 0 && Math.ceil(this.health * 4) < quarter) this.host.pickups.scatter(this, [anyAmmo(), anyAmmo()]);
+    // Every quarter of a boss's health shakes ammunition loose, more from a tougher one: it may be all there is.
+    if (boss && this.hp > 0 && Math.ceil(this.health * 4) < quarter) this.host.pickups.scatter(this, Array.from({ length: Math.max(2, Math.round(this.maxHp / 1000)) }, anyAmmo));
     this.host.emit({ e: 'hit', z: this.id, k: this.type, h: head ? 1 : 0, p: xyz(point), d: xyz(dir), by: by?.id });
     if (this.hp > 0) return false;
     this.die(dir);

@@ -17,7 +17,9 @@ export class Waves {
 
   /** @param crowd how much bigger the wave gets for the number of players */
   static roster(n, crowd = 1) {
-    const bosses = Waves.bosses(n), share = bosses ? crowd / 2 : crowd; // bosses bring half a horde
+    const bosses = Waves.bosses(n);
+    if (bosses && n > BOSS_EVERY) return Array(bosses).fill('brute'); // later bosses come alone
+    const share = bosses ? crowd / 2 : crowd; // the first one brings half a horde
     const total = Math.round((6 + n * 3.2 + n ** 1.35 * 0.4) * share);
     const bloaters = n < 3 ? 0 : Math.round((Math.floor((n - 1) / 2) + (n % 5 === 0 ? 2 : 0)) * share);
     const runners = n < 2 ? 0 : Math.round(total * Math.min(0.45, 0.14 + n * 0.035));

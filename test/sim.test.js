@@ -81,5 +81,7 @@ test('bosses come every fourth wave and double each time', () => {
   const bosses = (n, crowd) => Waves.roster(n, crowd).filter((t) => t === 'brute').length;
   assert.deepEqual([1, 3, 4, 5, 8, 12, 16].map((n) => bosses(n)), [0, 0, 1, 0, 2, 4, 8]);
   assert.equal(bosses(8, 8.5), 2, 'their number does not depend on the players');
-  assert.deepEqual(Waves.roster(8).slice(-2), ['brute', 'brute'], 'they come out first');
+  assert.equal(Waves.roster(4).at(-1), 'brute', 'it comes out first');
+  assert.ok(Waves.roster(4).length > 5, 'the first one brings a horde');
+  for (const n of [8, 12, 16, 20]) assert.ok(Waves.roster(n, 3).every((t) => t === 'brute'), `wave ${n} is bosses only`);
 });
