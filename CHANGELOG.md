@@ -7,6 +7,10 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.5.1
+
+- The stamina bar is pale yellow, so it is no longer mistaken for the blue vest bar.
+
 ## 0.5.0
 
 - Nights are much darker, so the flashlight matters.
