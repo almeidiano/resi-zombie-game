@@ -7,7 +7,7 @@ import type { Point, Triple } from './util.ts';
 import type { WaveStatus } from './waves.ts';
 import { ORDER, type PickupKind, type SupplyKind, type WeaponKind } from './weapons.ts';
 
-export const PROTOCOL = 7;            // raise when old pages can no longer talk to the server
+export const PROTOCOL = 8;            // raise when old pages can no longer talk to the server
 export const MAX_PLAYERS = 16;
 export const TICK = 1 / 20;           // server step, and time between snapshots
 export const VIEW_DELAY = 0.1;        // how far behind the server the zombies are drawn
@@ -16,7 +16,7 @@ export const CODE_LENGTH = 5;
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 
 const SNAPSHOT = 1, MOVE = 2;
-const HEAD = 16, PLAYER = 12, ZOMBIE = 15, MOVE_SIZE = 12;
+const HEAD = 16, PLAYER = 12, ZOMBIE = 15, MOVE_SIZE = 13;
 const POS = 256;                      // steps per metre: +-128 m fits in 16 bits
 const ANGLE = 65536 / (Math.PI * 2);
 const PHASES: WaveStatus['phase'][] = ['break', 'fight', 'over'];
@@ -25,7 +25,7 @@ export interface PlayerFlags { alive: boolean; onGround: boolean; sprinting: boo
 interface Placement { pos: Point; yaw: number; pitch: number }
 export interface PlayerState extends PlayerFlags, Placement { id: number; hp: number }
 /** What a player reports about themselves. */
-export interface Move extends PlayerFlags, Placement { seq: number }
+export interface Move extends PlayerFlags, Placement { seq: number; /** Of the flashlight, from 0 to 1. */ battery: number }
 
 export interface Snapshot {
   /** Seconds on the server's clock. */
@@ -145,7 +145,7 @@ export function decodeSnapshot(buffer: ArrayBuffer): Snapshot | null {
 }
 
 /** `seq` echoes the last teleport, so the server can tell stale positions from new ones. */
-export function encodeMove(seq: number, p: Partial<PlayerFlags> & { weapon: WeaponKind } & Placement) {
+export function encodeMove(seq: number, p: Partial<PlayerFlags> & { weapon: WeaponKind; battery?: number } & Placement) {
   const v = new DataView(new ArrayBuffer(MOVE_SIZE));
   v.setUint8(0, MOVE);
   v.setUint8(1, seq);
@@ -153,6 +153,7 @@ export function encodeMove(seq: number, p: Partial<PlayerFlags> & { weapon: Weap
   putPos(v, 3, p.pos);
   v.setUint16(9, Math.round(p.yaw * ANGLE) & 0xffff, true);
   v.setInt8(11, Math.round(p.pitch * 80));
+  v.setUint8(12, byte((p.battery ?? 1) * 255));
   return v.buffer;
 }
 
@@ -160,5 +161,5 @@ export function encodeMove(seq: number, p: Partial<PlayerFlags> & { weapon: Weap
 export function decodeMove(data: Uint8Array): Move | null {
   if (data.byteLength !== MOVE_SIZE || data[0] !== MOVE) return null;
   const v = new DataView(data.buffer, data.byteOffset, MOVE_SIZE);
-  return { seq: v.getUint8(1), ...getFlags(v.getUint8(2)), pos: getPos(v, 3), yaw: v.getUint16(9, true) / ANGLE, pitch: v.getInt8(11) / 80 };
+  return { seq: v.getUint8(1), ...getFlags(v.getUint8(2)), pos: getPos(v, 3), yaw: v.getUint16(9, true) / ANGLE, pitch: v.getInt8(11) / 80, battery: v.getUint8(12) / 255 };
 }

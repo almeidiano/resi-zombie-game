@@ -1,5 +1,5 @@
 import { ORDER, WEAPONS, type WeaponKind } from './sim/weapons.ts';
-import { VEST } from './sim/pickups.ts';
+import { BATTERY, VEST } from './sim/pickups.ts';
 import { $ } from './dom.ts';
 import { Feed } from './feed.ts';
 import type { Game } from './main.ts';
@@ -11,7 +11,7 @@ import { colorOf } from './teammate.ts';
 const MAP_RADIUS = 42; // metres shown from the centre to the edge of the minimap
 const DOT: Record<ZombieType, string> = { walker: '#ff6a4d', runner: '#ffb02e', bloater: '#b7f23c', flyer: '#d79bff', brute: '#ff2e2e' };
 const DOT_SIZE: Partial<Record<ZombieType, number>> = { bloater: 2.2, brute: 3 };
-const IDS = ['hud', 'hp', 'hpBar', 'vest', 'armor', 'stamina', 'wave', 'waveNote', 'bosses', 'score', 'mag', 'reserve', 'slots', 'cross', 'scope', 'marker', 'banner', 'bannerTitle', 'bannerNote', 'toast', 'warn', 'vignette', 'hurtDir', 'map', 'reloadBar', 'team', 'board', 'boardTitle', 'boardRows', 'boardNet', 'lag'] as const;
+const IDS = ['hud', 'hp', 'hpBar', 'battery', 'vest', 'armor', 'stamina', 'wave', 'waveNote', 'bosses', 'score', 'mag', 'reserve', 'slots', 'cross', 'scope', 'marker', 'banner', 'bannerTitle', 'bannerNote', 'toast', 'warn', 'vignette', 'hurtDir', 'map', 'reloadBar', 'team', 'board', 'boardTitle', 'boardRows', 'boardNet', 'lag'] as const;
 type Id = (typeof IDS)[number];
 type Elements = Record<Id, HTMLElement> & { map: HTMLCanvasElement };
 
@@ -34,6 +34,7 @@ export class Hud {
     this.game = game;
     this.el = Object.fromEntries(IDS.map((k) => [k, $(k)])) as Elements;
     this.el.slots.innerHTML = ORDER.map((k, i) => `<li data-k="${k}"><kbd>${i + 1}</kbd>${WEAPONS[k].name}</li>`).join('');
+    this.el.battery.replaceChildren(...Array.from({ length: BATTERY.bars }, () => document.createElement('i')));
     this.slotEls = [...this.el.slots.querySelectorAll('li')];
     this.grenades.innerHTML = '<kbd>G</kbd>Grenades <span></span>';
     this.el.slots.append(this.grenades);
@@ -79,6 +80,8 @@ export class Hud {
     this.#text('hp', String(hp));
     this.el.hpBar.style.transform = `scaleX(${player.hp / player.maxHp})`;
     this.el.hud.classList.toggle('low', hp <= 30);
+    const bars = Math.ceil(player.battery * BATTERY.bars - 1e-6); // the last one stays until the light goes out
+    [...this.el.battery.children].forEach((b, i) => b.classList.toggle('on', i < bars));
     this.el.vest.hidden = player.armor <= 0;
     this.el.armor.style.transform = `scaleX(${player.armor / VEST.max})`;
     this.el.stamina.style.transform = `scaleX(${player.stamina})`;

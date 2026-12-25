@@ -8,7 +8,7 @@ import type { Horde, Zombie } from './zombies.ts';
 export type WeaponKind = 'pistol' | 'shotgun' | 'smg' | 'sniper';
 /** What can kill a zombie. */
 export type KillerKind = WeaponKind | 'grenade';
-export type PickupKind = WeaponKind | 'med' | 'grenade' | 'vest';
+export type PickupKind = WeaponKind | 'med' | 'grenade' | 'vest' | 'battery';
 export type SupplyKind = WeaponKind | 'wave';
 
 export interface WeaponDef {

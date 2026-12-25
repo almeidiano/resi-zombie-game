@@ -25,6 +25,8 @@ export interface HostPlayer {
   onGround: boolean;
   /** How many they carry. */
   readonly grenades: number;
+  /** What is left for the flashlight, from 0 to 1. */
+  readonly battery: number;
   /** Seconds until acid may burn again. */
   acidT?: number;
   damage(amount: number, from: Point | null, knock?: number, lift?: number): void;

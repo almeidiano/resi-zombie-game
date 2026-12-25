@@ -32,10 +32,11 @@ test('a snapshot survives the trip', () => {
 });
 
 test('a move survives the trip and junk does not', () => {
-  const m = decodeMove(Buffer.from(encodeMove(200, { alive: true, onGround: true, weapon: 'shotgun', pos: { x: 1, y: 2, z: -3 }, yaw: 1, pitch: 0.5 })))!;
+  const m = decodeMove(Buffer.from(encodeMove(200, { alive: true, onGround: true, weapon: 'shotgun', pos: { x: 1, y: 2, z: -3 }, yaw: 1, pitch: 0.5, battery: 0.4 })))!;
   assert.deepEqual([m.seq, m.weapon, m.onGround, m.pos], [200, 'shotgun', true, { x: 1, y: 2, z: -3 }]);
+  near(m.battery, 0.4, 1 / 255, 'battery');
   assert.equal(decodeMove(Buffer.from([2, 0, 0])), null);
-  assert.equal(decodeMove(Buffer.alloc(12)), null);
+  assert.equal(decodeMove(Buffer.alloc(encodeMove(0, { weapon: 'pistol', pos: m.pos, yaw: 0, pitch: 0 }).byteLength)), null);
 });
 
 test('the past is interpolated, but not across a teleport or a change of state', () => {

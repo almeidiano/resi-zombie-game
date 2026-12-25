@@ -307,7 +307,7 @@ export class Game implements Host, LiveView {
       else if (e.code === 'KeyG') this.weapons.toss();
       else if (e.code === 'KeyR') this.weapons.reload();
       else if (e.code === 'KeyV') this.toggleView();
-      else if (e.code === 'KeyF') this.torch.visible = !this.torch.visible;
+      else if (e.code === 'KeyF') this.player.toggleTorch();
       else if (e.code === 'Enter' && !this.online) this.waves.skip(); // online, the countdown belongs to the server
     });
     addEventListener('keyup', (e) => input.keys.delete(e.code));

@@ -29,7 +29,7 @@ never be reloaded.
 - A drop is a medkit or ammo for **one** random weapon, each equally likely (`anyAmmo`). Clearing a wave
   gives ammo for all of them.
 - `lootFrom` in `src/sim/pickups.ts` has the drop chances. Medkits get likelier when the killer is badly
-  hurt. Bloaters always drop ammo. Brutes drop one of each ammo and a medkit, and more during the fight,
+  hurt. Bloaters always drop ammo. Brutes drop one of each ammo, a medkit and a battery, and more during the fight,
   see [ZOMBIES.md](ZOMBIES.md).
 - `src/pickups.ts` draws each kind with its own model and ring colour.
 
@@ -57,6 +57,16 @@ up, and whoever wears a full one leaves the next on the ground.
 - Blows without a direction, such as acid underfoot or leaving the condo, go past it.
 - It is gone after a new game or after coming back from being down.
 - Everyone sees it on the body: the snapshot says whether a player wears one, `hurt` how much is left.
+
+## Flashlight battery
+
+The flashlight uses up its battery (`BATTERY` in `src/sim/pickups.ts`) while it is on, and goes out when it is empty.
+A drop fills one of the bars above the health bar.
+
+- A game starts with a full battery, and so does coming back from being down.
+- Common zombies drop batteries, and so do Brutes when they die. Whoever has a full one leaves the next on the ground.
+- The light is only on its owner's screen, so the page counts the battery (`Player` in `src/player.ts`) and reports
+  it with every move. The server only uses it to decide whether a drop is picked up.
 
 ## Adding a weapon
 

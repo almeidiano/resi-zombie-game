@@ -4,7 +4,7 @@ import type { Game, Input } from './main.ts';
 import type { Ragdoll } from './ragdoll.ts';
 import { makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
 import type { HostPlayer } from './sim/host.ts';
-import { VEST, soak } from './sim/pickups.ts';
+import { BATTERY, VEST, soak } from './sim/pickups.ts';
 import type { Point } from './sim/util.ts';
 import { GRENADE, describeGrenades, describeSupply, type PickupKind, type SupplyKind } from './sim/weapons.ts';
 
@@ -43,6 +43,7 @@ export class Player implements HostPlayer, SurvivorPose {
   hp = 100;
   maxHp = 100;
   armor = 0;                   // what is left of the vest
+  battery = 1;                 // of the flashlight
   stamina = 1;
   acidT = 0;
   outside = 0;                 // seconds out of the horde's reach
@@ -77,6 +78,7 @@ export class Player implements HostPlayer, SurvivorPose {
     this.pitch = 0;
     this.hp = this.maxHp;
     this.armor = 0;
+    this.battery = 1;
     this.stamina = 1;
     this.onGround = true;
     this.air = 0;
@@ -126,10 +128,29 @@ export class Player implements HostPlayer, SurvivorPose {
     if (kind === 'med') this.heal(35);
     else if (kind === 'grenade') this.game.weapons.addGrenades(GRENADE.drop);
     else if (kind === 'vest') this.armor = Math.min(VEST.max, this.armor + VEST.gain);
+    else if (kind === 'battery') this.battery = Math.min(1, this.battery + BATTERY.gain);
     else this.game.weapons.resupply(kind);
     if (kind === 'wave') return; // the banner tells
-    this.game.hud.toast(kind === 'med' ? '+35 health' : kind === 'grenade' ? describeGrenades(GRENADE.drop) : kind === 'vest' ? 'Ballistic vest' : describeSupply(kind));
+    this.game.hud.toast(kind === 'med' ? '+35 health' : kind === 'grenade' ? describeGrenades(GRENADE.drop) : kind === 'vest' ? 'Ballistic vest' : kind === 'battery' ? 'Flashlight battery' : describeSupply(kind));
     this.game.audio.pickup();
+  }
+
+  /** F. */
+  toggleTorch() {
+    const { torch, audio, hud } = this.game;
+    audio.click(0, 2600);
+    if (torch.visible || this.battery > 0) torch.visible = !torch.visible;
+    else hud.toast('No battery');
+  }
+
+  #drain(dt: number) {
+    const { torch, audio, hud } = this.game;
+    if (!torch.visible) return;
+    this.battery = Math.max(0, this.battery - dt / BATTERY.life);
+    if (this.battery > 0) return;
+    torch.visible = false;
+    audio.click(0, 1400);
+    hud.toast('Flashlight battery empty');
   }
 
   /** Dead: the body falls by itself, and the camera stays with it. */
@@ -153,6 +174,7 @@ export class Player implements HostPlayer, SurvivorPose {
 
   update(dt: number, ctl: Input) {
     if (!this.alive) { this.#lie(dt); return; }
+    this.#drain(dt);
     this.aim = lerp(this.aim, ctl.aim ? 1 : 0, damp(14, dt));
 
     _fwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));

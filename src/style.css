@@ -384,6 +384,21 @@ h3 {
   background: #e03a2a;
 }
 
+#battery {
+  display: flex;
+  gap: 4px;
+}
+
+#battery i {
+  width: 24px;
+  height: 9px;
+  background: #0008;
+}
+
+#battery i.on {
+  background: #4fd65a;
+}
+
 #armor {
   background: #4d9dff;
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { HostPlayer } from '../src/sim/host.ts';
 import { GRENADE, ORDER, WEAPONS, suppliesOf, type PickupKind, type Shot, type SupplyKind, type WeaponKind } from '../src/sim/weapons.ts';
-import { VEST, soak } from '../src/sim/pickups.ts';
+import { BATTERY, VEST, soak } from '../src/sim/pickups.ts';
 import { clamp, type Point, type Triple } from '../src/sim/util.ts';
 import { TICK, type KickReason, type Move, type PlaceReason, type PlayerState, type ServerMessage, type ShotMessage, type TossMessage } from '../src/sim/protocol.ts';
 import type { Room } from './room.ts';
@@ -45,6 +45,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   hp = 0;
   maxHp = 100;
   armor = 0;    // what is left of the vest
+  battery = 1;  // of the flashlight, as the page reports it: the light is only on its screen
   acidT = 0;
   outside = 0;  // seconds out of the horde's reach
   idle = 0;     // seconds without touching the mouse
@@ -93,7 +94,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
     this.seq = (this.seq + 1) & 0xff;
     this.slack = 4;
     if (why !== 'fix') {
-      this.hp = this.maxHp; this.armor = 0;
+      this.hp = this.maxHp; this.armor = 0; this.battery = 1;
       this.yaw = Math.PI * 0.02; this.pitch = 0;
       this.weapon = ORDER[0];
       this.onGround = true;
@@ -106,7 +107,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   move(m: Move) {
     if (!this.alive || m.seq !== this.seq) return;
     if (m.yaw !== this.yaw || m.pitch !== this.pitch) this.idle = 0;
-    this.yaw = m.yaw; this.pitch = m.pitch; this.weapon = m.weapon;
+    this.yaw = m.yaw; this.pitch = m.pitch; this.weapon = m.weapon; this.battery = m.battery;
     this.onGround = m.onGround; this.sprinting = m.sprinting; this.aiming = m.aiming; this.reloading = m.reloading;
     const step = Math.hypot(m.pos.x - this.pos.x, m.pos.z - this.pos.z);
     const { bounds } = this.room.world;
@@ -155,6 +156,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
     if (kind === 'med') this.heal(35);
     else if (kind === 'grenade') this.#addGrenades(GRENADE.drop);
     else if (kind === 'vest') this.armor = Math.min(VEST.max, this.armor + VEST.gain);
+    else if (kind === 'battery') this.battery = Math.min(1, this.battery + BATTERY.gain); // until the page reports it
     else for (const [k, n] of suppliesOf(kind)) this.ammo[k] = Math.min(this.ammo[k] + n, WEAPONS[k].max + WEAPONS[k].mag);
     if (kind === 'wave') this.#addGrenades(GRENADE.wave);
     this.send({ t: 'got', k: kind });

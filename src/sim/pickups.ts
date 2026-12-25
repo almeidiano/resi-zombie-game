@@ -12,10 +12,13 @@ export function soak(p: { armor: number }, amount: number) {
   return amount - held;
 }
 
+/** The flashlight's battery, counted from 0 to 1. life: seconds of light in a full one; bars: how many the HUD shows; gain: per drop. */
+export const BATTERY = { life: 120, bars: 3, gain: 1 / 3 };
+
 const LIFE = 32; // seconds a drop stays on the ground
 export const anyAmmo = () => ORDER[Math.floor(Math.random() * ORDER.length)];
 
-/** Something on the ground: a medkit, a grenade, a vest, or ammunition for a weapon. `t` is its age in seconds. */
+/** Something on the ground: a medkit, a grenade, a vest, a battery, or ammunition for a weapon. `t` is its age in seconds. */
 export interface Drop extends Point { id: number; kind: PickupKind; t: number }
 
 export class Pickups {
@@ -38,12 +41,13 @@ export class Pickups {
     const c = zombie.def.flies ? nav.nearestOpen(x, z, 40) : -1; // it may have died over a roof
     if (c >= 0 && c !== nav.index(x, z)) { x = nav.cellX(c); z = nav.cellZ(c); }
     const low = killer.hp < 45, roll = Math.random();
-    if (zombie.type === 'brute') this.scatter(zombie, [...ORDER, 'med']);
+    if (zombie.type === 'brute') this.scatter(zombie, [...ORDER, 'med', 'battery']);
     else if (zombie.type === 'bloater') { this.drop(anyAmmo(), x, z); if (low) this.drop('med', x + 1, z); if (roll < 0.35) this.drop('vest', x - 1, z); }
     else if (roll < (low ? 0.16 : 0.07)) this.drop('med', x, z);
     else if (roll < 0.3) this.drop(anyAmmo(), x, z);
     else if (roll < 0.36) this.drop('grenade', x, z);
     else if (roll < 0.44) this.drop('vest', x, z);
+    else if (roll < 0.52) this.drop('battery', x, z);
   }
 
   /** Things shaken loose from a boss, landing around it where they can be reached. */
@@ -60,7 +64,8 @@ export class Pickups {
     this.list = this.list.filter((p) => {
       p.t += dt;
       const who = this.host.players.find((q) => q.alive && Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < 1.15
-        && Math.abs(q.pos.y - p.y) < 1.8 && !(p.kind === 'med' && q.hp >= q.maxHp) && !(p.kind === 'grenade' && q.grenades >= GRENADE.max) && !(p.kind === 'vest' && q.armor >= VEST.max));
+        && Math.abs(q.pos.y - p.y) < 1.8 && !(p.kind === 'med' && q.hp >= q.maxHp) && !(p.kind === 'grenade' && q.grenades >= GRENADE.max) && !(p.kind === 'vest' && q.armor >= VEST.max)
+        && !(p.kind === 'battery' && q.battery >= 1));
       if (who) who.collect(p.kind);
       if (!who && p.t < LIFE) return true;
       this.host.emit({ e: 'gone', id: p.id });

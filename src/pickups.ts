@@ -7,7 +7,7 @@ import type { PickupKind } from './sim/weapons.ts';
 let geo: Record<PickupKind, THREE.BufferGeometry> | undefined;
 const ringGeo = new THREE.RingGeometry(0.4, 0.5, 20).rotateX(-Math.PI / 2);
 const ringMat = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false });
-const RING: Record<PickupKind, THREE.Material> = { pistol: ringMat('#ffd23f'), shotgun: ringMat('#ff8a2e'), smg: ringMat('#4fb3ff'), sniper: ringMat('#c58bff'), med: ringMat('#f4f1ea'), grenade: ringMat('#8fd14a'), vest: ringMat('#3f6bff') };
+const RING: Record<PickupKind, THREE.Material> = { pistol: ringMat('#ffd23f'), shotgun: ringMat('#ff8a2e'), smg: ringMat('#4fb3ff'), sniper: ringMat('#c58bff'), med: ringMat('#f4f1ea'), grenade: ringMat('#8fd14a'), vest: ringMat('#3f6bff'), battery: ringMat('#2fd6a0') };
 
 const BRASS = '#d9a93a', COPPER = '#b8683a', STEEL = '#3a4049';
 const round = (x: number, y: number, z: number, r: number, h: number) => [tube(r, r, h, BRASS, { p: [x, y + h / 2, z] }), cone(r, r * 2.4, COPPER, { p: [x, y + h + r * 1.2, z], seg: 6 })];
@@ -33,6 +33,12 @@ const smgAmmo = () => [
 /** Long rounds side by side in a clip. */
 const sniperAmmo = () => [box(0.42, 0.07, 0.14, STEEL, { p: [0, -0.24, 0] }), ...[-0.14, 0, 0.14].flatMap((x) => round(x, -0.22, 0, 0.05, 0.34))];
 
+/** Two cells standing side by side. */
+const battery = () => [-0.13, 0.13].flatMap((x) => [
+  tube(0.11, 0.11, 0.3, '#23272d', { p: [x, -0.06, 0], seg: 10 }), tube(0.112, 0.112, 0.12, '#45c464', { p: [x, 0.15, 0], seg: 10 }),
+  tube(0.045, 0.045, 0.06, '#c9ced6', { p: [x, 0.24, 0], seg: 8 }),
+]);
+
 /** Draws the drops in a list. */
 export class PickupView {
   scene: THREE.Scene;
@@ -50,6 +56,7 @@ export class PickupView {
         box(0.42, 0.28, 0.2, '#ece8de'), box(0.2, 0.06, 0.21, '#c62a22'), box(0.06, 0.2, 0.21, '#c62a22'), box(0.16, 0.05, 0.06, '#8b8779', { p: [0, 0.17, 0] }),
       ]),
       grenade: grenadeShape().clone().scale(2.6, 2.6, 2.6),
+      battery: merge(battery()),
       vest: merge([
         box(0.42, 0.4, 0.2, '#2c3a55', { tx: 0.9 }), box(0.28, 0.22, 0.03, '#4a6190', { p: [0, 0.04, 0.115] }),
         ...[-0.12, 0, 0.12].map((x) => box(0.1, 0.09, 0.05, '#3d4f72', { p: [x, -0.13, 0.12] })),

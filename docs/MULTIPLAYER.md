@@ -7,7 +7,7 @@ One Node.js process with up to `MAX_ROOMS` rooms of 16 players. Hosting is in
 
 | The server | The player's browser |
 | --- | --- |
-| Zombies, waves, damage, health, drops, scores | Its own movement and view |
+| Zombies, waves, damage, health, drops, scores | Its own movement and view, its flashlight and battery |
 | Whether a shot was allowed and what it hit | Magazine and reloading |
 
 - **Nobody can pause or skip the countdown.** This is a requirement. No message for it exists, and a test

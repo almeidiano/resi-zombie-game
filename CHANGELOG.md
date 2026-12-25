@@ -7,6 +7,12 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.6.0
+
+- The flashlight runs on a battery: a full one gives 2 minutes of light, and then it goes out. Turn it off with F to
+  save it. A game starts with a full one.
+- Zombies drop batteries. Each fills one of the three green bars above the health bar.
+
 ## 0.5.1
 
 - The stamina bar is pale yellow, so it is no longer mistaken for the blue vest bar.
