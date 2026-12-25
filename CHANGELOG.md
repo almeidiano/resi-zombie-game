@@ -7,6 +7,16 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.6.0
+
+- Reloading in first person is done by hand. How long it takes has not changed:
+  - Pistol: the empty magazine comes out, a new one goes in, and the hand pulls the slide.
+  - Shotgun: shells go in one at a time, and the hand works the pump afterwards, as it does after each shot.
+  - SMG: the empty magazine comes out, a new one goes in, and the hand pulls the cocking handle.
+  - Sniper rifle: the hand opens the bolt, changes the magazine and closes the bolt. It also works the bolt after
+    each shot.
+- The sounds of reloading follow the hands.
+
 ## 0.5.1
 
 - The stamina bar is pale yellow, so it is no longer mistaken for the blue vest bar.

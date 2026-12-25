@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeArm, makeGun, makeGunSet, type GunSet } from './guns.ts';
 import type { Game, Input } from './main.ts';
+import { CHAMBER, CYCLE, at, handle, type Hands } from './reload.ts';
 import { GRENADE, ORDER, WEAPONS, castShot, fireShot, suppliesOf, type HitTest, type Pellet, type Shot, type SupplyKind, type WeaponKind } from './sim/weapons.ts';
 import type { Triple } from './sim/util.ts';
 import { BLOOD } from './events.ts';
@@ -10,6 +11,12 @@ const HIP: Record<WeaponKind, Triple> = {
   pistol: [0.2, -0.2, -0.42], shotgun: [0.19, -0.2, -0.36], smg: [0.19, -0.2, -0.38], sniper: [0.19, -0.21, -0.34],
 };
 const SIGHT: Record<WeaponKind, Triple> = { pistol: [0, -0.104, -0.4], shotgun: [0, -0.1, -0.3], smg: [0, -0.137, -0.42], sniper: [0, -0.125, -0.3] };
+
+/** How far from there a gun is held up, and turned, to be reloaded or cycled. */
+const WORK: Record<WeaponKind, { p: Triple; r: Triple }> = {
+  pistol: { p: [-0.08, 0.1, -0.16], r: [0.3, 0.85, -0.3] }, shotgun: { p: [-0.05, 0.08, -0.06], r: [0.3, 0.3, -0.5] },
+  smg: { p: [-0.08, 0.1, -0.08], r: [0.3, 0.35, -0.45] }, sniper: { p: [-0.1, 0.06, -0.2], r: [0.18, 0.25, -0.25] },
+};
 
 const _o = new THREE.Vector3(), _dir = new THREE.Vector3(), _base = new THREE.Vector3(), _aim = new THREE.Vector3(),
   _muzzle = new THREE.Vector3(), _p = new THREE.Vector3();
@@ -23,6 +30,7 @@ export class Weapons {
   view = new THREE.Group();
   /** The guns in first person, and the ones in the character's hands. */
   fp = {} as GunSet;
+  hands = {} as Record<WeaponKind, Hands>;
   tp: GunSet;
 
   ammo = fullLoad();
@@ -31,6 +39,9 @@ export class Weapons {
   cool = 0;       // seconds until the next shot
   tossCool = 0;   // seconds until the next throw
   reloading = 0;  // seconds left of reloading
+  stage = 0;      // 0 to 1 through the reload, kept after it for the hands to come back from
+  work = 0;       // 0 to 1, how far the gun is held up for a reload
+  rack = 1;       // 0 to 1 through pumping or working the bolt
   bloom = 0;      // extra spread from firing
   raise = 0;      // 0 to 1 while a gun is drawn
   kick = 0;
@@ -48,14 +59,10 @@ export class Weapons {
     this.tp = makeGunSet(game.player.gunMount);
     for (const k of ORDER) {
       const g = makeGun(k);
-      const hand = makeArm(), support = makeArm();
-      hand.position.set(0.0, -0.06, 0.03);
-      hand.rotation.set(0.28, 0.12, 0);
-      support.position.set(...g.userData.support);
-      support.position.y -= 0.035;
-      support.rotation.set(0.35, -0.5, 0);
-      g.add(hand, support);
-      if (k === 'pistol') hand.scale.setScalar(0.95);
+      const right = makeArm(), left = makeArm();
+      g.add(right, left);
+      if (k === 'pistol') right.scale.setScalar(0.95);
+      this.hands[k] = { left, right };
       this.view.add(g);
       this.fp[k] = g;
     }
@@ -65,7 +72,7 @@ export class Weapons {
     this.ammo = fullLoad();
     this.grenades = 0; this.tossCool = 0;
     this.current = 'pistol';
-    this.cool = 0; this.reloading = 0; this.bloom = 0; this.raise = 0; this.kick = 0; this.flashT = 0; this.swayX = this.swayY = 0;
+    this.cool = 0; this.reloading = 0; this.bloom = 0; this.raise = 0; this.kick = 0; this.flashT = 0; this.work = 0; this.rack = 1; this.swayX = this.swayY = 0;
     this.latch = false;
   }
 
@@ -81,7 +88,8 @@ export class Weapons {
   select(k: WeaponKind) {
     if (k === this.current || !WEAPONS[k]) return;
     this.current = k;
-    this.reloading = 0;
+    this.reloading = this.work = 0;
+    this.rack = 1;
     this.raise = 0;
     this.cool = 0.25;
     this.latch = true;
@@ -134,6 +142,7 @@ export class Weapons {
     this.bloom *= Math.exp(-dt * 7);
     this.kick *= Math.exp(-dt * 13);
     this.flashT -= dt;
+    this.rack = Math.min(1, this.rack + dt / d.rate);
 
     if (this.reloading > 0) {
       this.reloading -= dt;
@@ -141,7 +150,7 @@ export class Weapons {
         if (d.shells) {
           a.mag++; a.reserve--;
           if (a.mag < d.mag && a.reserve > 0) { this.reloading = d.reload; this.game.audio.reload(this.current); }
-          else { this.reloading = 0; this.game.audio.click(0.05, 1900); }
+          else { this.reloading = 0; this.rack = CHAMBER; this.game.audio.cycle(this.current, CHAMBER); }
         } else {
           const n = Math.min(d.mag - a.mag, a.reserve);
           a.mag += n; a.reserve -= n;
@@ -169,6 +178,7 @@ export class Weapons {
     const d = this.def;
     this.ammo[this.current].mag--;
     this.cool = d.rate;
+    this.rack = 0;
     game.stats.shots++;
 
     // Aim along the crosshair, then shoot from the character towards that point. In third
@@ -228,31 +238,28 @@ export class Weapons {
     const p = this.game.player, k = this.current, d = this.def;
     this.view.visible = p.tp < 0.4 && p.alive && !(this.scoped && p.aim > 0.8);
     for (const n of ORDER) { this.fp[n].visible = n === k; this.tp[n].visible = n === k; }
-    const g = this.fp[k], aim = p.aim * (this.reloading > 0 ? 0 : 1);
+    if (this.reloading > 0) this.stage = 1 - this.reloading / d.reload;
+    this.work = THREE.MathUtils.clamp(this.work + (this.reloading > 0 ? dt : -dt) * 6, 0, 1);
+    const work = THREE.MathUtils.smoothstep(this.work, 0, 1), held = Math.max(work, at(CYCLE[k]?.tilt, this.rack) * 0.5);
+    const g = this.fp[k], aim = p.aim * (1 - work);
     const bob = Math.min(1, p.gait / 5) * (1 - aim * 0.85);
-    const [hx, hy, hz] = HIP[k], [sx, sy, sz] = SIGHT[k];
-    const run = p.sprinting ? 1 : 0;
+    const [hx, hy, hz] = HIP[k], [sx, sy, sz] = SIGHT[k], { p: [wx, wy, wz], r: [rx, ry, rz] } = WORK[k];
+    const run = p.sprinting && this.reloading <= 0 ? 1 : 0;
     this.run = lerp(this.run, run, 1 - Math.exp(-dt * 10));
 
-    // Reload: dip and roll the gun, and move its magazine, shell hand or slide.
-    const total = d.reload, t = this.reloading > 0 ? 1 - this.reloading / total : 0;
-    const dip = Math.sin(Math.min(1, t) * Math.PI) * (d.shells ? 0.35 : 1);
-    const lift = 1 - this.raise;
+    const up = held * (1 - aim), lift = 1 - this.raise;
     g.position.set(
-      lerp(hx, sx, aim) + Math.sin(p.phase) * 0.012 * bob - this.run * 0.05 + this.swayX,
-      lerp(hy, sy, aim) - Math.abs(Math.cos(p.phase)) * 0.014 * bob - dip * 0.1 - lift * lift * 0.35 - this.run * 0.05 + this.swayY + (p.onGround ? 0 : 0.012),
-      lerp(hz, sz, aim) + this.kick * 0.045,
+      lerp(hx, sx, aim) + wx * up + Math.sin(p.phase) * 0.012 * bob - this.run * 0.05 + this.swayX,
+      lerp(hy, sy, aim) + wy * up - Math.abs(Math.cos(p.phase)) * 0.014 * bob - lift * lift * 0.35 - this.run * 0.05 + this.swayY + (p.onGround ? 0 : 0.012),
+      lerp(hz, sz, aim) + wz * up + this.kick * 0.045,
     );
-    g.rotation.set(this.kick * 0.075 + dip * 0.45 - lift * 0.8 - this.run * 0.3, this.run * 0.65 + dip * 0.25, -dip * 0.35 + this.run * 0.15);
+    g.rotation.set(this.kick * 0.075 + rx * up - lift * 0.8 - this.run * 0.3, this.run * 0.65 + ry * up, rz * up + this.run * 0.15);
     this.swayX *= Math.exp(-dt * 9); this.swayY *= Math.exp(-dt * 9);
 
+    const state = { reload: this.stage, cycle: this.rack, work, loaded: this.ammo[k].mag > 0 };
     for (const gun of [g, this.tp[k]]) {
-      const s = gun.userData.slide.position;
-      s.set(0, 0, 0);
-      if (k === 'pistol') s.z = Math.min(0.045, this.kick * 0.09);
-      if (k === 'smg' && t > 0) s.y = -Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.22;
-      if (k === 'shotgun') { const c = 1 - Math.max(0, this.cool) / d.rate; if (c > 0.38 && c < 0.85) s.z = Math.sin(((c - 0.38) / 0.47) * Math.PI) * 0.1; }
-      if (k === 'sniper') { const c = 1 - Math.max(0, this.cool) / d.rate; if (c > 0.3 && c < 0.8) s.z = Math.sin(((c - 0.3) / 0.5) * Math.PI) * 0.09; }
+      handle(gun, k, state, gun === g ? this.hands[k] : undefined);
+      if (k === 'pistol') gun.userData.slide.position.z = Math.max(gun.userData.slide.position.z, Math.min(0.045, this.kick * 0.09));
       const star = gun.userData.star;
       star.visible = this.flashT > 0;
       if (star.visible) { star.rotation.z = Math.random() * 3; star.scale.setScalar((d.pellets > 1 ? 1.6 : 1) * (0.8 + Math.random() * 0.5)); }

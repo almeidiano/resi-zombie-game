@@ -2,7 +2,7 @@
 
 Everything that affects the rules is in `src/sim/weapons.ts`: `WEAPONS` (damage, magazine, fire rate,
 spread and so on, with units in `WeaponDef`), `ORDER` and `SUPPLIES`. `src/weapons.ts` is the browser side:
-input, reloading, and the gun on screen.
+input, reloading, and the gun on screen. `src/reload.ts` moves its parts and the hands.
 
 The weapons are `pistol`, `shotgun`, `smg` and `sniper`, on keys 1 to 4. A game starts with all four, but only the
 pistol has ammo. `mag` is what a magazine holds and `loaded` what is in it at the start; a `mag` of 0 could
@@ -21,6 +21,18 @@ never be reloaded.
 - A weapon with `scope` is only accurate through its sight, which shows first person and zooms in (`Weapons.scoped`).
   Because of that the server accepts a shot without any spread from it.
 - Online, the shooter sees tracers and blood at once, but damage and kills count only when the server says so.
+
+## Reloading on screen
+
+`src/reload.ts` only changes what is seen and heard, not the rules: `reload` and `rate` in `WEAPONS` set how long
+a motion takes, and the ammo counts when the time is up.
+
+- `RELOAD` has the motion of a reload (of one shell for the shotgun), `CYCLE` that of the pump or bolt after a shot.
+  Their moments go from 0 to 1, so they stretch with the time in `WEAPONS`. Their `clicks` are the sounds.
+- A hand is on something (`Hold`) and goes along with it, so it never lets go of a moving part. `GRIPS` says where.
+- `WORK` in `src/weapons.ts` is how the gun is held up meanwhile.
+- After the last shell the shotgun runs the end of its `CYCLE`, without making the player wait for it.
+- In third person only the parts of the gun move, not the arms. Teammates' guns do not move.
 
 ## Ammo and drops
 
@@ -67,7 +79,8 @@ The type checker finds the places marked with ✓ once `WeaponKind` has the new 
 2. `src/sim/protocol.ts`: raise `PROTOCOL`. The weapon is sent in 2 bits, and all **4** are taken: a fifth
    needs a wider field in `putFlags` and `getFlags`.
 3. `src/main.ts`: the keys, `[1-4]` in the key handler. `index.html`: the list of controls.
-4. `src/guns.ts`: its shape in `PARTS` ✓. `src/weapons.ts`: `HIP` ✓, `SIGHT` ✓, and its moving part in `#pose`.
+4. `src/guns.ts`: its shape in `PARTS` ✓. `src/weapons.ts`: `HIP` ✓, `SIGHT` ✓ and `WORK` ✓.
+   `src/reload.ts`: `RELOAD` ✓, `TRAVEL` ✓, `GRIPS` ✓, and `CYCLE` if it has a pump or bolt.
 5. `src/pickups.ts`: the model ✓ and `RING` ✓ of its ammo.
 6. `src/feed.ts`: its icon in `ICONS` ✓.
 7. `src/audio.ts`: `SHOTS` ✓, `SHOT_VOLUME` ✓ and the sound in `shot` ✓ for when a recording is missing.
