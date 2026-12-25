@@ -29,6 +29,7 @@ Play online: <https://almeidiano.github.io/resi-zombie-game/>
 | What | File |
 | --- | --- |
 | Weapon damage, magazines, fire rate, spread | `WEAPONS` in `src/sim/weapons.ts` |
+| How hands and guns move while reloading | `RELOAD` and `CYCLE` in `src/reload.ts` |
 | Ammo from drops and from clearing a wave | `SUPPLIES` in `src/sim/weapons.ts` |
 | Grenades: how many you get, fuse, blast | `GRENADE` in `src/sim/weapons.ts` |
 | How much a ballistic vest holds, and its share of a blow | `VEST` in `src/sim/pickups.ts` |

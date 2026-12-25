@@ -1,6 +1,7 @@
 import musicUrl from './sons/trilha.mp3?url';
 import type { ZombieType } from './sim/types.ts';
-import type { KillerKind, WeaponKind } from './sim/weapons.ts';
+import { CYCLE, RELOAD, type Click } from './reload.ts';
+import { WEAPONS, type KillerKind, type WeaponKind } from './sim/weapons.ts';
 
 // Gunshots are recordings, one file per shot; everything else is synthesised.
 const files = import.meta.glob<string>('./sons/*.wav', { eager: true, query: '?url', import: 'default' });
@@ -160,7 +161,7 @@ export class Audio {
       s.playbackRate.value = 0.96 + Math.random() * 0.08;
       s.connect(this.#out(pos, SHOT_VOLUME[kind], 75));
       s.start();
-      this.#cycle(kind, pos);
+      if (!pos) this.cycle(kind);
       return;
     }
     const o = this.#out(pos, { pistol: 0.5, shotgun: 0.8, smg: 0.36, sniper: 0.85 }[kind], 75);
@@ -168,14 +169,12 @@ export class Audio {
     this.#hiss(o, { dur: k[0], vol: 1, from: k[1], to: 260 });
     this.#hiss(o, { dur: k[0] * 3.2, vol: 0.16, from: 900, to: 120 }); // echo off the buildings
     this.#tone(o, { dur: k[0] * 0.8, vol: 0.9, from: k[2], to: 42 });
-    this.#cycle(kind, pos);
+    if (!pos) this.cycle(kind);
   }
-  /** The player's own pump or bolt after a shot. */
-  #cycle(kind: WeaponKind, pos: Spot | null) {
-    if (pos) return;
-    if (kind === 'shotgun') { this.click(0.36, 1400); this.click(0.52, 1900); }
-    if (kind === 'sniper') { this.click(0.45, 1500, 0.2); this.click(0.62, 1200, 0.2); this.click(0.86, 1900, 0.2); }
-  }
+  /** The player's own pump or bolt after a shot, or from later on in the motion. */
+  cycle(kind: WeaponKind, from = 0) { this.#clicks(CYCLE[kind]?.clicks ?? [], WEAPONS[kind].rate, from); }
+  /** Noises of a motion that takes `dur` seconds. */
+  #clicks(list: Click[], dur: number, from = 0) { for (const [at, hz, vol] of list) if (at >= from) this.click((at - from) * dur, hz, vol); }
   toss() { if (this.#ready('toss')) { this.click(0, 3200, 0.2); this.#hiss(this.#out(null, 0.2), { t: 0.06, dur: 0.22, type: 'bandpass', from: 500, to: 1700, q: 1.2 }); } }
   boom(pos: Spot) {
     if (!this.#ready('boom', 0.04)) return;
@@ -192,10 +191,7 @@ export class Audio {
     this.#hiss(this.#out(null, vol), { t, dur: 0.05, type: 'bandpass', from: hz, to: hz * 0.6, q: 3 });
   }
   reload(kind: WeaponKind) {
-    if (!this.#ready('reload')) return;
-    if (kind === 'shotgun') this.click(0, 1500, 0.2);
-    else if (kind === 'sniper') { this.click(0.15, 1200, 0.2); this.click(1.3, 1600, 0.2); this.click(2.0, 2300, 0.22); }
-    else { this.click(0.1, 1200, 0.2); this.click(kind === 'smg' ? 1.0 : 0.65, 1700, 0.2); this.click(kind === 'smg' ? 1.5 : 0.95, 2500, 0.22); }
+    if (this.#ready('reload')) this.#clicks(RELOAD[kind].clicks, WEAPONS[kind].reload);
   }
   hit(head: boolean) {
     if (!this.#ready('hit', 0.03)) return;
