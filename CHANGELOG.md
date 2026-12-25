@@ -7,6 +7,11 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.5.0
+
+- Nights are much darker, so the flashlight matters.
+- The minimap dims with the time of day and is darkest at night. The dots on it stay bright.
+
 ## 0.4.0
 
 - Sniper rifle, on key 4: aiming looks through a telescopic sight, and one bullet stops most zombies. It starts
