@@ -73,6 +73,7 @@ Node.js runs the `.ts` files as they are (22.18 or newer), so there is no build 
 ## Workflow
 
 - Work on a branch and open a pull request to `main`. The owner reviews and merges.
+- After a change players can notice, use the `changelog-version` skill to raise the version.
 - **Every push to `main` deploys and restarts the running server, which ends the games in progress**,
   even when only text changed. Merge when nobody is playing. Open pages need a reload afterwards.
 - The repository is public. Never commit a secret, not even on a branch.
