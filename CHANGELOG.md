@@ -7,6 +7,16 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.9.0
+
+- A game starts with only the knife and the pistol. The shotgun, the SMG and the sniper rifle have to be found.
+- Zombies rarely drop a gun when they die, always one that somebody still lacks. The stronger the zombie, the likelier:
+  walkers hardly ever do, a Brute every other time.
+- A gun on the ground has a large turquoise ring, shows on the minimap and stays for a minute. It comes loaded, with a few
+  spare rounds.
+- Ammo is only dropped for guns that somebody has, and clearing a wave gives ammo for your own.
+- You keep your guns when you come back from being down, but not for a new game.
+
 ## 0.8.0
 
 - A knife, on key 1. The guns move up by one, to keys 2 to 5. A game still starts with the pistol in hand.
