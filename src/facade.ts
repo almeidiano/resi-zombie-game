@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Faces, type Space } from './lowpoly.ts';
-import { DOOR_WALL, LOT, OPENINGS, OUTLINE, PLAN, SHELL, WINDOWS, around, innerRim, type Rim } from './sim/building.ts';
+import { DOOR_WALL, LOT, OPENINGS, OUTLINE, PLAN, SHELL, WINDOWS, around, innerRim, lift, type Rim } from './sim/building.ts';
 import type { Triple } from './sim/util.ts';
 
 // The outside of the building one can enter, as in the approved model, and the ground of its lot. What is
@@ -16,7 +16,7 @@ type Kind = keyof typeof WALL;
 /** What kind of wall begins at each corner of the outline: front, side, back, and the slots in the front and the back. */
 const KINDS: Kind[] = ['f', 's', 's', 's', 's', 's', 'b', 'bs', 'bp', 'bs', 'b', 's', 's', 's', 's', 's', 'f', 'fs', 'fw', 'fs'];
 
-const ROWS = [2.34, 5.07, 7.76, 10.44], TALL = 1.28; // middle of the windows at the sides, and their height
+const ROWS = [2.34, 5.07, 7.76, 10.44].map((y, k) => y + lift(k)), BAND = 11.4 + lift(4), TALL = 1.28; // middle of the windows at the sides, and their height
 
 const normals = OUTLINE.map(([u, v], i) => {
   const [p, q] = OUTLINE[(i + 1) % OUTLINE.length], du = p - u, dv = q - v, l = Math.hypot(du, dv);
@@ -64,7 +64,7 @@ function balcony(out: Faces) {
   const { half, outer, gateWall, balcony: { floor, kerb, top } } = PLAN, wall = facing(outer), inner = behind(gateWall);
   for (const r of around(half, floor, top, WINDOWS)) out.plate(wall, r.u0, r.u1, r.y0, r.y1, 0, WALL.fw);
   for (const h of WINDOWS) out.box(wall, -h.half - 0.05, h.half + 0.05, h.y0 - 0.07, h.y0, 0, 0.06, CAP);
-  out.box(wall, -half, half, 6.36, 6.42, 0, 0.03, '#45484b'); // a joint between the panels
+  out.box(wall, -half, half, 6.36 + lift(2), 6.42 + lift(2), 0, 0.03, '#45484b'); // a joint between the panels
   out.quad([-half, floor, gateWall], [half, floor, gateWall], [half, floor, outer], [-half, floor, outer], ROOF);
   out.quad([-half, top, outer], [half, top, outer], [half, top, iz], [-half, top, iz], DARK);
   out.plate(inner, -half, half, floor, kerb, 0, WALL.fs);
@@ -100,7 +100,7 @@ export function facadeShape() {
   out.box(plain, -ix + 0.34, ix - 0.34, roof, H + 0.22, -0.14, 0.14, { s: '#86888a', t: CAP }, true);
 
   // The slot with the entrance: lintel, joint, floor, and a block on either side.
-  out.box(plain, -slot, slot, 10.8, H - 0.15, iz, iz + 0.4, DARK, true);
+  out.box(plain, -slot, slot, PLAN.balcony.top, H - 0.15, iz, iz + 0.4, DARK, true);
   out.box(plain, -slot, slot, 0, 0.06, iz, hl + 0.45, TAN, true);
   for (const s of [-1, 1]) out.box(plain, s * 1.21 - 0.49, s * 1.21 + 0.49, 0, 0.3, hl + 0.02, hl + 0.75, TAN, true);
 
@@ -108,8 +108,8 @@ export function facadeShape() {
 
   for (const s of [1, -1]) {
     const w = side(s, hw), c = side(s, ix), D = GLASS, G = GREY, T = BROWN, C = CREAM;
-    for (const [a, b] of [[-hl, -recess], [recess, hl]]) out.box(w, a, b, 11.4, H - 0.15, 0, 0.12, SIDE);
-    for (const a of [-5.43, 5.41]) out.box(w, a - 1.575, a + 1.575, 0.6, 11.4, 0, 0.06, PINK);
+    for (const [a, b] of [[-hl, -recess], [recess, hl]]) out.box(w, a, b, BAND, H - 0.15, 0, 0.12, SIDE);
+    for (const a of [-5.43, 5.41]) out.box(w, a - 1.575, a + 1.575, 0.6, BAND, 0, 0.06, PINK);
     ROWS.forEach((y, r) => {
       const top = r === 3;
       window(out, w, -7.64, y, 1.27, top ? [D, T] : [G, D]);
@@ -121,11 +121,12 @@ export function facadeShape() {
     });
     // The barred window with washing hung out below it.
     for (let i = 0; i < 6; i++) { const y = ROWS[1] - 0.52 + i * 0.19; out.box(c, -2.03, -0.25, y, y + 0.05, 0.16, 0.2, FRAME); }
-    out.box(c, -2.1, -0.18, 4.3, 4.36, 0.16, 0.26, FRAME);
+    const hung = lift(1);
+    out.box(c, -2.1, -0.18, 4.3 + hung, 4.36 + hung, 0.16, 0.26, FRAME);
     const folds = 8, da = 1.83 / folds;
     for (let i = 0; i < folds; i++) {
       const a = -2.05 + i * da, [d0, d1] = i % 2 ? [0.28, 0.18] : [0.18, 0.28];
-      out.quad(c(a, 3.2, d0), c(a + da, 3.2, d1), c(a + da, 4.32, d1), c(a, 4.32, d0), '#e4e3f0');
+      out.quad(c(a, 3.2 + hung, d0), c(a + da, 3.2 + hung, d1), c(a + da, 4.32 + hung, d1), c(a, 4.32 + hung, d0), '#e4e3f0');
     }
   }
   return out.geometry();

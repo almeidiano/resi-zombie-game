@@ -18,8 +18,13 @@ export const toLocal = (x: number, z: number): [u: number, v: number] => { x -= 
  */
 export const LOT = { u0: -10.6, u1: 11.4, v0: -10.9, v1: 9.6, rim: 0.4, bulge: 1 };
 
+/** The stairs: 16 steps lead from one floor to the next, so higher steps make for thicker floors and a taller building. */
+const STEPS = 8, RISER = 0.25, TREAD = 0.26, LANDING = 1.2;
+/** The approved outside was drawn for storeys of 2.72 m. How much higher everything over the k-th storey is than there. */
+export const lift = (k: number) => k * (2 * STEPS * RISER - 2.72);
+
 /** The outside, as in the approved model: half the width and length, the slots at front and back, the recesses at the sides. */
-export const SHELL = { hw: 9.3, hl: 8.7, slot: 0.9, slotDepth: 2.4, recess: 2.32, recessDepth: 2.2, wall: 0.25, roof: 11.95, height: 12.6, plinth: 0.1 };
+export const SHELL = { hw: 9.3, hl: 8.7, slot: 0.9, slotDepth: 2.4, recess: 2.32, recessDepth: 2.2, wall: 0.25, roof: 11.95 + lift(4), height: 12.6 + lift(4), plinth: 0.1 };
 
 // ---------- the hall and the stairs: change these to make them wider, longer or taller
 
@@ -31,7 +36,6 @@ const HALL = 2.5 * WIDER, FLIGHT = 1.16 * WIDER, ROOM = 2.64;
 const GROUND_LENGTH = 6.06, LENGTH = 3;
 /** How many storeys there are, the ground floor included. */
 const STOREYS = 4;
-const STEPS = 8, RISER = 0.17, TREAD = 0.26, LANDING = 1.2;
 
 const inside = SHELL.hl - SHELL.slotDepth - SHELL.wall; // the inner face of the wall with the gate
 const stairs = inside - GROUND_LENGTH, front = stairs + LENGTH, landing = stairs - (STEPS - 1) * TREAD;
@@ -50,7 +54,7 @@ export const PLAN = {
   /** On the top storey, where no stairs lead on: it closes the right half of the hall and follows the stairs down to the landing. */
   parapet: { height: 1, thick: 0.12 },
   /** Under the window of the first floor and open to the slot: its floor, the top of its kerb, and where the lintel over it begins. */
-  balcony: { floor: 0.12 + 2 * STEPS * RISER, kerb: 0.12 + 2 * STEPS * RISER + 0.26, top: 10.8 },
+  balcony: { floor: 0.12 + 2 * STEPS * RISER, kerb: 0.12 + 2 * STEPS * RISER + 0.26, top: 10.8 + lift(4) },
 };
 const { half, mid, room, storey, outer, back, gate, window: win, parapet, balcony } = PLAN;
 /** Height of the floor of a storey. */
@@ -172,9 +176,10 @@ function solids() {
     deck(mid, half, foot, y, head, y + rise);
     deck(-half, half, back, y + rise, head);
     deck(-half, -mid, head, y + rise, foot, y + storey);
-    if (!k) continue;
-    // Their underside, over the heads of those on the stairs below.
+    // The edge of the floor above, and the underside of the stairs, over the heads of those on the stairs below.
     const thick = 0.14, d = (head - stairs) * -slope;
+    for (const s of [-1, 1]) across(stairs, s * mid, s * half, y + room, y + storey - thick);
+    if (!k) continue;
     deck(mid, half, stairs, y - thick, landing, y + rise - thick);
     deck(-half, half, back, y + rise - thick, landing);
     deck(-half, -mid, landing, y + rise - thick, stairs, y + rise - thick + d);

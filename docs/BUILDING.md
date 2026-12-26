@@ -49,9 +49,13 @@ In the game one unit is one metre. Taken with a tape in the real building:
 | Length of the halls upstairs | about 2.7 m in the scan, "a little longer" | 3 m |
 | Steps in each flight | 8 | the same |
 
-From the scans: a step is about 0.17 m high and 0.26 m deep, from floor to floor it is 2.72 m, a landing is 1.2 m
-deep, a door 0.86 by 2.1 m, the windows of the hall 2.05 by 0.5 m with the sill at 1.66 m, the parapet on the
-third floor about 1 m high.
+**On trial:** steps 0.25 m high (`RISER`), from a note the owner is not sure about. It may be the depth of a step, as
+the scan has 0.17 m for the height and 0.26 m for the depth. Two flights of eight steps lead from floor to floor, so
+this makes that 4 m, the floors 1.36 m thick, and the building 17.7 m high instead of 12.6. The outside follows
+(`lift`). With 0.17 it is again exactly the approved one.
+
+From the scans: from floor to floor it is 2.72 to 2.76 m, a landing is 1.2 m deep, a door 0.86 by 2.1 m, the windows
+of the hall 2.05 by 0.5 m with the sill at 1.66 m, the parapet on the third floor about 1 m high.
 
 Why some numbers are not the real ones:
 
@@ -118,9 +122,9 @@ All doors have a barred gate in front. Floors and steps are dark grey granite wi
 `npm run map` starts without zombies. After starting a game, in the console of the browser:
 
     __game.player.reset(22.4, -72.1)              // in front of the gate
-    __game.player.pos.set(30.3, 5.0, -73.4)       // first floor
-    __game.player.pos.set(30.3, 7.8, -73.4)       // second floor
-    __game.player.pos.set(30.3, 10.5, -73.4)      // third floor
+    __game.player.pos.set(30.3, 6.4, -73.4)       // first floor
+    __game.player.pos.set(30.3, 10.4, -73.4)      // second floor
+    __game.player.pos.set(30.3, 14.4, -73.4)      // third floor
 
 Numbers are better checked in a simulation than by playing: make a `Room`, put a player on a storey, spawn zombies
 and call `room.tick()`, as the test does. When paths change, try hundreds of random starting points. Both times

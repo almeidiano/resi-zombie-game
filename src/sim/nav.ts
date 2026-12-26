@@ -380,7 +380,7 @@ export class NavGrid {
   /** The same for walking there. Indoors that never leads over an edge, such as the parapet of the top storey. */
   canWalk(x: number, z: number, y: number) {
     const c = this.index(x, z, y);
-    return this.canStand(x, z, y) && !(this.indoors(c) && this.ground[c] < y - 1);
+    return this.canStand(x, z, y) && !(this.indoors(c) && this.ground[c] < y - 2); // harpies fly well over steep stairs
   }
 
   /** Moves something standing on the ground, along the wall when there is one in the way. False when it cannot move. */

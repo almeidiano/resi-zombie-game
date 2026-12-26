@@ -97,7 +97,7 @@ function flight(out: Faces, u0: number, u1: number, v: number, to: 1 | -1, y: nu
     // Seen from the flight under it, the steps show on the underside as well.
     const low = h - thick, a = Math.min(w, next), b = Math.max(w, next);
     if (i < steps - 1) out.quad([u0, low + riser, a], [u1, low + riser, a], [u1, low + riser, b], [u0, low + riser, b], CEILING);
-    out.plate((c, d, e) => (to < 0 ? facingIn(w) : facingOut(w))(c, d, e), ...(to < 0 ? [-u1, -u0] as const : [u0, u1] as const), low, i === steps - 1 ? y + rise - PLAN.storey + room : low + riser, 0, CEILING);
+    if (to < 0 || i < steps - 1) out.plate(to < 0 ? facingIn(w) : facingOut(w), ...(to < 0 ? [-u1, -u0] as const : [u0, u1] as const), low, low + riser, 0, CEILING);
   }
   // A band along both walls, where the skirting follows the steps.
   const slope = riser / tread, far = v + to * (steps - 1) * tread, top = y + rise;
@@ -168,7 +168,8 @@ function wreath(out: THREE.BufferGeometry[], m: Space, a: number, y: number) {
 
 /** A patch of bare wall where the plaster came off: how far it reaches to the left and right at each height. */
 function bare(out: Faces, m: Space, y: number, d: number, color: string, rows: [y: number, a0: number, a1: number][]) {
-  rows.slice(1).forEach(([h, a, b], i) => { const [g, p, q] = rows[i]; out.quad(m(p, y + g, d), m(q, y + g, d), m(b, y + h, d), m(a, y + h, d), color, shadeOf(i, 3)); });
+  const tall = (sky - y) / 4; // the shapes are drawn for a wall of 4 m
+  rows.slice(1).forEach(([h1, a, b], i) => { const [g1, p, q] = rows[i], h = h1 * tall, g = g1 * tall; out.quad(m(p, y + g, d), m(q, y + g, d), m(b, y + h, d), m(a, y + h, d), color, shadeOf(i, 3)); });
 }
 
 /** A flat spot with a ragged edge, such as where paint came off. `r` are the distances from its middle, going round. */
@@ -291,6 +292,10 @@ function stairwell(k: number, faces: Faces, solid: THREE.BufferGeometry[], glow:
   flight(faces, -half, -mid, landing, 1, rest, k > 0);
   floor(faces, -half, half, back, landing, rest);
   if (k) faces.quad([-half, rest - 0.12, back], [half, rest - 0.12, back], [half, rest - 0.12, landing], [-half, rest - 0.12, landing], CEILING);
+
+  // The edge of the floor above, as seen from the stairs. On the right of the top storey the parapet has it.
+  wall(faces, facingIn(stairs), mid, half, y + room, y + PLAN.storey - riser, second); // up to the last step
+  if (!open) wall(faces, facingIn(stairs), -half, -mid, y + room, y + PLAN.storey, first(stairs));
 
   /** The wall beside a flight, from its steps to the same flight a storey higher. `s` is 1 where a plane runs along v, -1 where it runs back. */
   const beside = (m: Space, s: number, list: typeof UP, finish: (v: number) => Finish, parapetOnly = false) => {
