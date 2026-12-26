@@ -23,9 +23,10 @@ export class Acid {
     this.host.emit({ e: 'spit', id: g.id, p: xyz(from), v: xyz(velocity), g: gravity });
   }
 
-  puddle(x: number, z: number, r: number, life: number) {
-    this.puddles.push({ x, y: this.host.world.nav.heightAt(x, z), z, r, t: life });
-    this.host.emit({ e: 'puddle', p: xyz({ x, y: 0, z }), r, life });
+  puddle({ x, y, z }: Point, r: number, life: number) {
+    y = this.host.world.nav.heightAt(x, z, y);
+    this.puddles.push({ x, y, z, r, t: life });
+    this.host.emit({ e: 'puddle', p: xyz({ x, y: y || 0, z }), r, life }); // NaN outside the map
   }
 
   /** True when the point is standing in acid. */
@@ -35,7 +36,8 @@ export class Acid {
 
   #land(at: THREE.Vector3) {
     const { world, players } = this.host;
-    if (Math.abs(at.y - world.nav.heightAt(at.x, at.z)) < 2) this.puddle(at.x, at.z, 1.9, 5.5);
+    const y = world.nav.floorBelow(at);
+    if (Math.abs(at.y - y) < 2) this.puddle({ x: at.x, y, z: at.z }, 1.9, 5.5);
     for (const p of players) if (p.alive && at.distanceTo(_c.copy(p.pos).setY(p.pos.y + 0.9)) < 2) p.damage(16, at, 1);
   }
 

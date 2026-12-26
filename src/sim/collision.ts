@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { HOUSE, clearLot, lotTriangles, measureRim, type Rim } from './building.ts';
 import { NavGrid } from './nav.ts';
 import type { Triple } from './util.ts';
 
@@ -21,18 +22,25 @@ export class Collision {
   bounds!: THREE.Box3;
   bvh!: MeshBVH;
   nav!: NavGrid;
+  /** Where the scan and the lot of the building meet. */
+  rim!: Rim[];
   /** Cell of the car park where players start. */
   home!: number;
 
-  /** @param positions triangle soup in metres, nine numbers per triangle */
-  build(positions: Float32Array) {
+  /** @param scan triangle soup in metres, nine numbers per triangle */
+  build(scan: Float32Array) {
+    scan = clearLot(scan);
+    this.rim = measureRim(scan);
+    const lot = lotTriangles(this.rim), positions = new Float32Array(scan.length + lot.length);
+    positions.set(scan);
+    positions.set(lot, scan.length);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.computeBoundingBox();
     this.bounds = geo.boundingBox!;
     this.bvh = new MeshBVH(geo);
     // MeshBVH reorders an index, never the positions, so the nav grid can share them.
-    this.nav = new NavGrid(positions, this.bounds);
+    this.nav = new NavGrid(positions, this.bounds, HOUSE);
     this.home = this.nav.nearestOpen(-3, 16);
     this.nav.setHome(this.nav.cellX(this.home), this.nav.cellZ(this.home));
   }

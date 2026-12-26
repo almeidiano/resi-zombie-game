@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import condoUrl from '../condo.glb?url';
+import { facadeShape, groundShape } from './facade.ts';
+import { Hall } from './hall.ts';
+import { makeMaterial } from './lowpoly.ts';
+import { SITE, clearLot, onLot } from './sim/building.ts';
 import { Collision, MAP_OFFSET, MAP_SCALE } from './sim/collision.ts';
 
 type MapMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
@@ -14,6 +18,9 @@ export class World extends Collision {
   // Set by load().
   root!: THREE.Group;
   minimap!: Minimap;
+  hall!: Hall;
+  /** The building and its lot, which are drawn in place of a part of the scan. */
+  built: THREE.Mesh[] = [];
 
   constructor(scene: THREE.Scene) {
     super();
@@ -47,7 +54,9 @@ export class World extends Collision {
     this.scene.add(root);
     this.root = root;
 
-    this.build(this.#mergePositions());
+    this.build(this.#mergePositions()); // before anything is cut, so that the server ends up with the same
+    for (const m of this.meshes) this.#cutLot(m);
+    this.#addBuilding();
     this.minimap = this.#renderMinimap(renderer);
   }
 
@@ -68,6 +77,54 @@ export class World extends Collision {
     return out;
   }
 
+  /** Takes the part on the lot of the building out of a piece of the scan. */
+  #cutLot(m: MapMesh) {
+    const { geometry: g, matrixWorld } = m, idx = g.index!, names = Object.keys(g.attributes).filter((n) => n !== 'position');
+    const sizes = names.map((n) => g.attributes[n].itemSize), size = 3 + sizes.reduce((a, b) => a + b, 0);
+    const keep: number[] = [], cut: number[] = [], v = new THREE.Vector3(), corners = new Float32Array(9);
+    for (let i = 0; i < idx.count; i += 3) {
+      for (let k = 0; k < 3; k++) v.fromBufferAttribute(g.attributes.position, idx.getX(i + k)).applyMatrix4(matrixWorld).toArray(corners, k * 3);
+      for (let k = 0; k < 3; k++) {
+        const c = idx.getX(i + k);
+        if (!onLot(corners, 0, 3)) { keep.push(c); continue; }
+        cut.push(...corners.subarray(k * 3, k * 3 + 3));
+        names.forEach((n, j) => { for (let s = 0; s < sizes[j]; s++) cut.push(g.attributes[n].getComponent(c, s)); });
+      }
+    }
+    if (!cut.length) return;
+    const left = clearLot(new Float32Array(cut), size), old = g.attributes.position.count, extra = left.length / size, back = matrixWorld.clone().invert();
+    /** The old numbers of an attribute, followed by those of the new corners. */
+    const grown = (n: string, from: number, per: number) => {
+      const a = g.attributes[n], out = new Float32Array((old + extra) * per);
+      for (let i = 0; i < old; i++) for (let s = 0; s < per; s++) out[i * per + s] = a.getComponent(i, s);
+      for (let i = 0; i < extra; i++) for (let s = 0; s < per; s++) out[(old + i) * per + s] = left[i * size + from + s];
+      return new THREE.BufferAttribute(out, per);
+    };
+    const geo = new THREE.BufferGeometry(), pos = grown('position', 0, 3);
+    for (let i = old; i < old + extra; i++) v.fromBufferAttribute(pos, i).applyMatrix4(back).toArray(pos.array, i * 3);
+    geo.setAttribute('position', pos);
+    names.forEach((n, j) => geo.setAttribute(n, grown(n, 3 + sizes.slice(0, j).reduce((a, b) => a + b, 0), sizes[j])));
+    geo.setIndex([...keep, ...Array.from({ length: extra }, (_, i) => old + i)]);
+    g.dispose();
+    m.geometry = geo;
+  }
+
+  #addBuilding() {
+    const material = makeMaterial(), place = new THREE.Group();
+    material.shadowSide = THREE.DoubleSide; // the walls are thin sheets that face outwards, and inside there has to be shade
+    place.position.set(SITE.x, SITE.y, SITE.z);
+    place.rotation.y = SITE.turn;
+    this.built = [facadeShape(), groundShape(this.rim)].map((g) => {
+      const m = new THREE.Mesh(g, material);
+      m.castShadow = m.receiveShadow = true;
+      return m;
+    });
+    this.hall = new Hall(material);
+    place.add(...this.built, this.hall.group);
+    this.scene.add(place);
+    place.updateMatrixWorld(true);
+  }
+
   /** The minimap is a real top-down render of the model. */
   #renderMinimap(renderer: THREE.WebGLRenderer): Minimap {
     const size = 768;
@@ -81,8 +138,9 @@ export class World extends Collision {
 
     const tmp = new THREE.Scene();
     const flat: THREE.Material[] = [];
-    for (const m of this.meshes) {
-      const c = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ map: m.material.map, side: THREE.DoubleSide }));
+    for (const m of [...this.meshes, ...this.built]) {
+      const { map } = m.material as THREE.MeshLambertMaterial;
+      const c = new THREE.Mesh(m.geometry as THREE.BufferGeometry, new THREE.MeshBasicMaterial({ map, vertexColors: !map, side: THREE.DoubleSide }));
       c.matrixAutoUpdate = false;
       c.matrix.copy(m.matrixWorld);
       tmp.add(c);

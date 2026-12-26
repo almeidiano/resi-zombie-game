@@ -104,10 +104,10 @@ export class Room implements Host {
     const friend = this.players.find((p) => p !== player && p.alive);
     const cx = friend ? friend.pos.x : nav.cellX(home), cz = friend ? friend.pos.z : nav.cellZ(home);
     const angle = player.id * 2.4, r = friend ? 2 : 1 + player.id * 0.3;
-    let c = nav.nearestOpen(cx + Math.cos(angle) * r, cz + Math.sin(angle) * r, 30);
+    let c = nav.nearestOpen(cx + Math.cos(angle) * r, cz + Math.sin(angle) * r, 30, false, friend?.pos.y);
     if (c < 0) c = home;
     const x = nav.cellX(c), z = nav.cellZ(c);
-    return new THREE.Vector3(x, nav.heightAt(x, z) + 0.05, z);
+    return new THREE.Vector3(x, nav.heightAt(x, z, nav.ground[c]) + 0.05, z);
   }
 
   shoot(player: ServerPlayer, m: Untrusted<ShotMessage>) {

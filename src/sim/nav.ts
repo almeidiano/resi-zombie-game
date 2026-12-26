@@ -1,7 +1,12 @@
 import type { Box3, Vector3 } from 'three';
+import type { House } from './building.ts';
 
 // Navigation grid derived from the raw triangles of the map, plus a flow field that
 // leads every zombie to the nearest player. One field serves any number of zombies.
+//
+// Outdoors a point has one ground. Inside the building the storeys lie above one another, so each has cells of
+// its own, which follow after the outdoor ones and are joined to them at the gate. Wherever someone may be
+// indoors, pass their height as well: it tells which storey is meant.
 
 const CELL = 0.5;
 const STEP = 0.45;        // height difference walked over without slowing down
@@ -12,6 +17,8 @@ const DX = [1, 1, 0, -1, -1, -1, 0, 1];
 const DZ = [0, 1, 1, 1, 0, -1, -1, -1];
 const BUCKETS = 256;      // must exceed the largest single edge cost
 const INF = 0x7fffffff;
+const EAST = [1, 0] as const;
+const REACH = 0.9;        // a floor this far above the feet still counts as the one stood on
 export const COST_PER_METRE = 20;
 
 /** Writes the direction from (x,z) to the centre of cell c into out. */
@@ -38,13 +45,24 @@ export class NavGrid {
   /** 1 for every cell of the playable region, once setHome() has found it. */
   main: Uint8Array | null = null;
   spawnCells: number[] = [];
+  house?: House;
+  /** How many cells are outdoors; those of the building come after them. */
+  outdoors: number;
+  /** Steps to the eight neighbours of a cell in the building. */
+  inner: number[] = [];
+  /** Ways that lead from one part to another: the gate, and the top of each staircase. */
+  joints = new Map<number, [cell: number, cost: number][]>();
+  joined: Uint8Array;
 
-  constructor(positions: Float32Array, bounds: Box3) {
+  constructor(positions: Float32Array, bounds: Box3, house?: House) {
     this.x0 = bounds.min.x;
     this.z0 = bounds.min.z;
     this.w = Math.ceil((bounds.max.x - bounds.min.x) / CELL);
     this.h = Math.ceil((bounds.max.z - bounds.min.z) / CELL);
-    const n = this.w * this.h;
+    this.house = house;
+    this.outdoors = this.w * this.h;
+    const n = this.outdoors + (house ? house.w * house.h * house.storeys : 0);
+    this.joined = new Uint8Array(n);
     this.ground = new Float32Array(n).fill(NaN);
     this.ceiling = new Float32Array(n).fill(-Infinity); // highest surface above the cell
     this.blocked = new Uint8Array(n);
@@ -54,7 +72,9 @@ export class NavGrid {
     this.buckets = Array.from({ length: BUCKETS }, () => []);
 
     this.#rasterise(positions);
+    if (house) this.#furnish(house);
     this.#buildEdges();
+    if (house) this.#joinHouse(house);
   }
 
   /** A grid with its own flow field that shares the map data: one per game on the server. */
@@ -72,7 +92,8 @@ export class NavGrid {
     this.main = null;
     this.updateField([{ x, z }]);
     const { w, h, ground, blocked, dist, ceiling } = this;
-    this.main = new Uint8Array(w * h);
+    this.main = new Uint8Array(dist.length);
+    for (let c = this.outdoors; c < dist.length; c++) if (dist[c] < INF) this.main[c] = 1;
     this.spawnCells = [];
     for (let j = 5; j < h - 5; j++) for (let i = 5; i < w - 5; i++) {
       const c = j * w + i;
@@ -91,13 +112,38 @@ export class NavGrid {
   /** Is the cell part of the playable region? */
   playable(c: number) { return c >= 0 && !!this.main?.[c]; }
 
-  /** The cell a point is in, or -1 outside the grid. */
-  index(x: number, z: number) {
+  /** Is the cell one of the building's? */
+  indoors(c: number) { return c >= this.outdoors; }
+
+  /** The cell of the building a point is in, on the highest storey that is not above the feet; -1 outside. */
+  indoorCell(x: number, z: number, y: number) {
+    const H = this.house;
+    if (!H || Math.abs(x - H.x) > H.reach || Math.abs(z - H.z) > H.reach || y > H.top) return -1;
+    const [u, v] = H.toLocal(x, z), i = Math.floor((u - H.u0) / H.cell), j = Math.floor((v - H.v0) / H.cell);
+    if (i < 0 || j < 0 || i >= H.w || j >= H.h) return -1;
+    let c = -1;
+    for (let k = 0; k < H.storeys; k++) {
+      const n = this.outdoors + (k * H.h + j) * H.w + i, g = this.ground[n];
+      if (!Number.isNaN(g) && (c < 0 || g <= y + REACH)) c = n;
+    }
+    return c;
+  }
+
+  /** The cell a point is in, or -1 outside the grid. Without a height, the lowest storey. */
+  index(x: number, z: number, y = -Infinity) {
+    const c = this.indoorCell(x, z, y);
+    if (c >= 0) return c;
     const i = Math.floor((x - this.x0) / CELL), j = Math.floor((z - this.z0) / CELL);
     return i < 1 || j < 1 || i >= this.w - 1 || j >= this.h - 1 ? -1 : j * this.w + i;
   }
-  cellX(c: number) { return this.x0 + ((c % this.w) + 0.5) * CELL; }
-  cellZ(c: number) { return this.z0 + (Math.floor(c / this.w) + 0.5) * CELL; }
+  cellX(c: number) { return c < this.outdoors ? this.x0 + ((c % this.w) + 0.5) * CELL : this.indoorCentre(c)[0]; }
+  cellZ(c: number) { return c < this.outdoors ? this.z0 + (Math.floor(c / this.w) + 0.5) * CELL : this.indoorCentre(c)[2]; }
+  indoorCentre(c: number) { const [, u, v] = this.indoorPlace(c); return this.house!.toWorld(u, 0, v); }
+  /** Storey and centre of one of the building's cells, in the building's own axes. */
+  indoorPlace(c: number): [k: number, u: number, v: number] {
+    const H = this.house!, n = c - this.outdoors, row = Math.floor(n / H.w);
+    return [Math.floor(row / H.h), H.u0 + ((n % H.w) + 0.5) * H.cell, H.v0 + ((row % H.h) + 0.5) * H.cell];
+  }
 
   #rasterise(P: Float32Array) {
     const { w, h, x0, z0, ground, ceiling, blocked } = this;
@@ -160,6 +206,47 @@ export class NavGrid {
     }
   }
 
+  /** Closes the outdoor cells under the building and lays out its storeys instead. */
+  #furnish(H: House) {
+    const { ground, ceiling, blocked, outdoors } = this;
+    for (let c = 0; c < outdoors; c++) {
+      const x = this.cellX(c), z = this.cellZ(c);
+      if (Math.abs(x - H.x) <= H.reach && Math.abs(z - H.z) <= H.reach && H.within(...H.toLocal(x, z))) blocked[c] = 1;
+    }
+    for (let c = outdoors; c < ground.length; c++) {
+      const [k, u, v] = this.indoorPlace(c);
+      ceiling[c] = ground[c] = H.level(k, u, v);
+      blocked[c] = Number.isNaN(ground[c]) || !H.open(k, u, v) ? 1 : 0;
+    }
+    this.inner = DX.map((dx, d) => dx + DZ[d] * H.w);
+    for (let c = 0; c < outdoors; c++) if (!blocked[c] && this.indoorCell(this.cellX(c), this.cellZ(c), H.top) >= 0) blocked[c] = 1;
+  }
+
+  #joinHouse(H: House) {
+    const { ground, blocked, cost, outdoors, inner } = this, floor = H.w * H.h, step = H.cell * COST_PER_METRE;
+    const join = (a: number, b: number, k: number) => {
+      for (const [from, to] of [[a, b], [b, a]]) { this.joints.set(from, [...(this.joints.get(from) ?? []), [to, k]]); this.joined[from] = 1; }
+    };
+    for (let c = outdoors; c < ground.length; c++) {
+      if (blocked[c]) continue;
+      const n = c - outdoors, i = n % H.w, j = Math.floor(n / H.w) % H.h;
+      const free = (d: number) => i + DX[d] >= 0 && i + DX[d] < H.w && j + DZ[d] >= 0 && j + DZ[d] < H.h && !blocked[c + inner[d]] && Math.abs(ground[c + inner[d]] - ground[c]) <= STEP;
+      for (let d = 0; d < 8; d++) {
+        if (!free(d) || (d & 1 && !(free(d - 1) && free((d + 1) & 7)))) continue;
+        let k = (d & 1 ? 1.414 : 1) * step;
+        for (let e = 0; e < 8; e += 2) if (!free(e)) { k += 4; break; } // keep off the walls
+        cost[c * 8 + d] = Math.round(k);
+      }
+      // The last step of a staircase belongs to the storey below, the floor it leads to is the next one's.
+      const up = c + floor + H.w;
+      if (j + 1 < H.h && up < ground.length && !blocked[up] && Math.abs(ground[up] - ground[c]) <= STEP) join(c, up, Math.round(step));
+      const [, u, v] = this.indoorPlace(c);
+      if (!H.doorstep(u, v)) continue;
+      const [x, , z] = H.toWorld(u, 0, v + H.cell * 1.5), out = this.index(x, z);
+      if (out >= 0 && out < outdoors && !blocked[out] && Math.abs(ground[out] - ground[c]) <= STEP) join(c, out, Math.round(step * 1.5));
+    }
+  }
+
   #buildEdges() {
     const { w, h, ground, blocked, cost, offsets } = this;
     for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
@@ -181,16 +268,20 @@ export class NavGrid {
     }
   }
 
-  /** Nearest open cell to a point, searching outwards. */
-  nearestOpen(x: number, z: number, maxR = 12, needReachable = false) {
-    const ok = (c: number) => c >= 0 && !this.blocked[c] && (!this.main || this.main[c]) && (!needReachable || this.dist[c] < INF);
-    const c0 = this.index(x, z);
+  /** Height of the ground under something in the air or on a wall, such as a hit. */
+  floorBelow({ x, y, z }: Vector3) { return this.heightAt(x, z, y - REACH + 0.04); }
+
+  /** Nearest open cell to a point, searching outwards; with a height, not on a storey below it. */
+  nearestOpen(x: number, z: number, maxR = 12, needReachable = false, y?: number) {
+    const ok = (c: number) => c >= 0 && !this.blocked[c] && (!this.main || this.main[c]) && (!needReachable || this.dist[c] < INF)
+      && (y === undefined || !this.indoors(c) || this.ground[c] > y - 2);
+    const c0 = this.index(x, z, y);
     if (ok(c0)) return c0;
     for (let r = 1; r <= maxR; r++) {
       let best = -1, bd = Infinity;
       for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
         if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
-        const c = this.index(x + i * CELL, z + j * CELL), d = i * i + j * j;
+        const c = this.index(x + i * CELL, z + j * CELL, y), d = i * i + j * j;
         if (d < bd && ok(c)) { bd = d; best = c; }
       }
       if (best >= 0) return best;
@@ -202,9 +293,9 @@ export class NavGrid {
    * Dijkstra from all targets at once with a circular bucket queue (integer costs), so every
    * cell leads to its nearest target. Cells further than `reach` metres may be left out.
    */
-  updateField(targets: { x: number; z: number }[], reach = Infinity) {
-    const { dist, cost, offsets, buckets } = this;
-    const starts = targets.map((p) => this.nearestOpen(p.x, p.z, 40)).filter((c) => c >= 0);
+  updateField(targets: { x: number; y?: number; z: number }[], reach = Infinity) {
+    const { dist, cost, buckets, outdoors, joined } = this;
+    const starts = targets.map((p) => this.nearestOpen(p.x, p.z, 40, false, p.y)).filter((c) => c >= 0);
     if (!starts.length) return;
     dist.fill(INF);
     let pending = 0;
@@ -217,6 +308,7 @@ export class NavGrid {
         const c = q[k];
         pending--;
         if (dist[c] !== D) continue;
+        const offsets = c < outdoors ? this.offsets : this.inner;
         for (let d = 0; d < 8; d++) {
           const n = c + offsets[d];
           const e = cost[n * 8 + ((d + 4) & 7)]; // moving n -> c
@@ -226,22 +318,27 @@ export class NavGrid {
             pending++;
           }
         }
+        if (joined[c]) for (const [n, e] of this.joints.get(c)!) if (D + e < dist[n]) {
+          dist[n] = D + e;
+          buckets[(D + e) % BUCKETS].push(n);
+          pending++;
+        }
       }
       q.length = 0;
     }
   }
 
   /** Walking distance to the target in (roughly) metres. */
-  pathDistance(x: number, z: number) {
-    const c = this.index(x, z);
+  pathDistance(x: number, z: number, y?: number) {
+    const c = this.index(x, z, y);
     return c < 0 || this.dist[c] === INF ? Infinity : this.dist[c] / COST_PER_METRE;
   }
 
   /** Writes the direction to walk from (x,z) into out; false when there is no path. */
-  steer(x: number, z: number, out: Vector3) {
-    let c = this.index(x, z);
+  steer(x: number, z: number, out: Vector3, y?: number) {
+    let c = this.index(x, z, y);
     if (c < 0 || this.blocked[c] || this.dist[c] === INF) {
-      c = this.nearestOpen(x, z, 8, true);
+      c = this.nearestOpen(x, z, 8, true, y);
       if (c < 0) return false;
       return towards(this, c, x, z, out);
     }
@@ -249,11 +346,13 @@ export class NavGrid {
     let n = c;
     for (let s = 0; s < 3; s++) {
       let best = -1, bd = this.dist[n];
+      const offsets = n < this.outdoors ? this.offsets : this.inner;
       for (let d = 0; d < 8; d++) {
         if (!this.cost[n * 8 + d]) continue;
-        const m = n + this.offsets[d];
+        const m = n + offsets[d];
         if (this.dist[m] < bd) { bd = this.dist[m]; best = m; }
       }
+      if (this.joined[n]) for (const [m] of this.joints.get(n)!) if (this.dist[m] < bd) { bd = this.dist[m]; best = m; }
       if (best < 0) break;
       n = best;
     }
@@ -262,14 +361,30 @@ export class NavGrid {
 
   /** Can something standing at height y move onto this point? */
   canStand(x: number, z: number, y: number) {
-    const c = this.index(x, z);
+    const c = this.index(x, z, y);
     return c >= 0 && !this.blocked[c] && this.ground[c] - y <= CLIMB;
   }
 
-  heightAt(x: number, z: number) {
+  /** Moves something standing on the ground, along the wall when there is one in the way. False when it cannot move. */
+  slide(p: Vector3, dx: number, dz: number) {
+    if (this.canStand(p.x + dx, p.z + dz, p.y)) { p.x += dx; p.z += dz; return true; }
+    // Walls and cells of the building are not in line with the outdoor ones.
+    const [ax, az] = this.indoors(this.index(p.x, p.z, p.y)) ? this.house!.axis : EAST, s = dx * ax + dz * az, t = dz * ax - dx * az;
+    if (this.canStand(p.x + ax * s, p.z + az * s, p.y)) { p.x += ax * s; p.z += az * s; return true; }
+    if (this.canStand(p.x - az * t, p.z + ax * t, p.y)) { p.x -= az * t; p.z += ax * t; return true; }
+    return false;
+  }
+
+  /** Height of the ground at a point; of the storey someone at height y is on, if it is indoors. */
+  heightAt(x: number, z: number, y = -Infinity) {
+    const inside = this.indoorCell(x, z, y);
+    if (inside >= 0) {
+      const h = this.house!.level(this.indoorPlace(inside)[0], ...this.house!.toLocal(x, z)), g = this.ground[inside];
+      return Math.abs(h - g) < STEP ? h : g; // a cell can reach a little beyond the end of a staircase
+    }
     const fx = (x - this.x0) / CELL - 0.5, fz = (z - this.z0) / CELL - 0.5;
     const i = Math.max(0, Math.min(this.w - 2, Math.floor(fx))), j = Math.max(0, Math.min(this.h - 2, Math.floor(fz)));
-    const c = this.index(x, z);
+    const c = this.index(x, z, Infinity); // as the building has been ruled out
     const g = this.ground, a = j * this.w + i;
     const base = c >= 0 ? g[c] : g[a];
     // Interpolate, but not across ledges or up walls.

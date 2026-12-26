@@ -21,7 +21,7 @@ const DAY: Look = { sky: ['#3d7cc0', '#79aede', '#c3dbea', '#b6cddb', '#8c9fa9']
 const SUNSET: Look = { sky: ['#2c3c6b', '#8a6a86', '#f0955a', '#c98263', '#5c4a55'], fog: 0.009, hemi: ['#c99aa0', '#6e5a50', 1.7], light: ['#ff9a52', 3], stars: 0, torch: 3, map: 0.5 };
 /** Between sun and moon, when neither shines: the light changes places without anyone seeing it. */
 const DUSK: Look = { sky: ['#121a35', '#333a60', '#8a6478', '#57506b', '#2c2e44'], fog: 0.011, hemi: ['#8288b5', '#6a5f5a', 1.9], light: ['#000000', 0], stars: 0.35, torch: 5, map: 0.36 };
-const NIGHT: Look = { sky: ['#020306', '#05080e', '#0f131b', '#0c0f16', '#080a0f'], fog: 0.0125, hemi: ['#7387b0', '#6e6254', 0.35], light: ['#b4c4e6', 0.5], stars: 1, torch: 5, map: 0.18 };
+const NIGHT: Look = { sky: ['#020306', '#05080e', '#0f131b', '#0c0f16', '#080a0f'], fog: 0.0125, hemi: ['#7387b0', '#6e6254', 0.35], light: ['#b4c4e6', 0], stars: 1, torch: 5, map: 0.18 };
 const DAWN: Look = { sky: ['#3a5688', '#9a92b4', '#f3b79a', '#cfa39a', '#6d6670'], fog: 0.0115, hemi: ['#b9a9c4', '#75655c', 1.8], light: ['#ffbd8a', 2.6], stars: 0, torch: 3, map: 0.5 };
 
 const SET = 0.7, RISE = 0.3; // when the sun goes in the sunset, and comes in the dawn

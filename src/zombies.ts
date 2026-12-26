@@ -74,7 +74,7 @@ export class ZombieView {
   #drop(s: Shown) {
     const { rig: { root }, z, vel, blow, at } = s;
     // One that was still in the ground or halfway up a ledge would fall through the map.
-    const y = Math.max(root.position.y, z.pos.y, this.nav.heightAt(z.pos.x, z.pos.z) || -Infinity);
+    const y = Math.max(root.position.y, z.pos.y, this.nav.heightAt(z.pos.x, z.pos.z, z.pos.y) || -Infinity);
     s.low = y - root.position.y;
     if (s.low > 0) vel.y = 0;
     root.position.y = y;
