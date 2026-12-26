@@ -25,8 +25,9 @@ export class Pickups {
 
   constructor(host: Host) { this.host = host; }
 
-  drop(kind: PickupKind, x: number, z: number) {
-    const p: Drop = { id: ++this.nextId, kind, x, y: this.host.world.nav.heightAt(x, z), z, t: 0 };
+  /** @param y indoors, a height on the storey that is meant */
+  drop(kind: PickupKind, x: number, z: number, y?: number) {
+    const p: Drop = { id: ++this.nextId, kind, x, y: this.host.world.nav.heightAt(x, z, y), z, t: 0 };
     this.list.push(p);
     this.host.emit({ e: 'drop', id: p.id, k: kind, p: xyz(p) });
   }
@@ -34,16 +35,31 @@ export class Pickups {
   /** What a dead zombie leaves behind; a badly hurt killer is more likely to get a medkit. */
   lootFrom(zombie: Zombie, killer: { hp: number }) {
     const { nav } = this.host.world;
-    let { x, z } = zombie.pos;
-    const c = zombie.def.flies ? nav.nearestOpen(x, z, 40) : -1; // it may have died over a roof
-    if (c >= 0 && c !== nav.index(x, z)) { x = nav.cellX(c); z = nav.cellZ(c); }
+    let { x, y, z } = zombie.pos;
+    const c = zombie.def.flies ? nav.nearestOpen(x, z, 40, false, y) : -1; // it may have died over a roof
+    if (c >= 0 && c !== nav.index(x, z, y)) { x = nav.cellX(c); z = nav.cellZ(c); y = nav.ground[c]; }
+    const beside = (kind: PickupKind, dx: number) => {
+      const n = this.#indoors(zombie.pos, dx, 0);
+      if (n >= 0) this.drop(kind, nav.cellX(n), nav.cellZ(n), y); else this.drop(kind, x + dx, z, y);
+    };
     const low = killer.hp < 45, roll = Math.random();
     if (zombie.type === 'brute') this.scatter(zombie, [...ORDER, 'med']);
-    else if (zombie.type === 'bloater') { this.drop(anyAmmo(), x, z); if (low) this.drop('med', x + 1, z); if (roll < 0.35) this.drop('vest', x - 1, z); }
-    else if (roll < (low ? 0.16 : 0.07)) this.drop('med', x, z);
-    else if (roll < 0.3) this.drop(anyAmmo(), x, z);
-    else if (roll < 0.36) this.drop('grenade', x, z);
-    else if (roll < 0.44) this.drop('vest', x, z);
+    else if (zombie.type === 'bloater') { this.drop(anyAmmo(), x, z, y); if (low) beside('med', 1); if (roll < 0.35) beside('vest', -1); }
+    else if (roll < (low ? 0.16 : 0.07)) this.drop('med', x, z, y);
+    else if (roll < 0.3) this.drop(anyAmmo(), x, z, y);
+    else if (roll < 0.36) this.drop('grenade', x, z, y);
+    else if (roll < 0.44) this.drop('vest', x, z, y);
+  }
+
+  /** Where something ends up that falls beside a zombie in the building: not behind a wall. -1 outdoors. */
+  #indoors({ x, y, z }: Point, dx: number, dz: number) {
+    const { nav } = this.host.world;
+    if (!nav.indoors(nav.index(x, z, y))) return -1;
+    for (let k = 1; k > 0; k -= 0.1) {
+      const c = nav.index(x + dx * k, z + dz * k, y);
+      if (nav.indoors(c) && nav.playable(c) && Math.abs(nav.ground[c] - y) < 2) return c;
+    }
+    return nav.nearestOpen(x, z, 4, false, y);
   }
 
   /** Things shaken loose from a boss, landing around it where they can be reached. */
@@ -51,8 +67,9 @@ export class Pickups {
     const { nav } = this.host.world, turn = Math.random() * 6.28;
     kinds.forEach((kind, i) => {
       const a = turn + (i / Math.min(kinds.length, 8)) * 6.28, r = 2.2 + Math.floor(i / 8); // rings of eight
-      const c = nav.nearestOpen(zombie.pos.x + Math.cos(a) * r, zombie.pos.z + Math.sin(a) * r, 40);
-      if (c >= 0) this.drop(kind, nav.cellX(c), nav.cellZ(c));
+      let c = this.#indoors(zombie.pos, Math.cos(a) * r, Math.sin(a) * r);
+      if (c < 0) c = nav.nearestOpen(zombie.pos.x + Math.cos(a) * r, zombie.pos.z + Math.sin(a) * r, 40, false, zombie.pos.y);
+      if (c >= 0) this.drop(kind, nav.cellX(c), nav.cellZ(c), nav.ground[c]);
     });
   }
 

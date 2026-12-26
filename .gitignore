@@ -4,3 +4,5 @@ dist-server
 release.tar.gz
 .env*
 *.pem
+# photos and scans to build from, private
+referencias

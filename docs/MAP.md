@@ -1,9 +1,9 @@
 # Map
 
 The whole map is `condo.glb`: a scan of a real condo in which the car park and the sports court were
-rebuilt in low poly. **Nothing about the place is written into the game code.** Collision, paths, spawn
-points and the minimap are computed from its triangles at load time, so another export works as long as it
-keeps position and scale.
+rebuilt in low poly. **Nothing about the place is written into the game code**, except for the blocks of flats, which
+are built in code and can be entered: see [BUILDING.md](BUILDING.md). Collision, paths, spawn points and the minimap are computed from its
+triangles at load time, so another export works as long as it keeps position and scale.
 
 - `src/sim/collision.ts`: scale and origin (`MAP_SCALE`, `MAP_OFFSET`), rays and lines of sight.
 - `src/sim/nav.ts`: a grid of half-metre cells with ground height, walls and walking costs.
@@ -28,9 +28,13 @@ The server's reader is small on purpose and stops with an error when it meets so
 - Zombies climb ledges and cars up to `CLIMB` and fall up to `DROP`.
 - Rooftops and the woods are out of their reach. Players who stay there lose health after 5 seconds, so that
   they are not a refuge.
-- Place things with `nav.nearestOpen` and `nav.heightAt`, so that they do not end up in a wall or on a roof.
+- Place things with `nav.nearestOpen` and `nav.heightAt`, so that they do not end up in a wall or on a roof. Pass the
+  height of whoever they belong to: in the building it tells the storey.
 
 ## Tools
+
+`npm run map` starts the game without zombies: single player has no waves, and rooftops and the woods cost no
+health. Rooms on the server are not affected. It only exists during development (`mapOnly` in `src/main.ts`).
 
 `ferramentas/` has the scripts that rebuilt the map (`cenario.ts`, which needs the original file named in its
 first lines) and that measure it (`medir.ts`, `perfil.ts`, `saidas.ts`). Run them with

@@ -13,7 +13,7 @@ const GRAVITY = 16;
 const HOVER = 3.5, RING = 7;          // harpy: height above the player, and distance it circles at
 const LOW = 0.6;                      // harpy: height above the ground on the way to a player it cannot see
 const CHEST = 0.9, WINGROOM = 0.55;   // harpy: middle of the body, and how close to a wall that may get
-const DOWN = new THREE.Vector3(0, -1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0);
 const a = new THREE.Vector3(), b = new THREE.Vector3(), move = new THREE.Vector3(), step = new THREE.Vector3();
 const turn = (from: number, to: number, max: number) => from + clamp(angleTo(from, to), -max, max);
 const flat = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.z - q.z);
@@ -110,11 +110,11 @@ class Zombie implements ZombieState {
     if (this.def.flies) { // it drops onto whatever is below, which can be a roof
       this.vel.set(0, 0, 0);
       const below = this.host.world.raycast(b.copy(this.pos).setY(this.pos.y + CHEST), DOWN, 60);
-      this.floor = Math.max(this.host.world.nav.heightAt(this.pos.x, this.pos.z), below ? below.point.y : -Infinity);
+      this.floor = Math.max(this.host.world.nav.heightAt(this.pos.x, this.pos.z, this.pos.y), below ? below.point.y : -Infinity);
     }
     this.fall = Math.sign(Math.sin(this.yaw) * dir.x + Math.cos(this.yaw) * dir.z) || 1; // shot from behind: falls forward
     this.host.emit({ e: 'die', z: this.id, k: this.type, p: xyz(this.pos), at: xyz(a) });
-    if (this.type === 'bloater') this.host.acid.puddle(this.pos.x, this.pos.z, 1.7, 4);
+    if (this.type === 'bloater') this.host.acid.puddle(this.pos, 1.7, 4);
   }
 
   /** Returns false once the body may be removed. */
@@ -130,7 +130,7 @@ class Zombie implements ZombieState {
       return this.t < 5;
     }
     if (this.state === 'dead') {
-      this.pos.y = lerp(this.pos.y, nav.heightAt(this.pos.x, this.pos.z), Math.min(1, dt * 10)) - (this.t > 3 ? dt * 0.5 : 0);
+      this.pos.y = lerp(this.pos.y, nav.heightAt(this.pos.x, this.pos.z, this.pos.y), Math.min(1, dt * 10)) - (this.t > 3 ? dt * 0.5 : 0);
       return this.t < 5;
     }
 
@@ -167,7 +167,7 @@ class Zombie implements ZombieState {
         if (next) { this.set(next); break; }
         if (this.def.flies) { this.circle(dt, dx, dz, dist, slowest); this.unstick(dt, dist); break; }
         if (dist < 1.6 && this.los && Math.abs(dy) < 1.2) this.dir.set(dx / dist, 0, dz / dist);
-        else if (!nav.steer(this.pos.x, this.pos.z, this.dir)) this.dir.set(dx / (dist || 1), 0, dz / (dist || 1)).multiplyScalar(dist > 1 ? 1 : 0);
+        else if (!nav.steer(this.pos.x, this.pos.z, this.dir, this.pos.y)) this.dir.set(dx / (dist || 1), 0, dz / (dist || 1)).multiplyScalar(dist > 1 ? 1 : 0);
         const reach = this.def.radius + 0.75;
         if (dist > reach || Math.abs(dy) > 1.6) {
           move.copy(this.dir).multiplyScalar(this.speed * (this.slow > 0 ? 0.35 : 1) * slowest);
@@ -204,6 +204,7 @@ class Zombie implements ZombieState {
 
       case 'leap': {
         this.vel.y -= GRAVITY * dt;
+        if (nav.indoors(nav.index(this.pos.x, this.pos.z, this.pos.y))) this.bump(dt);
         const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt;
         if (nav.canStand(nx, nz, this.pos.y)) { this.pos.x = nx; this.pos.z = nz; } else { this.vel.x = this.vel.z = 0; }
         this.pos.y += this.vel.y * dt;
@@ -214,7 +215,7 @@ class Zombie implements ZombieState {
           caught.damage(19, this.pos, 6);
           this.vel.x *= 0.2; this.vel.z *= 0.2;
         }
-        const h = nav.heightAt(this.pos.x, this.pos.z);
+        const h = nav.heightAt(this.pos.x, this.pos.z, this.pos.y);
         if (this.t > 0.15 && this.pos.y <= h) {
           this.pos.y = h;
           this.vel.set(0, 0, 0);
@@ -293,7 +294,7 @@ class Zombie implements ZombieState {
           this.hurtDone = true;
           for (const p of players) {
             if (!p.alive || flat(p.pos, this.pos) >= 4.4 || Math.abs(p.pos.y - this.pos.y) >= 2) continue;
-            const airborne = p.pos.y - nav.heightAt(p.pos.x, p.pos.z) > 0.45 && !p.onGround;
+            const airborne = p.pos.y - nav.heightAt(p.pos.x, p.pos.z, p.pos.y) > 0.45 && !p.onGround;
             if (!airborne) p.damage(30, this.pos, 11);
           }
         }
@@ -310,6 +311,8 @@ class Zombie implements ZombieState {
   }
 
   chooseAttack(dist: number, dy: number): ZombieAction | false | null {
+    const { nav } = this.host.world, tight = nav.indoors(nav.index(this.pos.x, this.pos.z, this.pos.y));
+    if (tight && !this.los) return null; // the player may be next door, or on the stairs overhead
     if (this.type === 'brute') {
       if (dist < 2.7 && Math.abs(dy) < 2.4) return this.cooldown <= 0 && 'punch'; // tall enough to reach the top of a car
       return this.throwT <= 0 && dist > 5 && this.los && 'throw';
@@ -322,8 +325,8 @@ class Zombie implements ZombieState {
       return dist > 3 && dist < 8.5 && this.los && Math.abs(dy) < 3 && 'crouch';
     }
     if (this.type === 'flyer') {
-      const high = dy < -HOVER * 0.6 || this.t > 5; // under a tree or a roof there may be no room to climb
-      return high && dist > 3 && dist < 13 && this.los && 'poise';
+      const high = dy < -HOVER * 0.6 || this.t > (tight ? 2 : 5); // under a tree or a roof there may be no room to climb
+      return high && (tight || dist > 3) && dist < 13 && this.los && 'poise';
     }
     if (dist < 3.1 && level) return 'slam';
     return dist > 4.5 && dist < 24 && this.los && 'vomit';
@@ -367,7 +370,7 @@ class Zombie implements ZombieState {
       this.dir.set((dx * inward - dz * round) / d, 0, (dz * inward + dx * round) / d);
       this.yaw = turn(this.yaw, Math.atan2(dx, dz), dt * 7);
     } else {
-      if (!this.host.world.nav.steer(this.pos.x, this.pos.z, this.dir)) this.dir.set(dx / d, 0, dz / d);
+      if (!this.host.world.nav.steer(this.pos.x, this.pos.z, this.dir, this.pos.y)) this.dir.set(dx / d, 0, dz / d);
       this.yaw = turn(this.yaw, Math.atan2(this.dir.x, this.dir.z), dt * 7);
     }
     move.copy(this.dir).multiplyScalar(speed);
@@ -378,24 +381,21 @@ class Zombie implements ZombieState {
     this.push.multiplyScalar(Math.exp(-dt * 5));
     this.sideT -= dt;
     const v = a.set(m.x + this.push.x, 0, m.z + this.push.z);
-    const ground = nav.heightAt(this.pos.x, this.pos.z);
+    const ground = nav.heightAt(this.pos.x, this.pos.z, this.pos.y);
     let height = player.pos.y + HOVER;
     if (!this.los) {
       height = ground;
       for (const s of [0.7, 1.4]) { // rise in time for the next ledge or car
         const x = this.pos.x + this.dir.x * s, z = this.pos.z + this.dir.z * s;
-        if (nav.canStand(x, z, ground)) height = Math.max(height, nav.heightAt(x, z));
+        if (nav.canStand(x, z, ground)) height = Math.max(height, nav.heightAt(x, z, ground));
       }
       height += LOW;
     }
     v.y = clamp((Math.max(height, ground + LOW) - this.pos.y) * 2.5, -4, 4);
     // Close to the ground the walkable grid already keeps clear of walls.
     if (!this.los && this.pos.y - ground < 2 * LOW + 0.2 && nav.canStand(this.pos.x, this.pos.z, this.pos.y)) {
-      const x = this.pos.x + v.x * dt, z = this.pos.z + v.z * dt;
-      if (nav.canStand(x, z, this.pos.y)) { this.pos.x = x; this.pos.z = z; }
-      else if (nav.canStand(x, this.pos.z, this.pos.y)) this.pos.x = x;
-      else if (nav.canStand(this.pos.x, z, this.pos.y)) this.pos.z = z;
-      this.pos.y = Math.max(this.pos.y + v.y * dt, nav.heightAt(this.pos.x, this.pos.z) + 0.1);
+      nav.slide(this.pos, v.x * dt, v.z * dt);
+      this.pos.y = Math.max(this.pos.y + v.y * dt, nav.heightAt(this.pos.x, this.pos.z, this.pos.y) + 0.1);
     } else if (!this.glide(v, dt) && this.sideT < 0) { this.side = -this.side; this.sideT = 1.5; }
   }
 
@@ -409,7 +409,7 @@ class Zombie implements ZombieState {
       if (!hit) {
         if (world.nav.index(this.pos.x + v.x * dt, this.pos.z + v.z * dt) < 0) break; // the edge of the map
         this.pos.addScaledVector(v, dt);
-        this.pos.y = Math.max(this.pos.y, world.nav.heightAt(this.pos.x, this.pos.z) + 0.1);
+        this.pos.y = Math.max(this.pos.y, world.nav.heightAt(this.pos.x, this.pos.z, this.pos.y) + 0.1);
         return tries === 0;
       }
       const { normal } = hit.face!;
@@ -418,18 +418,24 @@ class Zombie implements ZombieState {
     return false;
   }
 
+  /** A leap indoors ends at the ceiling and at walls: the grid only knows what stands on the floor. */
+  bump(dt: number) {
+    const { world } = this.host, { vel } = this;
+    b.copy(this.pos).setY(this.pos.y + 1.3); // its head
+    if (vel.y > 0 && world.raycast(b, UP, 0.2 + vel.y * dt)) vel.y = 0;
+    const speed = vel.length();
+    if (speed > 0 && world.raycast(b, step.copy(vel).divideScalar(speed), speed * dt + 0.2)) vel.set(0, Math.min(0, vel.y), 0);
+  }
+
   walk(dt: number, m: THREE.Vector3, nav: NavGrid) {
     this.push.multiplyScalar(Math.exp(-dt * 7));
     const vx = m.x + this.push.x, vz = m.z + this.push.z;
-    const h0 = nav.heightAt(this.pos.x, this.pos.z);
+    const h0 = nav.heightAt(this.pos.x, this.pos.z, this.pos.y);
     const climbing = h0 - this.pos.y > 0.35; // finish hauling the body up before moving on
     const k = climbing ? 0.25 : 1;
-    const nx = this.pos.x + vx * dt * k, nz = this.pos.z + vz * dt * k;
-    if (nav.canStand(nx, nz, this.pos.y)) { this.pos.x = nx; this.pos.z = nz; }
-    else if (nav.canStand(nx, this.pos.z, this.pos.y)) this.pos.x = nx;
-    else if (nav.canStand(this.pos.x, nz, this.pos.y)) this.pos.z = nz;
-    else if (!nav.canStand(this.pos.x, this.pos.z, this.pos.y)) { this.pos.x = nx; this.pos.z = nz; } // walk out of a wall
-    const h = nav.heightAt(this.pos.x, this.pos.z);
+    const mx = vx * dt * k, mz = vz * dt * k;
+    if (!nav.slide(this.pos, mx, mz) && !nav.canStand(this.pos.x, this.pos.z, this.pos.y)) { this.pos.x += mx; this.pos.z += mz; } // walk out of a wall
+    const h = nav.heightAt(this.pos.x, this.pos.z, this.pos.y);
     if (h > this.pos.y) this.pos.y = Math.min(h, this.pos.y + dt * (h - this.pos.y > 0.35 ? 2.6 : 7));
     else { this.vel.y = Math.min(0, this.vel.y) - GRAVITY * dt; this.pos.y += this.vel.y * dt; if (this.pos.y <= h) { this.pos.y = h; this.vel.y = 0; } }
     this.climb = climbing;
@@ -441,7 +447,7 @@ class Zombie implements ZombieState {
     if (this.stuck < 5) return;
     const { nav } = this.host.world;
     const lost = !(this.def.flies && this.los) && dist > 4 && this.mark.distanceTo(this.pos) < 0.7;
-    const far = !this.los && nav.pathDistance(this.pos.x, this.pos.z) > 75;
+    const far = !this.los && nav.pathDistance(this.pos.x, this.pos.z, this.pos.y) > 75;
     this.stuck = 0;
     this.mark.copy(this.pos);
     if (!lost && !far) return;
@@ -476,7 +482,7 @@ export class Horde {
     const L = this.list, nav = this.host.world.nav;
     const shift = (z: Zombie, x: number, k: number) => {
       const nx = z.pos.x + x, nz = z.pos.z + k;
-      if (nav.canStand(nx, nz, z.pos.y)) { z.pos.x = nx; z.pos.z = nz; }
+      if (nav.canWalk(nx, nz, z.pos.y)) { z.pos.x = nx; z.pos.z = nz; }
     };
     // Personal space, so a crowd surrounds the player instead of stacking up.
     for (let i = 0; i < L.length; i++) {

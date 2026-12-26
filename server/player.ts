@@ -171,8 +171,8 @@ export class ServerPlayer implements HostPlayer, PlayerState {
     this.idle += TICK;
 
     // Rooftops and the woods cannot be reached by the horde, so they are not a refuge.
-    const { nav } = this.room.world, c = nav.index(this.pos.x, this.pos.z);
-    const refuge = !nav.playable(c) && nav.nearestOpen(this.pos.x, this.pos.z, 5, true) < 0;
+    const { nav } = this.room.world, c = nav.index(this.pos.x, this.pos.z, this.pos.y);
+    const refuge = !nav.playable(c) && nav.nearestOpen(this.pos.x, this.pos.z, 5, true, this.pos.y) < 0;
     this.outside = refuge ? this.outside + TICK : 0;
     if (this.outside > 5) { this.outside -= 0.5; this.damage(6, null); }
   }

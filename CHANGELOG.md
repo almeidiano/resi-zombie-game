@@ -7,6 +7,15 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.7.0
+
+- Every block of flats of the condo is now a low-poly building you can enter: 22 of them, each with a hall and stairs up to
+  the third floor.
+- Zombies follow you inside and up the stairs. In there they attack only when they see you.
+- Players are 1.73 m tall, a little smaller than before. Under the ceiling of a building they jump less high.
+- A slider for the field of view, in the menu and in the pause menu.
+- The moon no longer lights the night, so the flashlight matters more.
+
 ## 0.6.0
 
 - Reloading in first person is done by hand. How long it takes has not changed:

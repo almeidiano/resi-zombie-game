@@ -116,9 +116,9 @@ export class Effects {
     this.flash.intensity = 26 * power;
   }
 
-  shockwave(x: number, z: number, radius: number, color = '#d8c9a4') {
+  shockwave({ x, y, z }: Point, radius: number, color = '#d8c9a4') {
     const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
-    m.position.set(x, this.nav.heightAt(x, z) + 0.18, z);
+    m.position.set(x, this.nav.heightAt(x, z, y) + 0.18, z);
     this.scene.add(m);
     this.rings.push({ m, t: 0, radius });
     for (let i = 0; i < 18; i++) {
@@ -135,7 +135,8 @@ export class Effects {
     m.position.copy(p).y += 0.4;
     this.scene.add(m);
     this.rings.push({ m, t: 0, radius: 3.2 });
-    if (Number.isFinite(this.nav.heightAt(p.x, p.z))) this.shockwave(p.x, p.z, 6, '#c9b48c');
+    const y = this.nav.floorBelow(p);
+    if (Number.isFinite(y)) this.shockwave({ x: p.x, y, z: p.z }, 6, '#c9b48c');
     this.burst(p, { n: 34, color: '#ffc04d', speed: 9, size: 0.13, life: 0.45, gravity: 6 });
     this.burst(p, { n: 26, color: '#ff6a2b', speed: 6, size: 0.17, life: 0.6, gravity: 2 });
     this.burst(p, { n: 30, color: '#4a4742', speed: 2.6, size: 0.34, life: 1.5, gravity: -1.2 });
@@ -166,12 +167,15 @@ export class Effects {
     this.globs = this.globs.filter((g) => { if (g.id === id) g.m.removeFromParent(); return g.id !== id; });
   }
 
-  puddle(x: number, z: number, radius: number, life: number) {
+  puddle({ x, y, z }: Point, radius: number, life: number) {
     // A jagged fan draped over the ground of the scan.
-    const n = 11, pos: number[] = [];
-    const pt = (px: number, pz: number) => pos.push(px, this.nav.heightAt(px, pz) + 0.05, pz);
+    const n = 11, pos: number[] = [], { nav } = this, indoors = nav.indoors(nav.index(x, z, y));
+    const pt = (px: number, pz: number) => pos.push(px, nav.heightAt(px, pz, y) + 0.05, pz);
     const rim = Array.from({ length: n }, (_, i): [number, number] => {
-      const a = (i / n) * Math.PI * 2, r = radius * (0.75 + Math.random() * 0.3);
+      const a = (i / n) * Math.PI * 2;
+      let r = radius * (0.75 + Math.random() * 0.3);
+      // It ends at the walls of a hall.
+      if (indoors) for (let s = 0; s < r; s += 0.15) if (!nav.canStand(x + Math.cos(a) * s, z + Math.sin(a) * s, y)) r = Math.min(r, s + 0.15);
       return [x + Math.cos(a) * r, z + Math.sin(a) * r];
     });
     for (let i = 0; i < n; i++) { pt(x, z); pt(...rim[(i + 1) % n]); pt(...rim[i]); }
@@ -179,7 +183,7 @@ export class Effects {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     const m = new THREE.Mesh(g, this.puddleMat.clone());
     this.scene.add(m);
-    this.puddles.push({ m, x, y: this.nav.heightAt(x, z), z, r: radius, t: life, bubble: 0 });
+    this.puddles.push({ m, x, y: nav.heightAt(x, z, y), z, r: radius, t: life, bubble: 0 });
   }
 
   update(dt: number, world: Pick<Collision, 'raycast'>) {
@@ -190,7 +194,7 @@ export class Effects {
       p.v.y -= p.g * dt;
       p.p.addScaledVector(p.v, dt);
       if (p.v.y < 0 && p.g > 0) {
-        const h = this.nav.heightAt(p.p.x, p.p.z) + 0.03;
+        const h = this.nav.heightAt(p.p.x, p.p.z, p.p.y - 0.6) + 0.03; // not the floor above it
         if (p.p.y < h && p.p.y > h - 0.6) { p.p.y = h; p.v.set(0, 0, 0); p.g = 0; }
       }
       const s = p.life > 0 ? p.size * Math.min(1, (p.life / p.max) * 2) : 0;

@@ -37,7 +37,8 @@ const store = {
 
 export type Store = typeof store;
 
-interface Settings { sens: number; volume: number; music: number; quality: 'high' | 'low' }
+/** `fov` is the field of view from top to bottom, in degrees. */
+interface Settings { sens: number; fov: number; volume: number; music: number; quality: 'high' | 'low' }
 /** Also written to the page's data-state, which decides what style.css shows. */
 type GameState = 'loading' | 'menu' | 'lobby' | 'playing' | 'paused' | 'dying' | 'over';
 
@@ -59,7 +60,7 @@ interface LiveView {
  * in multiplayer `online` stands in for that and the rules run on the server.
  */
 export class Game implements Host, LiveView {
-  settings: Settings = { sens: 1, volume: 0.7, music: 0.7, quality: 'high', ...store.get<Partial<Settings>>('settings', {}) };
+  settings: Settings = { sens: 1, fov: 75, volume: 0.7, music: 0.7, quality: 'high', ...store.get<Partial<Settings>>('settings', {}) };
   best = store.get('best', { score: 0, wave: 0 });
   state: GameState = 'loading';
   time = 0;
@@ -218,6 +219,8 @@ export class Game implements Host, LiveView {
   get live(): LiveView { return this.online ?? this; }
   get zombies() { return this.horde.list; }
   get clock() { return this.time - this.began; }
+  /** `npm run map`: a single player game without zombies, to look at the map. Never in a build. */
+  get mapOnly() { return import.meta.env.DEV && import.meta.env.MODE === 'map' && !this.online; }
 
   enterOnline(online: Online) {
     this.online?.dispose();
@@ -344,11 +347,12 @@ export class Game implements Host, LiveView {
 
     const s = this.settings;
     for (const root of document.querySelectorAll('.settings')) {
-      const [sens, vol, music, qual] = ['sens', 'volume', 'music', 'quality'].map((n) => root.querySelector<HTMLInputElement | HTMLSelectElement>(`[name=${n}]`)!);
-      const sync = () => { sens.value = String(s.sens); vol.value = String(s.volume); music.value = String(s.music); qual.value = s.quality; };
+      const [sens, fov, vol, music, qual] = ['sens', 'fov', 'volume', 'music', 'quality'].map((n) => root.querySelector<HTMLInputElement | HTMLSelectElement>(`[name=${n}]`)!);
+      const degrees = root.querySelector<HTMLOutputElement>('[name=degrees]')!;
+      const sync = () => { sens.value = String(s.sens); fov.value = String(s.fov); degrees.value = `${s.fov}°`; vol.value = String(s.volume); music.value = String(s.music); qual.value = s.quality; };
       sync();
       root.addEventListener('input', () => {
-        s.sens = +sens.value; s.volume = +vol.value; this.audio.setVolume(s.volume);
+        s.sens = +sens.value; s.fov = +fov.value; this.#preview(); s.volume = +vol.value; this.audio.setVolume(s.volume);
         s.music = +music.value; this.audio.setMusicVolume(s.music);
         if (qual.value !== s.quality) { s.quality = qual.value as Settings['quality']; this.applyQuality(); }
         store.set('settings', s);
@@ -356,6 +360,13 @@ export class Game implements Host, LiveView {
       });
       document.addEventListener('settings', sync);
     }
+  }
+
+  /** Shows a new field of view behind the pause menu, where the camera otherwise stands still. */
+  #preview() {
+    if (this.state !== 'paused' || this.online) return;
+    this.camera.fov = this.settings.fov;
+    this.camera.updateProjectionMatrix();
   }
 
   toggleView() {
@@ -391,7 +402,7 @@ export class Game implements Host, LiveView {
     this.audio.setListener(p.alive ? p.pos : this.camera.position, p.yaw);
     this.weapons.update(dt, input);
     if (!online) {
-      this.waves.update(dt);
+      if (!this.mapOnly) this.waves.update(dt);
       this.horde.update(dt);
       this.pickups.update(dt);
       this.grenades.update(dt);
@@ -422,6 +433,7 @@ export class Game implements Host, LiveView {
     const f = ['menu', 'lobby', 'over'].includes(this.state) ? this.camera.position.clone().multiplyScalar(0.3).setY(0) : this.player.pos;
     this.daylight.update(dayPart(this.live.clock), f);
     this.torch.intensity = this.daylight.torch;
+    this.world.halls.update(dt, this.camera.position, this.player.pos, this.daylight.uniforms.stars.value);
     this.renderer.render(this.scene, this.camera);
   }
 }

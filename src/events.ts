@@ -37,7 +37,7 @@ export function playEvent(game: Game, ev: GameEvent) {
     case 'shriek': audio.shriek(at(ev.p)); break;
     case 'swipe': audio.swipe(at(ev.p)); break;
     case 'slam':
-      fx.shockwave(ev.p[0], ev.p[2], 4.4);
+      fx.shockwave(at(ev.p), 4.4);
       audio.slam(at(ev.p));
       player.shakeAmt = Math.max(player.shakeAmt, clamp(1.1 - Math.hypot(player.pos.x - ev.p[0], player.pos.z - ev.p[2]) / 14, 0, 0.8));
       break;
@@ -51,7 +51,7 @@ export function playEvent(game: Game, ev: GameEvent) {
       fx.burst(at(ev.p), { n: 22, color: '#a4e02c', speed: 4, size: 0.09 });
       audio.splash(_p);
       break;
-    case 'puddle': fx.puddle(ev.p[0], ev.p[2], ev.r, ev.life); break;
+    case 'puddle': fx.puddle(at(ev.p), ev.r, ev.life); break;
     case 'roar': audio.roar(at(ev.p)); jolt(player, ev.p, 0.5, 30); break;
     case 'punch':
       fx.burst(at(ev.p), { n: 14, color: '#b9ab92', speed: 4, size: 0.09 });

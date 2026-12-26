@@ -4,6 +4,9 @@ import { box, merge, sharedMaterial } from './lowpoly.ts';
 import { clamp, type Point } from './sim/util.ts';
 
 const WALK = 4.7;
+/** How tall a player is, as Brazilians are on average, and how tall the parts of the body are together. */
+export const TALL = 1.73;
+const BUILT = 1.94;
 
 let vestGeo: THREE.BufferGeometry | undefined;
 function makeVest() {
@@ -21,7 +24,7 @@ function makeVest() {
 
 /** A player's body with an empty mount for guns, and a vest to be shown while it lasts. */
 export function makeSurvivor(look = 0) {
-  const rig = new Rig('survivor', { ownMaterial: false, look });
+  const rig = new Rig('survivor', { ownMaterial: false, scale: TALL / BUILT, look });
   const gunMount = new THREE.Group();
   gunMount.position.set(-0.3, 0.4, 0.42);
   gunMount.rotation.y = Math.PI;

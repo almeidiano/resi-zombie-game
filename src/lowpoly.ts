@@ -57,5 +57,44 @@ export function sheet(points: Triple[], color: string, o: PartOptions = {}) {
 }
 export const merge = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts);
 
+/** A plane to build on: a to the right, y up, d towards whoever looks at it. */
+export type Space = (a: number, y: number, d: number) => Triple;
+/** One colour, or one each for the front, back, sides and top of a box. */
+export type Paint = string | { f?: string; b?: string; s: string; t?: string };
+
+/** Collects flat faces, seen from one side only, for what does not move. Corners go round anticlockwise. */
+export class Faces {
+  pos: number[] = [];
+  col: number[] = [];
+
+  tri(a: Triple, b: Triple, c: Triple, color: string, shade = 1) {
+    this.pos.push(...a, ...b, ...c);
+    _c.set(color).multiplyScalar(shade);
+    for (let i = 0; i < 3; i++) this.col.push(_c.r, _c.g, _c.b);
+  }
+  quad(a: Triple, b: Triple, c: Triple, d: Triple, color: string, shade = 1) { this.tri(a, b, c, color, shade); this.tri(a, c, d, color, shade); }
+  /** Something flat on a plane. */
+  plate(m: Space, a0: number, a1: number, y0: number, y1: number, d: number, color: string, shade = 1) { this.quad(m(a0, y0, d), m(a1, y0, d), m(a1, y1, d), m(a0, y1, d), color, shade); }
+
+  /** @param back whether the side on the plane can be seen as well */
+  box(m: Space, a0: number, a1: number, y0: number, y1: number, d0: number, d1: number, paint: Paint, back = false) {
+    const p = typeof paint === 'string' ? { s: paint } : paint, { s, f = s, b = s, t = s } = p;
+    this.quad(m(a0, y0, d1), m(a1, y0, d1), m(a1, y1, d1), m(a0, y1, d1), f);
+    if (back) this.quad(m(a1, y0, d0), m(a0, y0, d0), m(a0, y1, d0), m(a1, y1, d0), b);
+    this.quad(m(a0, y0, d0), m(a0, y0, d1), m(a0, y1, d1), m(a0, y1, d0), s);
+    this.quad(m(a1, y0, d1), m(a1, y0, d0), m(a1, y1, d0), m(a1, y1, d1), s);
+    this.quad(m(a0, y1, d1), m(a1, y1, d1), m(a1, y1, d0), m(a0, y1, d0), t);
+    this.quad(m(a0, y0, d0), m(a1, y0, d0), m(a1, y0, d1), m(a0, y0, d1), s);
+  }
+
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.computeVertexNormals();
+    return g;
+  }
+}
+
 export const makeMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 export const sharedMaterial = makeMaterial();

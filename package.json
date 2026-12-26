@@ -1,12 +1,13 @@
 {
   "name": "resi-game",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "engines": { "node": ">=22.18" },
   "scripts": {
     "start": "vite --open",
     "dev": "vite --open",
+    "map": "vite --open --mode map",
     "build": "vite build",
     "preview": "vite preview --open",
     "server": "node --watch server/index.ts",
