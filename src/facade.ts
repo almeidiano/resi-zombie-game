@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Faces, type Space } from './lowpoly.ts';
-import { DOOR_WALL, LOT, OPENINGS, OUTLINE, PLAN, SHELL, WINDOWS, around, innerRim, lift, type Rim } from './sim/building.ts';
+import { DOOR_WALL, OPENINGS, OUTLINE, PLAN, SHELL, WINDOWS, around, innerRim, level, lift, type Edge, type Rect, type Rim } from './sim/building.ts';
 import type { Triple } from './sim/util.ts';
 
 // The outside of the building one can enter, as in the approved model, and the ground of its lot. What is
@@ -134,30 +134,53 @@ export function facadeShape() {
 
 const EARTH = '#a08a6e', GREENS = ['#4c5a30', '#57663a', '#434f2b'];
 
-/** The ground of the lot, up to where the scan goes on. Where that has only treetops, a hedge closes the gap below them. */
-export function groundShape(rim: Rim[]) {
-  const out = new Faces(), { u0, u1, v0, v1, rim: w } = LOT, noise = (i: number) => 0.93 + 0.14 * Math.abs(Math.sin(i * 12.9898) % 1);
-  // In squares, as one large flat face would stand out against the scan.
-  const nu = 9, nv = 9, U = (i: number) => u0 + w + ((u1 - u0 - 2 * w) * i) / nu, V = (j: number) => v0 + w + ((v1 - v0 - 2 * w) * j) / nv;
-  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-    const a: Triple = [U(i), 0, V(j + 1)], b: Triple = [U(i + 1), 0, V(j + 1)], c: Triple = [U(i + 1), 0, V(j)], d: Triple = [U(i), 0, V(j)];
-    out.tri(a, b, c, EARTH, noise(i * 31 + j * 7));
-    out.tri(a, c, d, EARTH, noise(i * 17 + j * 13 + 5));
-  }
-  rim.forEach((p, i) => {
-    const q = rim[(i + 1) % rim.length], [pu, pv] = innerRim(p), [qu, qv] = innerRim(q);
-    out.quad([p.u, p.low, p.v], [pu, 0, pv], [qu, 0, qv], [q.u, q.low, q.v], EARTH, noise(i));
-    if (p.high === p.low && q.high === q.low) return;
-    // Rough like foliage: every corner juts out by another bit, but the lowest and the highest.
-    const rows = 6, at = (r: typeof p, n: number, j: number): Triple => {
-      const [iu, iv] = innerRim(r), k = j % rows ? 0.75 * Math.abs(Math.sin(n * 7.3 + j * 4.1)) : 0;
-      return [r.u + (iu - r.u) * k, r.low + ((r.high - r.low) * j) / rows, r.v + (iv - r.v) * k];
-    };
-    for (let j = 0; j < rows; j++) {
-      const a = at(p, i, j), b = at(q, (i + 1) % rim.length, j), c = at(q, (i + 1) % rim.length, j + 1), d = at(p, i, j + 1);
-      out.tri(a, b, c, GREENS[(i + j) % 3], noise(i * 3 + j));
-      out.tri(a, c, d, GREENS[(i + j * 2 + 1) % 3], noise(i * 5 + j));
+/** The ground of the lots, up to where the scan goes on. Where that has only treetops, a hedge closes the gap below them. */
+export function groundShape(edges: Edge[]) {
+  const out = new Faces(), noise = (i: number) => 0.93 + 0.14 * Math.abs(Math.sin(i * 12.9898) % 1);
+  for (const { lot, rect, rim } of edges) {
+    const at = (u: number, y: number, v: number) => lot.site.toWorld(u, y, v), { u0, u1, v0, v1 } = level(rect);
+    // Under it all, for the gaps where the scan had a tree but no ground. Only to be seen: it would lower the ground of the navigation.
+    out.quad(at(rect.u0 - 1.3, -0.35, rect.v1 + 1.3), at(rect.u1 + 1.3, -0.35, rect.v1 + 1.3), at(rect.u1 + 1.3, -0.35, rect.v0 - 1.3), at(rect.u0 - 1.3, -0.35, rect.v0 - 1.3), '#87735a');
+    // In squares, as one large flat face would stand out against the scan. Never twice in the same place, or it would flicker.
+    const nu = Math.max(1, Math.round((u1 - u0) / 2.3)), nv = Math.max(1, Math.round((v1 - v0) / 2.3)), before = lot.rects.slice(0, lot.rects.indexOf(rect)).map(level);
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const square: Rect = { u0: u0 + ((u1 - u0) * i) / nu, u1: u0 + ((u1 - u0) * (i + 1)) / nu, v0: v0 + ((v1 - v0) * j) / nv, v1: v0 + ((v1 - v0) * (j + 1)) / nv };
+      for (const r of before.reduce((left, b) => left.flatMap((l) => without(l, b)), [square])) {
+        const a = at(r.u0, 0, r.v1), b = at(r.u1, 0, r.v1), c = at(r.u1, 0, r.v0), d = at(r.u0, 0, r.v0);
+        out.tri(a, b, c, EARTH, noise(i * 31 + j * 7));
+        out.tri(a, c, d, EARTH, noise(i * 17 + j * 13 + 5));
+      }
     }
-  });
+    rim.forEach((p, i) => {
+      const n = (i + 1) % rim.length, q = rim[n], [pu, pv] = innerRim(p, rect), [qu, qv] = innerRim(q, rect), flat = !p.low && !q.low ? -0.01 : 0; // under the squares
+      out.quad(at(p.u, p.low + flat, p.v), at(pu, flat, pv), at(qu, flat, qv), at(q.u, q.low + flat, q.v), EARTH, noise(i));
+      if (p.high === p.low && q.high === q.low) return;
+      // Rough like foliage: every corner juts out by another bit, but the lowest and the highest.
+      const rows = 6, leaf = (r: Rim, m: number, j: number): Triple => {
+        const [iu, iv] = innerRim(r, rect), k = j % rows ? 0.75 * Math.abs(Math.sin(m * 7.3 + j * 4.1)) : 0;
+        return at(r.u + (iu - r.u) * k, r.low + ((r.high - r.low) * j) / rows, r.v + (iv - r.v) * k);
+      };
+      for (let j = 0; j < rows; j++) {
+        const a = leaf(p, i, j), b = leaf(q, n, j), c = leaf(q, n, j + 1), d = leaf(p, i, j + 1);
+        out.tri(a, b, c, GREENS[(i + j) % 3], noise(i * 3 + j));
+        out.tri(a, c, d, GREENS[(i + j * 2 + 1) % 3], noise(i * 5 + j));
+      }
+    });
+  }
+  return out.geometry();
+}
+
+/** A rectangle less another one, in up to four pieces. */
+function without(a: Rect, b: Rect): Rect[] {
+  const u0 = Math.max(a.u0, b.u0), u1 = Math.min(a.u1, b.u1), v0 = Math.max(a.v0, b.v0), v1 = Math.min(a.v1, b.v1);
+  if (u0 >= u1 || v0 >= v1) return [a];
+  return [{ ...a, v1: v0 }, { ...a, v0: v1 }, { u0: a.u0, u1: u0, v0, v1 }, { u0: u1, u1: a.u1, v0, v1 }].filter((r) => r.u1 - r.u0 > 1e-6 && r.v1 - r.v0 > 1e-6);
+}
+
+/** What closes the gate and the windows of the hall while nobody is close enough to look in. */
+export function shutShape() {
+  const out = new Faces(), dark = '#1c2126', g = OPENINGS[0];
+  out.plate(facing(iz - 0.12), -g.half, g.half, 0, g.y1, 0, dark);
+  for (const h of WINDOWS) out.plate(facing(PLAN.outer - 0.06), -h.half, h.half, h.y0, h.y1, 0, dark);
   return out.geometry();
 }

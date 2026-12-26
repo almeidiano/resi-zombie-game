@@ -1,15 +1,31 @@
-# The building one can enter
+# The buildings one can enter
 
-One block of the condo can be entered, with a hall and stairs on all four storeys, modelled on a real one. This file
-is a handover: what was built, why it is the way it is, and what is still open.
+All 22 blocks of flats of the condo are the same low-poly building, with a hall and stairs on all four storeys,
+modelled on a real one. They took the place of the blocks in the scan. This file is a handover: what was built, why it
+is the way it is, and what is still open.
 
-**Status:** in development on the branch `building-interior`, without a pull request yet.
+**Status:** in development, without a pull request yet. The building itself was made on `building-interior`, putting it
+in the place of all blocks on `feat/low-poly-buildings`.
 
 | Phase | What | State |
 | --- | --- | --- |
 | 1 | Outside, ground floor, first floor, placed on the map | done |
-| 2 | Second and third floor, all stairs | done, waiting for the owner's look at it |
-| 3 | Finishing: see [What is left](#what-is-left) | open |
+| 2 | Second and third floor, all stairs | done |
+| 3 | The same building in place of every block of the scan | done, waiting for the owner's look at it |
+| 4 | Finishing: see [What is left](#what-is-left) | open |
+
+## The blocks of the condo
+
+`BLOCKS` in `src/sim/building.ts` lists them, first those east of the car park, then those west of it, each from north to
+south. There are 2 single buildings, 4 pairs and 4 rows of three.
+
+- In a row every building stands exactly behind the one before (`BEHIND`) and half a building to its side (`BESIDE`). The
+  owner joined them by eye in two models, and the roofs of the scan gave the same numbers.
+- `side` is 1 where the next one stands out to the right, as in those models, and -1 where the scan has it mirrored: the
+  two northern rows west of the car park.
+- **All fronts look at the car park. That is a guess**: the scan is too blurred to tell the front from the back. To turn a
+  row around, start it from its other end with `turn` changed by half a turn. `side` stays the same.
+- All buildings of a row stand on one level, which is `y`. The ground below them differs by about half a metre.
 
 ## Where things are
 
@@ -17,11 +33,11 @@ is a handover: what was built, why it is the way it is, and what is still open.
 | --- | --- |
 | `src/sim/building.ts` | Every measure, what is solid, where one can walk, and the cut in the scan. No drawing |
 | `src/facade.ts` | Draws the outside, the balcony and the ground around it |
-| `src/hall.ts` | Draws the inside from reusable pieces, and holds its light |
+| `src/hall.ts` | Draws the inside from reusable pieces, and holds the light of all halls (`Halls`) |
 | `src/sim/nav.ts` | The navigation grid, with cells of their own for each storey |
 | `src/sim/collision.ts`, `src/world.ts` | Put the building into the map, for the rules and for the eye |
 | `src/survivor.ts`, `src/player.ts` | `TALL`, and the lower jump indoors (`#spring`) |
-| `test/building.test.ts` | Walks, jumps, looks for holes and sends every zombie up and down |
+| `test/building.test.ts` | Walks, jumps, looks for holes and sends every zombie up and down, and visits all buildings |
 
 Change a number in `PLAN` or above it, and walls, stairs, collision, paths and most objects follow.
 
@@ -68,8 +84,8 @@ Why some numbers are not the real ones:
 
 ## Layout
 
-The building has its own axes: `u` across, to the right of someone who walks in; `y` up; `v` towards the front.
-`toWorld` and `toLocal` convert. `SITE` says where it stands and how it is turned.
+A building has its own axes: `u` across, to the right of someone who walks in; `y` up; `v` towards the front. Each entry
+of `SITES` is one building: where it stands, how it is turned, and `toWorld` and `toLocal` to convert.
 
 Someone who walks in has four doors, two on each side, and the stairs at the back. The way up begins on the
 **right**, turns on the landing, and arrives on the **left** of the next storey. On the ground floor the store room
@@ -89,19 +105,23 @@ All doors have a barred gate in front. Floors and steps are dark grey granite wi
 
 ## How it works
 
-- **The scan is cut, not edited.** `clearLot` takes everything on the lot (`LOT`) out of the triangles of
-  `condo.glb` at load time, in the browser and on the server, and `lotTriangles` puts the building there. `measureRim`
-  follows the edge so that the ground meets the scan without a gap. Both sides have to end up with the same triangles.
+- **The scan is cut, not edited.** `clearLots` takes everything on the lots (`LOTS`) out of the triangles of
+  `condo.glb` at load time, in the browser and on the server, and `lotTriangles` puts the buildings there. A lot is a few
+  rectangles, one for each building of a row. `measureEdges` follows their edges so that the ground meets the scan without
+  a gap. Both sides have to end up with the same triangles.
+- `SHREDS` and `LITTER` throw away what is left of old walls and cut trees and would hang in the air.
 - **Solid is not what is drawn.** Collision is made of a few flat shapes. Under the feet the steps are a slope.
-- **Storeys in the navigation.** Outdoors a point has one ground. In the building every storey has cells of its own
-  (0.25 m, in line with the walls), appended to the same arrays. `joints` connect them at the top of each staircase
+- **Storeys in the navigation.** Outdoors a point has one ground. In a building every storey has cells of its own
+  (0.25 m, in line with the walls), appended to the same arrays, building after building. `joints` connect them at the top of each staircase
   and at the gate.
   - **Pass the height.** `index`, `heightAt`, `canStand`, `steer`, `nearestOpen` and `pathDistance` take a `y` that
     tells which storey is meant. Without it they mean the lowest one, which is wrong for anything that may be upstairs.
   - `floorBelow(point)` is for something in the air or on a wall, such as a hit.
   - `canWalk` is `canStand` without stepping over an edge.
-- **Light:** one point light for all lamps. It moves to the lamp nearest to the player, as every light costs time in
-  every pixel of the game.
+- **Light:** one point light for the lamps of all buildings. It moves to the lamp nearest to the player, as every light
+  costs time in every pixel of the game.
+- **All buildings share their shapes.** The inside is drawn only from closer than `SIGHT`. From further away dark plates
+  (`shutShape`) close the gate and the windows of the hall, or one would look into nothing.
 - Zombies are born only outside. Being in the building is not a refuge, so it costs no health.
 - `PROTOCOL` went up once for this branch, as old pages would not have the building.
 
@@ -134,9 +154,10 @@ zombies got stuck, a handful of fixed ones had not shown it.
 
 - **Kitchen and bathroom windows** on both sides of the slot. The real building has them. A first try from the photos
   was taken out because it did not look right. The owner will measure them first.
-- **Speed on a real graphics card.** So far only triangles and draw calls were counted, not frames per second. The
-  inside is one mesh, always drawn: hide it from far away, or split it by storey, if that turns out to matter.
-- **A real multiplayer game** in the building, with several players on different storeys.
+- **Speed on a real graphics card.** So far only triangles and draw calls were counted, not frames per second. If
+  the insides turn out to matter, lower `SIGHT` or split them by storey.
+- **Which way the fronts look**, see above.
+- **A real multiplayer game** in the buildings, with several players on different storeys.
 - The foot of a Brute may show in the ceiling of the storey below.
 - Then, before the pull request: raise the version with the `changelog-version` skill, and retake the picture of the menu
   if the building shows in it.

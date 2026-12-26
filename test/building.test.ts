@@ -3,7 +3,7 @@ import { before, test } from 'node:test';
 import * as THREE from 'three';
 import { loadMap } from '../server/map.ts';
 import { Room } from '../server/room.ts';
-import { OPENINGS, PLAN, SHELL, SITE, WINDOWS, clearLot, floorOf, toLocal, toWorld } from '../src/sim/building.ts';
+import { OPENINGS, PLAN, SHELL, SITES, WINDOWS, clearLots, floorOf } from '../src/sim/building.ts';
 import type { Collision } from '../src/sim/collision.ts';
 import { TICK } from '../src/sim/protocol.ts';
 import { TYPE_NAMES, type ZombieType } from '../src/sim/types.ts';
@@ -15,6 +15,7 @@ const file = '../src/player.ts'; // in a variable, because the types behind it n
 const { Player } = await import(file) as { Player: new (game: object) => Body };
 const { TALL } = await import('../src/survivor.ts');
 
+const [SITE] = SITES, { toLocal, toWorld } = SITE; // most is tried in the first building, as they are all alike
 let map: Collision;
 before(async () => { map = await loadMap(new URL('../condo.glb', import.meta.url)); });
 
@@ -30,14 +31,14 @@ for (let k = 0; k < last; k++) {
 WAY.push(TOP);
 
 /** The player of the browser, moved by its own rules through the real map, without a browser. */
-function walker(at: Triple) {
+function walker(at: Triple, { y: ground, toLocal, toWorld } = SITE) {
   const none = () => {};
   const game = { scene: new THREE.Scene(), world: map, online: null, time: 0, weapons: { scoped: false, grenades: 0 }, hud: { warn: none, hurt: none }, audio: { step: none, hurt: none } };
   const player = new Player(game), [x, y, z] = toWorld(...at);
   player.pos.set(x, y + 0.02, z);
   player.safe.copy(player.pos);
   const input: Input = { x: 0, z: -1, sprint: false, jump: false, fire: false, aim: false };
-  const place = (): Triple => { const [u, v] = toLocal(player.pos.x, player.pos.z); return [u, player.pos.y - SITE.y, v]; };
+  const place = (): Triple => { const [u, v] = toLocal(player.pos.x, player.pos.z); return [u, player.pos.y - ground, v]; };
   /** Walks straight at a point; the seconds it took, or Infinity. */
   const go = (to: Triple, over: Partial<Input> = {}, limit = 6) => {
     const [tx, , tz] = toWorld(...to);
@@ -116,7 +117,7 @@ test('from inside one sees out only through the gate and the windows', () => {
 const _o = new THREE.Vector3();
 
 /** One zombie, and a player who stands still and cannot be hurt. How long it takes to get there, and whether it ever went through something. */
-function hunt(type: ZombieType, from: Triple, to: Triple, seconds: number) {
+function hunt(type: ZombieType, from: Triple, to: Triple, seconds: number, { toWorld } = SITE) {
   const room = new Room({ code: 'TEST2', open: true, map }), player = room.join('Ana', () => {}), at = toWorld(...to);
   room.waves.update = () => {};
   room.waves.findSpawn = () => null; // no way out for one that is stuck
@@ -149,6 +150,23 @@ test('every kind of zombie climbs the stairs, comes down again, and goes through
 });
 
 const flat = ([x, y, z]: Triple): [number, number, number] => [x, z, y];
+test('all buildings can be reached and climbed, by players and by zombies', () => {
+  const { nav, home } = map;
+  nav.updateField([{ x: nav.cellX(home), z: nav.cellZ(home) }]);
+  for (const [i, site] of SITES.entries()) {
+    const where = `in building ${i}, at ${site.x.toFixed(0)}, ${site.z.toFixed(0)}`;
+    for (let k = 0; k <= last; k++) {
+      const [x, y, z] = site.toWorld(0.5, floorOf(k), PLAN.stairs + 1.2);
+      assert.ok(nav.pathDistance(x, z, y) < Infinity, `no way from the car park to storey ${k} ${where}`);
+    }
+    const { go, place } = walker(STREET, site);
+    for (const to of WAY.slice(1)) assert.ok(go(to, { sprint: true }) < Infinity, `a player is stuck at ${place().map((n) => n.toFixed(2))} ${where}`);
+    const { t, through } = hunt('walker', STREET, TOP, 45, site);
+    assert.ok(t < Infinity, `a walker never got up ${where}`);
+    assert.equal(through, 0, `a walker went through something ${where}`);
+  }
+});
+
 test('the storeys are told apart by height', () => {
   const { nav } = map;
   for (let k = 0; k <= last; k++) {
@@ -178,11 +196,11 @@ test('things dropped in the hall stay on its floor', () => {
 test('the lot is cut out of the scan, and nothing beyond it', () => {
   const corner = (u: number, y: number, v: number) => toWorld(u, y, v);
   const soup = new Float32Array([...corner(-30, 3, 0), ...corner(30, 3, 0.5), ...corner(-30, 3, 1), ...corner(-30, 3, 20), ...corner(30, 3, 20), ...corner(0, 3, 30), ...corner(0, 5, 0), ...corner(1, 5, 0), ...corner(0, 5, 1)]);
-  const left = clearLot(soup), area = (s: Float32Array) => {
+  const left = clearLots(soup), area = (s: Float32Array) => {
     let sum = 0;
     for (let i = 0; i < s.length; i += 9) sum += new THREE.Triangle(new THREE.Vector3().fromArray(s, i), new THREE.Vector3().fromArray(s, i + 3), new THREE.Vector3().fromArray(s, i + 6)).getArea();
     return sum;
   };
   assert.ok(area(left) > area(soup) - 24 && area(left) < area(soup) - 8, 'only the strip across the lot and the triangle on it are gone');
-  assert.equal(clearLot(soup.slice(9, 18)).length, 9);
+  assert.equal(clearLots(soup.slice(9, 18)).length, 9);
 });

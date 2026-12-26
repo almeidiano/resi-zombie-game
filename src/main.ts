@@ -18,7 +18,6 @@ import { Horde, type Zombie } from './sim/zombies.ts';
 import { Waves, type WaveStatus } from './sim/waves.ts';
 import { Pickups, type Drop } from './sim/pickups.ts';
 import type { Online } from './online.ts';
-import { SITE, toLocal } from './sim/building.ts';
 import { dayPart } from './sim/daytime.ts';
 import { Acid } from './sim/acid.ts';
 import { Rocks } from './sim/rocks.ts';
@@ -434,8 +433,7 @@ export class Game implements Host, LiveView {
     const f = ['menu', 'lobby', 'over'].includes(this.state) ? this.camera.position.clone().multiplyScalar(0.3).setY(0) : this.player.pos;
     this.daylight.update(dayPart(this.live.clock), f);
     this.torch.intensity = this.daylight.torch;
-    const { x, y, z } = this.state === 'menu' ? this.camera.position : this.player.pos, [u, v] = toLocal(x, z);
-    this.world.hall.update(dt, [u, y - SITE.y, v], this.daylight.uniforms.stars.value);
+    this.world.halls.update(dt, this.camera.position, this.player.pos, this.daylight.uniforms.stars.value);
     this.renderer.render(this.scene, this.camera);
   }
 }

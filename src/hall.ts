@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Faces, ball, box, merge, tube, type Space } from './lowpoly.ts';
-import { LEAVES, PLAN, SHELL, WINDOWS, around, floorOf, parapetAt } from './sim/building.ts';
-import type { Triple } from './sim/util.ts';
+import { LEAVES, PLAN, SHELL, SITES, WINDOWS, around, floorOf, parapetAt, type Site } from './sim/building.ts';
+import type { Point, Triple } from './sim/util.ts';
 
 // The hall and the stairs inside the building, put together from a few pieces: wall, door, steps, lamp.
 // It is drawn from the numbers in src/sim/building.ts, which also decide what is solid, so that changing the
@@ -442,38 +442,55 @@ function belongings(faces: Faces, solid: THREE.BufferGeometry[]) {
   spot(faces, leftWall, -(landing + 0.9), low + 1.95, 0.005, '#a79c84', [0.07, 0.12, 0.06, 0.1, 0.08]);
 }
 
-const REACH = 7, WARM = '#ffe2b0';
+const REACH = 7, WARM = '#ffe2b0', SIGHT = 45; // how far the light of a lamp reaches, and from where one can see into a hall
 
-/** The inside as it is seen, and its light. */
-export class Hall {
-  group = new THREE.Group();
+/** The inside of all buildings as it is seen, and its light. */
+export class Halls {
   /** One light for all lamps, at the one nearest to the player: every light costs time in every pixel of the game. */
   light = new THREE.PointLight(WARM, 0, REACH, 1.2);
   lamps: Triple[] = [];
   bulbs = new THREE.MeshBasicMaterial({ color: WARM });
-  at = 0;
+  /** The lamp that is on: of which building, and which of its lamps. */
+  at: [building: number, lamp: number] = [0, 0];
+  /** For each building what is seen from close by, and what closes its openings from further away. */
+  views: { site: Site; open: THREE.Group; shut: THREE.Mesh }[];
 
-  constructor(material: THREE.Material) {
+  /** @param places a group for each building, in its own axes */
+  constructor(material: THREE.Material, places: THREE.Group[], shutShape: THREE.BufferGeometry) {
     const faces = new Faces(), solid: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [];
     for (let k = 0; k <= last; k++) { hall(k, faces, solid, glow, this.lamps); if (k < last) stairwell(k, faces, solid, glow, this.lamps); }
     belongings(faces, solid);
-    const mesh = new THREE.Mesh(merge([faces.geometry(), ...solid]), material);
-    mesh.receiveShadow = true; // nothing here has to cast one: no sun gets in
-    this.group.add(mesh, new THREE.Mesh(merge(glow), this.bulbs), this.light);
+    const shape = merge([faces.geometry(), ...solid]), bulbs = merge(glow);
+    this.views = places.map((place, k) => {
+      const open = new THREE.Group(), mesh = new THREE.Mesh(shape, material), shut = new THREE.Mesh(shutShape, material);
+      mesh.receiveShadow = true; // nothing here has to cast one: no sun gets in
+      open.add(mesh, new THREE.Mesh(bulbs, this.bulbs));
+      place.add(open, shut);
+      return { site: SITES[k], open, shut };
+    });
   }
 
   /**
-   * @param at the player, in the building's own axes
+   * @param eye where one looks from
+   * @param body where the player is
    * @param dark how dark it is outside, from 0 to 1
    */
-  update(dt: number, at: Triple, dark: number) {
-    const far = (l: Triple) => Math.hypot(l[0] - at[0], (l[1] - 1.2 - at[1]) * 2, l[2] - at[2]);
+  update(dt: number, eye: Point, body: Point, dark: number) {
+    const away = ({ x, z }: Site, p: Point) => Math.hypot(p.x - x, p.z - z);
+    let home = 0;
+    this.views.forEach(({ site, open, shut }, k) => {
+      open.visible = away(site, eye) < SIGHT;
+      shut.visible = !open.visible;
+      if (away(site, body) < away(SITES[home], body)) home = k;
+    });
+    const { y, toLocal } = SITES[home], [u, v] = toLocal(body.x, body.z), h = body.y - y;
+    const far = (l: Triple) => Math.hypot(l[0] - u, (l[1] - 1.2 - h) * 2, l[2] - v);
     let near = 0;
     this.lamps.forEach((l, i) => { if (far(l) < far(this.lamps[near])) near = i; });
     // It goes out before it moves, and stays out for whoever is far away.
-    const full = far(this.lamps[near]) < 30 ? 2.2 + 3.3 * dark : 0, want = near === this.at ? full : 0;
-    this.light.intensity += (want - this.light.intensity) * (1 - Math.exp(-dt * 14));
-    if (near !== this.at && this.light.intensity < 0.3) this.at = near;
-    this.light.position.fromArray(this.lamps[this.at]);
+    const here = this.at[0] === home && this.at[1] === near, full = far(this.lamps[near]) < 30 ? 2.2 + 3.3 * dark : 0;
+    this.light.intensity += ((here ? full : 0) - this.light.intensity) * (1 - Math.exp(-dt * 14));
+    if (!here && this.light.intensity < 0.3) this.at = [home, near];
+    this.light.position.fromArray(SITES[this.at[0]].toWorld(...this.lamps[this.at[1]]));
   }
 }

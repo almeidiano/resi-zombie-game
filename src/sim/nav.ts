@@ -4,8 +4,8 @@ import type { House } from './building.ts';
 // Navigation grid derived from the raw triangles of the map, plus a flow field that
 // leads every zombie to the nearest player. One field serves any number of zombies.
 //
-// Outdoors a point has one ground. Inside the building the storeys lie above one another, so each has cells of
-// its own, which follow after the outdoor ones and are joined to them at the gate. Wherever someone may be
+// Outdoors a point has one ground. Inside the buildings the storeys lie above one another, so each has cells of
+// its own, building after building behind the outdoor ones, and joined to them at the gates. Wherever someone may be
 // indoors, pass their height as well: it tells which storey is meant.
 
 const CELL = 0.5;
@@ -46,23 +46,30 @@ export class NavGrid {
   /** 1 for every cell of the playable region, once setHome() has found it. */
   main: Uint8Array | null = null;
   spawnCells: number[] = [];
-  house?: House;
-  /** How many cells are outdoors; those of the building come after them. */
+  houses: House[];
+  /** How many cells are outdoors; those of the buildings come after them, `size` for each. */
   outdoors: number;
-  /** Steps to the eight neighbours of a cell in the building. */
+  size: number;
+  /** For every outdoor cell: which building's hall may be in it, and which (two at most) have walls close by. Counted from 1. */
+  hallIn: Uint8Array;
+  wallsBy: Uint8Array;
+  /** Steps to the eight neighbours of a cell in a building. */
   inner: number[] = [];
   /** Ways that lead from one part to another: the gate, and the top of each staircase. */
   joints = new Map<number, [cell: number, cost: number][]>();
   joined: Uint8Array;
 
-  constructor(positions: Float32Array, bounds: Box3, house?: House) {
+  constructor(positions: Float32Array, bounds: Box3, houses: House[] = []) {
     this.x0 = bounds.min.x;
     this.z0 = bounds.min.z;
     this.w = Math.ceil((bounds.max.x - bounds.min.x) / CELL);
     this.h = Math.ceil((bounds.max.z - bounds.min.z) / CELL);
-    this.house = house;
+    this.houses = houses;
     this.outdoors = this.w * this.h;
-    const n = this.outdoors + (house ? house.w * house.h * house.storeys : 0);
+    this.size = houses.length ? houses[0].w * houses[0].h * houses[0].storeys : 0; // they are all alike
+    this.hallIn = new Uint8Array(this.outdoors);
+    this.wallsBy = new Uint8Array(this.outdoors * 2);
+    const n = this.outdoors + this.size * houses.length;
     this.joined = new Uint8Array(n);
     this.ground = new Float32Array(n).fill(NaN);
     this.ceiling = new Float32Array(n).fill(-Infinity); // highest surface above the cell
@@ -73,9 +80,9 @@ export class NavGrid {
     this.buckets = Array.from({ length: BUCKETS }, () => []);
 
     this.#rasterise(positions);
-    if (house) this.#furnish(house);
+    if (houses.length) this.#furnish();
     this.#buildEdges();
-    if (house) this.#joinHouse(house);
+    houses.forEach((H, k) => this.#joinHouse(H, k));
   }
 
   /** A grid with its own flow field that shares the map data: one per game on the server. */
@@ -113,24 +120,34 @@ export class NavGrid {
   /** Is the cell part of the playable region? */
   playable(c: number) { return c >= 0 && !!this.main?.[c]; }
 
-  /** Is the cell one of the building's? */
+  /** Is the cell in a building? */
   indoors(c: number) { return c >= this.outdoors; }
 
-  /** Is a point outdoors in the building or too close to its walls? Those are not in line with the cells, so it is worked out for each point. */
-  atHouse(x: number, z: number) {
-    const H = this.house;
-    return !!H && Math.abs(x - H.x) <= H.reach && Math.abs(z - H.z) <= H.reach && H.within(...H.toLocal(x, z));
+  /** The outdoor cell at a point, or -1 outside the grid. */
+  outdoorCell(x: number, z: number) {
+    const i = Math.floor((x - this.x0) / CELL), j = Math.floor((z - this.z0) / CELL);
+    return i < 1 || j < 1 || i >= this.w - 1 || j >= this.h - 1 ? -1 : j * this.w + i;
   }
 
-  /** The cell of the building a point is in, on the highest storey that is not above the feet; -1 outside. */
+  /** The building a point outdoors is in, or too close to the walls of. Those are not in line with the cells, so it is worked out for each point. */
+  atHouse(x: number, z: number): House | undefined {
+    const c = this.outdoorCell(x, z);
+    if (c < 0) return;
+    for (let s = 0; s < 2; s++) {
+      const H = this.houses[this.wallsBy[c * 2 + s] - 1];
+      if (H?.within(...H.toLocal(x, z))) return H;
+    }
+  }
+
+  /** The cell of a building a point is in, on the highest storey that is not above the feet; -1 outside. */
   indoorCell(x: number, z: number, y: number) {
-    const H = this.house;
-    if (!H || Math.abs(x - H.x) > H.reach || Math.abs(z - H.z) > H.reach || y > H.top) return -1;
+    const o = this.outdoorCell(x, z), H = this.houses[this.hallIn[o] - 1];
+    if (!H || y > H.top) return -1;
     const [u, v] = H.toLocal(x, z), i = Math.floor((u - H.u0) / H.cell), j = Math.floor((v - H.v0) / H.cell);
     if (i < 0 || j < 0 || i >= H.w || j >= H.h) return -1;
     let c = -1;
     for (let k = 0; k < H.storeys; k++) {
-      const n = this.outdoors + (k * H.h + j) * H.w + i, g = this.ground[n];
+      const n = this.outdoors + (this.hallIn[o] - 1) * this.size + (k * H.h + j) * H.w + i, g = this.ground[n];
       if (!Number.isNaN(g) && (c < 0 || g <= y + REACH)) c = n;
     }
     return c;
@@ -139,16 +156,16 @@ export class NavGrid {
   /** The cell a point is in, or -1 outside the grid. Without a height, the lowest storey. */
   index(x: number, z: number, y = -Infinity) {
     const c = this.indoorCell(x, z, y);
-    if (c >= 0) return c;
-    const i = Math.floor((x - this.x0) / CELL), j = Math.floor((z - this.z0) / CELL);
-    return i < 1 || j < 1 || i >= this.w - 1 || j >= this.h - 1 ? -1 : j * this.w + i;
+    return c >= 0 ? c : this.outdoorCell(x, z);
   }
   cellX(c: number) { return c < this.outdoors ? this.x0 + ((c % this.w) + 0.5) * CELL : this.indoorCentre(c)[0]; }
   cellZ(c: number) { return c < this.outdoors ? this.z0 + (Math.floor(c / this.w) + 0.5) * CELL : this.indoorCentre(c)[2]; }
-  indoorCentre(c: number) { const [, u, v] = this.indoorPlace(c); return this.house!.toWorld(u, 0, v); }
-  /** Storey and centre of one of the building's cells, in the building's own axes. */
+  indoorCentre(c: number) { const [, u, v] = this.indoorPlace(c); return this.houseOf(c).toWorld(u, 0, v); }
+  /** The building an indoor cell belongs to. */
+  houseOf(c: number) { return this.houses[Math.floor((c - this.outdoors) / this.size)]; }
+  /** Storey and centre of an indoor cell, in the axes of its building. */
   indoorPlace(c: number): [k: number, u: number, v: number] {
-    const H = this.house!, n = c - this.outdoors, row = Math.floor(n / H.w);
+    const H = this.houses[0], n = (c - this.outdoors) % this.size, row = Math.floor(n / H.w);
     return [Math.floor(row / H.h), H.u0 + ((n % H.w) + 0.5) * H.cell, H.v0 + ((row % H.h) + 0.5) * H.cell];
   }
 
@@ -213,29 +230,36 @@ export class NavGrid {
     }
   }
 
-  /** Closes the outdoor cells under the building and close to its walls, and lays out its storeys instead. */
-  #furnish(H: House) {
-    const { ground, ceiling, blocked, outdoors } = this;
+  /** Closes the outdoor cells under the buildings and close to their walls, and lays out the storeys instead. */
+  #furnish() {
+    const { ground, ceiling, blocked, outdoors, hallIn, wallsBy } = this, slack = CELL * 0.71; // from the middle of a cell to its corners
     for (let c = 0; c < outdoors; c++) {
       const x = this.cellX(c), z = this.cellZ(c);
+      this.houses.forEach((H, k) => {
+        if (Math.abs(x - H.x) > H.reach || Math.abs(z - H.z) > H.reach) return;
+        const [u, v] = H.toLocal(x, z);
+        if (H.near(u, v, slack)) wallsBy[c * 2 + (wallsBy[c * 2] ? 1 : 0)] = k + 1;
+        if (u > H.u0 - slack && u < H.u0 + H.w * H.cell + slack && v > H.v0 - slack && v < H.v0 + H.h * H.cell + slack) hallIn[c] = k + 1;
+      });
       if (this.atHouse(x, z)) blocked[c] = BY_HOUSE;
     }
+    const H = this.houses[0];
     for (let c = outdoors; c < ground.length; c++) {
       const [k, u, v] = this.indoorPlace(c);
-      ceiling[c] = ground[c] = H.level(k, u, v);
+      ceiling[c] = ground[c] = this.houseOf(c).level(k, u, v);
       blocked[c] = Number.isNaN(ground[c]) || !H.open(k, u, v) ? 1 : 0;
     }
     this.inner = DX.map((dx, d) => dx + DZ[d] * H.w);
   }
 
-  #joinHouse(H: House) {
-    const { ground, blocked, cost, outdoors, inner } = this, floor = H.w * H.h, step = H.cell * COST_PER_METRE;
+  #joinHouse(H: House, nr: number) {
+    const { ground, blocked, cost, outdoors, inner, size } = this, first = outdoors + nr * size, floor = H.w * H.h, step = H.cell * COST_PER_METRE;
     const join = (a: number, b: number, k: number) => {
       for (const [from, to] of [[a, b], [b, a]]) { this.joints.set(from, [...(this.joints.get(from) ?? []), [to, k]]); this.joined[from] = 1; }
     };
-    for (let c = outdoors; c < ground.length; c++) {
+    for (let c = first; c < first + size; c++) {
       if (blocked[c]) continue;
-      const n = c - outdoors, i = n % H.w, j = Math.floor(n / H.w) % H.h;
+      const n = c - first, i = n % H.w, j = Math.floor(n / H.w) % H.h;
       const free = (d: number) => i + DX[d] >= 0 && i + DX[d] < H.w && j + DZ[d] >= 0 && j + DZ[d] < H.h && !blocked[c + inner[d]] && Math.abs(ground[c + inner[d]] - ground[c]) <= STEP;
       for (let d = 0; d < 8; d++) {
         if (!free(d) || (d & 1 && !(free(d - 1) && free((d + 1) & 7)))) continue;
@@ -245,7 +269,7 @@ export class NavGrid {
       }
       // The last step of a staircase belongs to the storey below, the floor it leads to is the next one's.
       const up = c + floor + H.w;
-      if (j + 1 < H.h && up < ground.length && !blocked[up] && Math.abs(ground[up] - ground[c]) <= STEP) join(c, up, Math.round(step));
+      if (j + 1 < H.h && up < first + size && !blocked[up] && Math.abs(ground[up] - ground[c]) <= STEP) join(c, up, Math.round(step));
       const [, u, v] = this.indoorPlace(c);
       if (!H.doorstep(u, v)) continue;
       const [x, , z] = H.toWorld(u, 0, v + H.cell * 1.5), out = this.index(x, z);
@@ -387,7 +411,7 @@ export class NavGrid {
   slide(p: Vector3, dx: number, dz: number) {
     if (this.canWalk(p.x + dx, p.z + dz, p.y)) { p.x += dx; p.z += dz; return true; }
     // Walls and cells of the building are not in line with the outdoor ones.
-    const c = this.index(p.x, p.z, p.y), [ax, az] = this.indoors(c) || this.atHouse(p.x + dx, p.z + dz) ? this.house!.axis : EAST, s = dx * ax + dz * az, t = dz * ax - dx * az;
+    const c = this.index(p.x, p.z, p.y), H = this.indoors(c) ? this.houseOf(c) : this.atHouse(p.x + dx, p.z + dz), [ax, az] = H?.axis ?? EAST, s = dx * ax + dz * az, t = dz * ax - dx * az;
     if (this.canWalk(p.x + ax * s, p.z + az * s, p.y)) { p.x += ax * s; p.z += az * s; return true; }
     if (this.canWalk(p.x - az * t, p.z + ax * t, p.y)) { p.x -= az * t; p.z += ax * t; return true; }
     return false;
@@ -397,7 +421,7 @@ export class NavGrid {
   heightAt(x: number, z: number, y = -Infinity) {
     const inside = this.indoorCell(x, z, y);
     if (inside >= 0) {
-      const h = this.house!.level(this.indoorPlace(inside)[0], ...this.house!.toLocal(x, z)), g = this.ground[inside];
+      const H = this.houseOf(inside), h = H.level(this.indoorPlace(inside)[0], ...H.toLocal(x, z)), g = this.ground[inside];
       return Math.abs(h - g) < STEP ? h : g; // a cell can reach a little beyond the end of a staircase
     }
     const fx = (x - this.x0) / CELL - 0.5, fz = (z - this.z0) / CELL - 0.5;

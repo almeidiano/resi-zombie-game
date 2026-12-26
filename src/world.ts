@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import condoUrl from '../condo.glb?url';
-import { facadeShape, groundShape } from './facade.ts';
-import { Hall } from './hall.ts';
+import { facadeShape, groundShape, shutShape } from './facade.ts';
+import { Halls } from './hall.ts';
 import { makeMaterial } from './lowpoly.ts';
-import { SITE, clearLot, onLot } from './sim/building.ts';
+import { SITES, clearLots, onLot } from './sim/building.ts';
 import { Collision, MAP_OFFSET, MAP_SCALE } from './sim/collision.ts';
 
 type MapMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
@@ -18,8 +18,8 @@ export class World extends Collision {
   // Set by load().
   root!: THREE.Group;
   minimap!: Minimap;
-  hall!: Hall;
-  /** The building and its lot, which are drawn in place of a part of the scan. */
+  halls!: Halls;
+  /** The buildings and their lots, which are drawn in place of a part of the scan. */
   built: THREE.Mesh[] = [];
 
   constructor(scene: THREE.Scene) {
@@ -55,8 +55,8 @@ export class World extends Collision {
     this.root = root;
 
     this.build(this.#mergePositions()); // before anything is cut, so that the server ends up with the same
-    for (const m of this.meshes) this.#cutLot(m);
-    this.#addBuilding();
+    for (const m of this.meshes) this.#cutLots(m);
+    this.#addBuildings();
     this.minimap = this.#renderMinimap(renderer);
   }
 
@@ -77,22 +77,23 @@ export class World extends Collision {
     return out;
   }
 
-  /** Takes the part on the lot of the building out of a piece of the scan. */
-  #cutLot(m: MapMesh) {
+  /** Takes the part on the lots of the buildings out of a piece of the scan. */
+  #cutLots(m: MapMesh) {
     const { geometry: g, matrixWorld } = m, idx = g.index!, names = Object.keys(g.attributes).filter((n) => n !== 'position');
     const sizes = names.map((n) => g.attributes[n].itemSize), size = 3 + sizes.reduce((a, b) => a + b, 0);
     const keep: number[] = [], cut: number[] = [], v = new THREE.Vector3(), corners = new Float32Array(9);
     for (let i = 0; i < idx.count; i += 3) {
       for (let k = 0; k < 3; k++) v.fromBufferAttribute(g.attributes.position, idx.getX(i + k)).applyMatrix4(matrixWorld).toArray(corners, k * 3);
+      const cuts = onLot(corners, 0, 3);
       for (let k = 0; k < 3; k++) {
         const c = idx.getX(i + k);
-        if (!onLot(corners, 0, 3)) { keep.push(c); continue; }
+        if (!cuts) { keep.push(c); continue; }
         cut.push(...corners.subarray(k * 3, k * 3 + 3));
         names.forEach((n, j) => { for (let s = 0; s < sizes[j]; s++) cut.push(g.attributes[n].getComponent(c, s)); });
       }
     }
     if (!cut.length) return;
-    const left = clearLot(new Float32Array(cut), size), old = g.attributes.position.count, extra = left.length / size, back = matrixWorld.clone().invert();
+    const left = clearLots(new Float32Array(cut), size), old = g.attributes.position.count, extra = left.length / size, back = matrixWorld.clone().invert();
     /** The old numbers of an attribute, followed by those of the new corners. */
     const grown = (n: string, from: number, per: number) => {
       const a = g.attributes[n], out = new Float32Array((old + extra) * per);
@@ -109,20 +110,24 @@ export class World extends Collision {
     m.geometry = geo;
   }
 
-  #addBuilding() {
-    const material = makeMaterial(), place = new THREE.Group();
-    material.shadowSide = THREE.DoubleSide; // the walls are thin sheets that face outwards, and inside there has to be shade
-    place.position.set(SITE.x, SITE.y, SITE.z);
-    place.rotation.y = SITE.turn;
-    this.built = [facadeShape(), groundShape(this.rim)].map((g) => {
+  #addBuildings() {
+    const material = makeMaterial(), shape = facadeShape(), solid = (g: THREE.BufferGeometry) => {
       const m = new THREE.Mesh(g, material);
       m.castShadow = m.receiveShadow = true;
+      this.built.push(m);
       return m;
+    };
+    material.shadowSide = THREE.DoubleSide; // the walls are thin sheets that face outwards, and inside there has to be shade
+    const places = SITES.map((s) => {
+      const place = new THREE.Group();
+      place.position.set(s.x, s.y, s.z);
+      place.rotation.y = s.turn;
+      place.add(solid(shape));
+      return place;
     });
-    this.hall = new Hall(material);
-    place.add(...this.built, this.hall.group);
-    this.scene.add(place);
-    place.updateMatrixWorld(true);
+    this.halls = new Halls(material, places, shutShape());
+    this.scene.add(...places, solid(groundShape(this.edges)), this.halls.light);
+    for (const p of places) p.updateMatrixWorld(true);
   }
 
   /** The minimap is a real top-down render of the model. */

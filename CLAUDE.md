@@ -12,7 +12,7 @@ Read the matching file before working on a topic:
 | Weapons, ammo, drops; adding a weapon | [docs/WEAPONS.md](docs/WEAPONS.md) |
 | Server, protocol, lag, anti-cheat | [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) |
 | Map, collision, pathfinding | [docs/MAP.md](docs/MAP.md) |
-| The building one can enter: hall, stairs, storeys | [docs/BUILDING.md](docs/BUILDING.md) |
+| The buildings one can enter: where they stand, hall, stairs, storeys | [docs/BUILDING.md](docs/BUILDING.md) |
 | AWS, deploying, costs, secrets | [infra/README.md](infra/README.md) |
 | Which constant tunes what | the table in [README.md](README.md) |
 
@@ -37,7 +37,7 @@ CI runs typecheck, tests and both builds on every pull request. Run them before 
   game that runs on the server, `ragdoll.ts` the falling bodies (Rapier, never on the server),
   `reload.ts` hands and gun parts while reloading,
   `daylight.ts` sky and light, which only follow `src/sim/daytime.ts` and change no rules,
-  `facade.ts` and `hall.ts` the outside and inside of the building one can enter.
+  `facade.ts` and `hall.ts` the outside and inside of the buildings.
 - `server/`: `app.ts` connections and rooms, `room.ts` one game, `player.ts` one person, `map.ts` reads the map.
 - `test/`: `sim` rules, `room` a room without a network, `app` the real server over WebSockets, `ragdoll` who
   goes limp and when, `daytime` the day and night cycle, `reload` hands on the guns, `building` the hall and its stairs.
