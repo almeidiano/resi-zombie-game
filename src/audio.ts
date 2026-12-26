@@ -1,12 +1,14 @@
 import musicUrl from './sons/trilha.mp3?url';
 import type { ZombieType } from './sim/types.ts';
 import { CYCLE, RELOAD, type Click } from './reload.ts';
-import { WEAPONS, type KillerKind, type WeaponKind } from './sim/weapons.ts';
+import { KNIFE, WEAPONS, type Blow, type GunKind } from './sim/weapons.ts';
 
 // Gunshots are recordings, one file per shot; everything else is synthesised.
 const files = import.meta.glob<string>('./sons/*.wav', { eager: true, query: '?url', import: 'default' });
 const urls = (name: string) => Object.keys(files).filter((f) => f.startsWith(`./sons/${name}`)).map((f) => files[f]);
-const SHOTS: Record<KillerKind, string[]> = { pistol: urls('pistola'), shotgun: urls('shotgun'), smg: urls('sub'), sniper: urls('sniper'), grenade: urls('granada') };
+/** What there are recordings of. */
+type Loud = GunKind | 'grenade';
+const SHOTS: Record<Loud, string[]> = { pistol: urls('pistola'), shotgun: urls('shotgun'), smg: urls('sub'), sniper: urls('sniper'), grenade: urls('granada') };
 const SHOT_VOLUME = { pistol: 0.6, shotgun: 0.95, smg: 0.42, sniper: 0.95, grenade: 1.1 };
 const MUSIC = { menu: 0.4, game: 0.17 }; // quieter while playing, so that zombies can be heard
 
@@ -34,7 +36,7 @@ export class Audio {
   /** When each kind of sound was last played. */
   last: Record<string, number> = {};
   lastTake = -1;
-  shots: Partial<Record<KillerKind, AudioBuffer[]>> = {};
+  shots: Partial<Record<Loud, AudioBuffer[]>> = {};
   // The listener's place and direction.
   lx = 0;
   lz = 0;
@@ -55,7 +57,7 @@ export class Audio {
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.#ambience();
     this.#music();
-    for (const [kind, list] of Object.entries(SHOTS) as [KillerKind, string[]][]) {
+    for (const [kind, list] of Object.entries(SHOTS) as [Loud, string[]][]) {
       Promise.all(list.map(async (u) => ctx.decodeAudioData(await (await fetch(u)).arrayBuffer())))
         .then((b) => { this.shots[kind] = b; }, (e) => console.warn(`No recording for ${kind}`, e)); // the synthesised shot stays
     }
@@ -149,7 +151,7 @@ export class Audio {
   }
 
   /** @param pos where a teammate fired; leave out for the player's own gun */
-  shot(kind: WeaponKind, pos: Spot | null = null) {
+  shot(kind: GunKind, pos: Spot | null = null) {
     if (!this.#ready(pos ? 'theirs' : 'shot', pos ? 0.03 : 0)) return;
     const takes = this.shots[kind];
     if (takes?.length) {
@@ -172,9 +174,16 @@ export class Audio {
     if (!pos) this.cycle(kind);
   }
   /** The player's own pump or bolt after a shot, or from later on in the motion. */
-  cycle(kind: WeaponKind, from = 0) { this.#clicks(CYCLE[kind]?.clicks ?? [], WEAPONS[kind].rate, from); }
+  cycle(kind: GunKind, from = 0) { this.#clicks(CYCLE[kind]?.clicks ?? [], WEAPONS[kind].rate, from); }
   /** Noises of a motion that takes `dur` seconds. */
   #clicks(list: Click[], dur: number, from = 0) { for (const [at, hz, vol] of list) if (at >= from) this.click((at - from) * dur, hz, vol); }
+  /** A blow with the knife through the air. The player's own stab is heard once the hand goes forward. */
+  whoosh(blow: Blow, pos: Spot | null = null) {
+    if (!this.#ready(pos ? 'their knife' : 'knife', 0.05)) return;
+    const o = this.#out(pos, blow === 'stab' ? 0.34 : 0.24, 18), t = pos ? 0 : KNIFE[blow].lands * 0.6;
+    if (blow === 'stab') this.#hiss(o, { t, dur: 0.24, type: 'bandpass', from: 600, to: 2200, q: 1.1 });
+    else this.#hiss(o, { t, dur: 0.13, type: 'bandpass', from: 1500, to: 4200, q: 1.4 });
+  }
   toss() { if (this.#ready('toss')) { this.click(0, 3200, 0.2); this.#hiss(this.#out(null, 0.2), { t: 0.06, dur: 0.22, type: 'bandpass', from: 500, to: 1700, q: 1.2 }); } }
   boom(pos: Spot) {
     if (!this.#ready('boom', 0.04)) return;
@@ -190,7 +199,7 @@ export class Audio {
     if (!this.ctx) return;
     this.#hiss(this.#out(null, vol), { t, dur: 0.05, type: 'bandpass', from: hz, to: hz * 0.6, q: 3 });
   }
-  reload(kind: WeaponKind) {
+  reload(kind: GunKind) {
     if (this.#ready('reload')) this.#clicks(RELOAD[kind].clicks, WEAPONS[kind].reload);
   }
   hit(head: boolean) {

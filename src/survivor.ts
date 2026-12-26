@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Rig } from './characters.ts';
+import { makeKnife, poseArm, type Swing } from './knife.ts';
 import { box, merge, sharedMaterial } from './lowpoly.ts';
 import { clamp, type Point } from './sim/util.ts';
 
@@ -22,7 +23,7 @@ function makeVest() {
   return vest;
 }
 
-/** A player's body with an empty mount for guns, and a vest to be shown while it lasts. */
+/** A player's body with an empty mount for guns, and a knife and a vest to be shown while they are used. */
 export function makeSurvivor(look = 0) {
   const rig = new Rig('survivor', { ownMaterial: false, scale: TALL / BUILT, look });
   const gunMount = new THREE.Group();
@@ -30,7 +31,12 @@ export function makeSurvivor(look = 0) {
   gunMount.rotation.y = Math.PI;
   const vest = makeVest();
   rig.torso.add(gunMount, vest);
-  return { rig, gunMount, vest };
+  const knife = makeKnife();
+  knife.position.set(0, -0.28, 0);
+  knife.rotation.set(-2.2, 0, Math.PI); // out of the fist, forward and up when the forearm is level
+  knife.visible = false;
+  rig.foreR.add(knife);
+  return { rig, gunMount, vest, knife };
 }
 
 export interface SurvivorPose {
@@ -46,6 +52,9 @@ export interface SurvivorPose {
   air: number;
   sprinting: boolean;
   recoil: number;
+  /** In the right hand, if visible; the left one has nothing to hold then. */
+  knife: THREE.Object3D;
+  swing: Swing | null;
   alive: boolean;
   /** Seconds since death. */
   deadT: number;
@@ -65,6 +74,11 @@ export function poseSurvivor(r: Rig, gunMount: THREE.Object3D, s: SurvivorPose) 
   const low = s.sprinting ? 0.45 : 0;
   r.armR.rotation.set(-0.55 + low, 0, -0.05); r.foreR.rotation.set(-1.1, 0, 0);
   r.armL.rotation.set(-1.2 + low, 0, -0.75); r.foreL.rotation.set(-0.35, 0, -0.5);
+  if (s.knife.visible) {
+    poseArm(r.armR, r.foreR, s.swing);
+    r.armR.rotation.x += low - s.pitch * 0.5;
+    r.armL.rotation.set(-0.45 + low, 0, 0.12); r.foreL.rotation.set(-1.5, 0, -0.35);
+  }
   if (!s.alive) {
     const k = clamp(s.deadT / 0.7, 0, 1);
     r.root.rotation.x = -k * k * 1.5;

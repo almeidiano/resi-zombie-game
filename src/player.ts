@@ -26,6 +26,7 @@ export class Player implements HostPlayer, SurvivorPose {
   rig: Rig;
   gunMount: THREE.Group;
   vest: THREE.Mesh;
+  knife: THREE.Mesh;
   doll?: Ragdoll;              // the body, once dead
   thirdPerson = false;
 
@@ -62,7 +63,7 @@ export class Player implements HostPlayer, SurvivorPose {
 
   constructor(game: Game) {
     this.game = game;
-    ({ rig: this.rig, gunMount: this.gunMount, vest: this.vest } = makeSurvivor());
+    ({ rig: this.rig, gunMount: this.gunMount, vest: this.vest, knife: this.knife } = makeSurvivor());
     game.scene.add(this.rig.root);
   }
 
@@ -99,6 +100,7 @@ export class Player implements HostPlayer, SurvivorPose {
 
   get alive() { return this.hp > 0; }
   get grenades() { return this.game.weapons.grenades; }
+  get swing() { return this.game.weapons.swing; }
 
   look(dx: number, dy: number, sens: number) {
     const k = sens * lerp(1, this.game.weapons.scoped ? 0.2 : 0.6, this.aim);
@@ -164,7 +166,7 @@ export class Player implements HostPlayer, SurvivorPose {
     if (_wish.lengthSq() > 1) _wish.normalize();
     this.moving = _wish.lengthSq() > 0.01;
 
-    const wantSprint = ctl.sprint && ctl.z < 0 && !ctl.aim && !ctl.fire;
+    const wantSprint = ctl.sprint && ctl.z < 0 && !ctl.aim && !ctl.fire && !ctl.stab;
     this.sprinting = wantSprint && this.moving && (this.sprinting ? this.stamina > 0 : this.stamina > 0.2);
     this.stamina = clamp(this.stamina + dt * (this.sprinting ? -0.17 : 0.22), 0, 1);
 

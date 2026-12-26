@@ -3,9 +3,10 @@ import { JACKETS, type Rig } from './characters.ts';
 import type { Game } from './main.ts';
 import type { Ragdoll } from './ragdoll.ts';
 import { makeGunSet, type GunSet } from './guns.ts';
+import type { Swing } from './knife.ts';
 import { makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
 import type { PlayerState } from './sim/protocol.ts';
-import { ORDER, WEAPONS, type WeaponKind } from './sim/weapons.ts';
+import { GUNS, KNIFE, WEAPONS, type Blow, type GunKind } from './sim/weapons.ts';
 import { lerp } from './sim/util.ts';
 
 const FASTEST = 16; // metres per second a body may keep; more was a teleport or a hiccup
@@ -43,6 +44,8 @@ export class Teammate implements SurvivorPose {
   doll?: Ragdoll;
   gunMount: THREE.Group;
   vest: THREE.Mesh;
+  knife: THREE.Mesh;
+  swing: Swing | null = null;
   guns: GunSet;
   tag?: THREE.Sprite;
   pos = new THREE.Vector3();
@@ -60,12 +63,11 @@ export class Teammate implements SurvivorPose {
   sprinting = false;
   alive = true;
   hp = 100;
-  weapon: WeaponKind = ORDER[0];
   #placed = false;
 
   constructor(game: Game, id: number, name: string) {
     this.id = id;
-    ({ rig: this.rig, gunMount: this.gunMount, vest: this.vest } = makeSurvivor(id));
+    ({ rig: this.rig, gunMount: this.gunMount, vest: this.vest, knife: this.knife } = makeSurvivor(id));
     this.guns = makeGunSet(this.gunMount);
     game.scene.add(this.rig.root);
     this.game = game;
@@ -94,10 +96,11 @@ export class Teammate implements SurvivorPose {
     this.phase += dt * (2.6 + this.gait * 1.25) * Math.min(1, this.gait);
     this.recoil *= Math.exp(-dt * 11);
     this.deadT = s.alive ? 0 : this.deadT + dt;
-    this.weapon = s.weapon;
     this.vest.visible = s.vest;
     this.flashT -= dt;
-    for (const k of ORDER) { this.guns[k].visible = k === s.weapon; this.guns[k].userData.star.visible = this.flashT > 0; }
+    this.knife.visible = s.weapon === 'knife';
+    if (this.swing && (!this.knife.visible || (this.swing.t += dt) > KNIFE[this.swing.blow].rate)) this.swing = null;
+    for (const k of GUNS) { this.guns[k].visible = k === s.weapon; this.guns[k].userData.star.visible = this.flashT > 0; }
     if (s.alive) { this.doll?.dispose(); this.doll = undefined; }
     else if (died) this.doll = this.game.ragdolls.add(this.rig, { vel: this.vel.clampLength(0, FASTEST) }, this.gunMount);
     if (!this.doll) poseSurvivor(this.rig, this.gunMount, this); // also those who were down before this page saw them
@@ -111,11 +114,14 @@ export class Teammate implements SurvivorPose {
   }
 
   /** Shows a shot; returns where the muzzle is. */
-  fire(weapon: WeaponKind, out: THREE.Vector3) {
+  fire(weapon: GunKind, out: THREE.Vector3) {
     this.recoil += WEAPONS[weapon].kick;
     this.flashT = 0.05;
     return this.guns[weapon].userData.muzzle.getWorldPosition(out);
   }
+
+  /** Shows a blow with the knife. Word of it comes when it lands, so most of the wind-up is left out. */
+  cut(blow: Blow) { this.swing = { blow, t: KNIFE[blow].lands * 0.6 }; }
 
   #dropTag() {
     if (!this.tag) return;

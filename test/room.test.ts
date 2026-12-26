@@ -5,7 +5,7 @@ import { Room } from '../server/room.ts';
 import type { ServerPlayer, Untrusted } from '../server/player.ts';
 import type { Collision } from '../src/sim/collision.ts';
 import { TICK, type KickReason, type Message, type Move, type ServerMessage, type ShotMessage } from '../src/sim/protocol.ts';
-import { ORDER, SUPPLIES, type PickupKind } from '../src/sim/weapons.ts';
+import { GUNS, SUPPLIES, type PickupKind } from '../src/sim/weapons.ts';
 import { TYPES, type ZombieType } from '../src/sim/types.ts';
 import type { Point } from '../src/sim/util.ts';
 import type { Zombie } from '../src/sim/zombies.ts';
@@ -82,24 +82,24 @@ test('the fallen return when the wave is cleared', () => {
 
 test('drops hand out ammunition for one weapon, cleared waves for all', () => {
   const { room, people: [{ player, all }] } = setup();
-  const gained = (what: () => void) => { const had = { ...player.ammo }; what(); return Object.fromEntries(ORDER.map((k) => [k, player.ammo[k] - had[k]])); };
-  for (const kind of ORDER) {
-    const only = Object.fromEntries(ORDER.map((k) => [k, k === kind ? SUPPLIES[kind][kind] : 0]));
+  const gained = (what: () => void) => { const had = { ...player.ammo }; what(); return Object.fromEntries(GUNS.map((k) => [k, player.ammo[k] - had[k]])); };
+  for (const kind of GUNS) {
+    const only = Object.fromEntries(GUNS.map((k) => [k, k === kind ? SUPPLIES[kind][kind] : 0]));
     assert.deepEqual(gained(() => { room.pickups.drop(kind, player.pos.x, player.pos.z); room.tick(); }), only);
   }
   run(room, 21);
   assert.deepEqual(gained(() => { room.waves.queue = []; room.horde.clear(); room.tick(); }), { ...SUPPLIES.wave });
-  assert.deepEqual(all('got').map((m) => m.k), [...ORDER, 'wave']);
+  assert.deepEqual(all('got').map((m) => m.k), [...GUNS, 'wave']);
 });
 
 test('zombies drop every kind of ammunition about equally often', () => {
   const { room, people: [{ player }] } = setup();
   const z = room.horde.spawn('bloater', player.pos.x + 5, player.pos.z, 1), count: Partial<Record<PickupKind, number>> = {};
   const each = 1000;
-  for (let i = 0; i < each * ORDER.length; i++) room.pickups.lootFrom(z, player);
+  for (let i = 0; i < each * GUNS.length; i++) room.pickups.lootFrom(z, player);
   for (const { kind } of room.pickups.list) if (kind !== 'vest') count[kind] = (count[kind] ?? 0) + 1;
-  assert.deepEqual(Object.keys(count).sort(), [...ORDER].sort());
-  for (const kind of ORDER) assert.ok(Math.abs((count[kind] ?? 0) - each) < 150, JSON.stringify(count));
+  assert.deepEqual(Object.keys(count).sort(), [...GUNS].sort());
+  for (const kind of GUNS) assert.ok(Math.abs((count[kind] ?? 0) - each) < 150, JSON.stringify(count));
 });
 
 test('a kill is scored and reaches everyone\'s kill feed', () => {
@@ -272,5 +272,5 @@ test('a brute drops supplies along the way and when it falls', () => {
   assert.equal(hit(hp * 0.7), true);
   room.pickups.list = [];
   room.pickups.lootFrom(boss, player);
-  assert.deepEqual(room.pickups.list.map((p) => p.kind).sort(), ['med', ...ORDER].sort());
+  assert.deepEqual(room.pickups.list.map((p) => p.kind).sort(), ['med', ...GUNS].sort());
 });

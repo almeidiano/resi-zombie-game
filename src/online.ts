@@ -11,11 +11,13 @@ import { TICK, VIEW_DELAY, decodeSnapshot, encodeMove, type Message, type Score,
 import type { ZombieState } from './sim/types.ts';
 import type { Triple } from './sim/util.ts';
 import type { WaveStatus } from './sim/waves.ts';
-import type { Shot } from './sim/weapons.ts';
+import type { Cut, Shot } from './sim/weapons.ts';
 
 const RECENT = 30_000; // ms of connection history shown in the score table
 const GRIEVE = 2.2; // seconds looking at one's own body before following a teammate
 const _muzzle = new THREE.Vector3(), _to = new THREE.Vector3(), _eye = new THREE.Vector3(), _back = new THREE.Vector3();
+
+const round = (v: THREE.Vector3) => v.toArray().map((n) => Math.round(n * 1e4) / 1e4) as Triple;
 
 /** What can hold a game up: updates that take long, a slow server, or a slow browser. */
 type Trouble = 'gap' | 'late' | 'frame';
@@ -128,6 +130,13 @@ export class Online {
         audio.shot(ev.w, mate.pos);
         break;
       }
+      case 'cut': {
+        const mate = this.team.get(ev.by);
+        if (!mate) return;
+        mate.cut(ev.b);
+        audio.whoosh(ev.b, mate.pos);
+        break;
+      }
       case 'kill': hud.feed.kill(ev, { color: textColorOf(ev.by), mine: ev.by === this.id }); break;
       case 'down': hud.feed.note(ev.id === this.id ? 'You are down' : `${ev.name} is down`, 'bad'); break;
       case 'joined': hud.feed.note(`${ev.name} joined`); break;
@@ -176,14 +185,15 @@ export class Online {
     this.sendT -= dt;
     if (this.sendT > 0) return;
     this.sendT = Math.max(this.sendT + TICK, 0);
-    const { player: p, weapons, input } = this.game;
-    if (p.alive) this.net.send(encodeMove(this.seq, { alive: true, onGround: p.onGround, sprinting: p.sprinting, aiming: input.aim, reloading: weapons.reloading > 0, weapon: weapons.current, pos: p.pos, yaw: p.yaw, pitch: p.pitch }));
+    const { player: p, weapons } = this.game;
+    if (p.alive) this.net.send(encodeMove(this.seq, { alive: true, onGround: p.onGround, sprinting: p.sprinting, aiming: weapons.aiming, reloading: weapons.reloading > 0, weapon: weapons.current, pos: p.pos, yaw: p.yaw, pitch: p.pitch }));
   }
 
   shoot({ weapon, origin, dir, spread, seed }: Shot) {
-    const round = (v: THREE.Vector3) => v.toArray().map((n) => Math.round(n * 1e4) / 1e4) as Triple;
     this.net.send({ t: 'shot', w: weapon, o: round(origin), d: round(dir), s: spread, seed, at: this.viewTime });
   }
+
+  cut({ blow, origin, dir }: Cut) { this.net.send({ t: 'cut', b: blow, o: round(origin), d: round(dir), at: this.viewTime }); }
 
   toss(origin: THREE.Vector3, dir: THREE.Vector3) { this.net.send({ t: 'toss', o: origin.toArray(), d: dir.toArray() }); }
 

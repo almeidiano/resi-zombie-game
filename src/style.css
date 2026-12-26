@@ -183,7 +183,7 @@ button.primary:hover {
 .keys dt {
   display: flex;
   gap: 3px;
-  min-width: 104px;
+  min-width: 124px;
 }
 
 .keys dd {

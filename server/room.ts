@@ -10,9 +10,9 @@ import type { Collision } from '../src/sim/collision.ts';
 import type { GameEvent, Host, HostPlayer } from '../src/sim/host.ts';
 import { hitTestStates } from '../src/sim/pose.ts';
 import type { ZombiePose } from '../src/sim/types.ts';
-import { fireShot, type HitTest, type KillerKind, type Wound } from '../src/sim/weapons.ts';
+import { fireShot, landCut, type HitTest, type KillerKind, type Wound } from '../src/sim/weapons.ts';
 import { clamp, xyz, type Triple } from '../src/sim/util.ts';
-import { MAX_PLAYERS, TICK, encodeSnapshot, type RoomSummary, type Score, type ServerMessage, type ShotMessage, type TossMessage } from '../src/sim/protocol.ts';
+import { MAX_PLAYERS, TICK, encodeSnapshot, type CutMessage, type RoomSummary, type Score, type ServerMessage, type ShotMessage, type TossMessage } from '../src/sim/protocol.ts';
 import { ServerPlayer, type Send, type Untrusted } from './player.ts';
 
 const FIRST_BREAK = 20;    // seconds for friends to join before the first wave
@@ -110,19 +110,31 @@ export class Room implements Host {
     return new THREE.Vector3(x, nav.heightAt(x, z, nav.ground[c]) + 0.05, z);
   }
 
+  /** Judges an attack by where the zombies were on that player's screen. */
+  #asSeen(then: number): HitTest {
+    const at = clamp(then, this.time - REWIND, this.time), states = this.past.at(at, 'zombies');
+    return (o, d, far) => hitTestStates(states.filter((z) => this.horde.get(z.id)?.alive), at, o, d, far);
+  }
+
   shoot(player: ServerPlayer, m: Untrusted<ShotMessage>) {
     const shot = player.takeShot(m);
     if (!shot || this.over) return;
-    // Judge the shot by where the zombies were on that player's screen.
-    const at = clamp(shot.at, this.time - REWIND, this.time);
-    const states = this.past.at(at, 'zombies');
-    const hitTest: HitTest = (o, d, far) => hitTestStates(states.filter((z) => this.horde.get(z.id)?.alive), at, o, d, far);
     const to: Triple[] = [];
-    const result = fireShot(shot, this.world, hitTest, this.horde, player, (p) => { if (p.i % 2 === 0) to.push(xyz(p.end)); });
+    const result = fireShot(shot, this.world, this.#asSeen(shot.at), this.horde, player, (p) => { if (p.i % 2 === 0) to.push(xyz(p.end)); });
     this.emit({ e: 'shot', by: player.id, w: shot.weapon, to });
     if (!result) return;
     player.hits++;
     this.#credit(player, shot.weapon, result.kills);
+    player.send({ t: 'mark', head: result.head, kill: result.kills.length > 0 });
+  }
+
+  cut(player: ServerPlayer, m: Untrusted<CutMessage>) {
+    const cut = player.takeCut(m);
+    if (!cut || this.over) return;
+    this.emit({ e: 'cut', by: player.id, b: cut.blow });
+    const result = landCut(cut, this.world, this.#asSeen(cut.at), this.horde, player);
+    if (!result) return;
+    this.#credit(player, 'knife', result.kills);
     player.send({ t: 'mark', head: result.head, kill: result.kills.length > 0 });
   }
 

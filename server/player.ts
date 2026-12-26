@@ -1,21 +1,22 @@
 import * as THREE from 'three';
 import type { HostPlayer } from '../src/sim/host.ts';
-import { GRENADE, ORDER, WEAPONS, suppliesOf, type PickupKind, type Shot, type SupplyKind, type WeaponKind } from '../src/sim/weapons.ts';
+import { FIRST, GRENADE, GUNS, KNIFE, WEAPONS, suppliesOf, type Blow, type Cut, type GunKind, type PickupKind, type Shot, type SupplyKind, type WeaponKind } from '../src/sim/weapons.ts';
 import { VEST, soak } from '../src/sim/pickups.ts';
 import { clamp, type Point, type Triple } from '../src/sim/util.ts';
-import { TICK, type KickReason, type Move, type PlaceReason, type PlayerState, type ServerMessage, type ShotMessage, type TossMessage } from '../src/sim/protocol.ts';
+import { TICK, type CutMessage, type KickReason, type Move, type PlaceReason, type PlayerState, type ServerMessage, type ShotMessage, type TossMessage } from '../src/sim/protocol.ts';
 import type { Room } from './room.ts';
 
 const EYE = 1.62;
 const TOP_SPEED = 10, LEASH = 20;     // metres per second, and metres of slack after a network hiccup
-const BURST = 0.25;                   // seconds of shots that may arrive bunched together
+const BURST = 0.25;                   // seconds of shots or blows that may arrive bunched together
 
 /** Sends a message; text is JSON already, and binary data a snapshot. */
 export type Send = (data: ServerMessage | string | ArrayBuffer) => void;
 /** A message with the right name and anything at all in it: it comes from a stranger. */
 export type Untrusted<T> = { [K in keyof T]?: unknown };
 
-const isWeapon = (w: unknown): w is WeaponKind => typeof w === 'string' && Object.hasOwn(WEAPONS, w);
+const isGun = (w: unknown): w is GunKind => typeof w === 'string' && Object.hasOwn(WEAPONS, w);
+const isBlow = (b: unknown): b is Blow => typeof b === 'string' && Object.hasOwn(KNIFE, b);
 const isNumber = (n: unknown): n is number => Number.isFinite(n);
 const isTriple = (a: unknown): a is Triple => Array.isArray(a) && a.length === 3 && a.every(isNumber);
 
@@ -36,7 +37,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   last = new THREE.Vector3();
   yaw = 0;
   pitch = 0;
-  weapon: WeaponKind = ORDER[0];
+  weapon: WeaponKind = FIRST;
   onGround = true;
   sprinting = false;
   aiming = false;
@@ -58,10 +59,11 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   downs = 0;
   shots = 0;
   hits = 0;
-  ammo: Record<WeaponKind, number> = { pistol: 0, shotgun: 0, smg: 0, sniper: 0 };
+  ammo: Record<GunKind, number> = { pistol: 0, shotgun: 0, smg: 0, sniper: 0 };
 
   grenades = 0;
   tossCool = 0; // seconds until the next throw
+  cutAt = -Infinity; // the room's `time` from which the next blow with the knife may begin
 
   constructor(room: Room, id: number, name: string, send: Send) {
     this.room = room;
@@ -79,7 +81,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   }
 
   /** At least a starting load, so nobody comes back with nothing to shoot with. */
-  restock() { for (const k of ORDER) this.ammo[k] = Math.max(this.ammo[k], WEAPONS[k].loaded + WEAPONS[k].reserve); }
+  restock() { for (const k of GUNS) this.ammo[k] = Math.max(this.ammo[k], WEAPONS[k].loaded + WEAPONS[k].reserve); }
 
   get alive() { return this.hp > 0; }
   get vest() { return this.armor > 0; }
@@ -95,7 +97,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
     if (why !== 'fix') {
       this.hp = this.maxHp; this.armor = 0;
       this.yaw = Math.PI * 0.02; this.pitch = 0;
-      this.weapon = ORDER[0];
+      this.weapon = FIRST;
       this.onGround = true;
       this.sprinting = this.aiming = this.reloading = false;
       this.outside = 0; this.acidT = 0; this.cool = BURST; this.tossCool = 0;
@@ -118,7 +120,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
 
   /** Checks a shot against rate of fire, ammunition and position; null when it is not allowed. */
   takeShot({ w, o, d: towards, s, seed, at }: Untrusted<ShotMessage>): (Shot & { at: number }) | null {
-    if (!this.alive || !isWeapon(w) || !isTriple(o) || !isTriple(towards) || !isNumber(s) || !isNumber(at) || !isNumber(seed) || !Number.isInteger(seed)) return null;
+    if (!this.alive || !isGun(w) || !isTriple(o) || !isTriple(towards) || !isNumber(s) || !isNumber(at) || !isNumber(seed) || !Number.isInteger(seed)) return null;
     if (this.cool < 0 || this.ammo[w] <= 0) return null;
     const d = WEAPONS[w], origin = new THREE.Vector3(...o), dir = new THREE.Vector3(...towards);
     if (origin.distanceTo(this.eye) > 3 || dir.lengthSq() < 0.5) return null;
@@ -127,6 +129,16 @@ export class ServerPlayer implements HostPlayer, PlayerState {
     this.shots++;
     this.idle = 0;
     return { weapon: w, origin, dir: dir.normalize(), spread: clamp(s, d.scope ? 0 : d.spread * 0.3, 0.2), seed, at };
+  }
+
+  /** Checks a blow with the knife, which began a moment before it lands; null when it is not allowed. */
+  takeCut({ b, o, d, at }: Untrusted<CutMessage>): (Cut & { at: number }) | null {
+    if (!this.alive || !isBlow(b) || !isTriple(o) || !isTriple(d) || !isNumber(at)) return null;
+    const { lands, rate } = KNIFE[b], began = this.room.time - lands, origin = new THREE.Vector3(...o), dir = new THREE.Vector3(...d);
+    if (began < this.cutAt - BURST || origin.distanceTo(this.eye) > 3 || dir.lengthSq() < 0.5) return null;
+    this.cutAt = Math.max(began, this.cutAt) + rate;
+    this.idle = 0;
+    return { blow: b, origin, dir: dir.normalize(), at };
   }
 
   /** Checks a throw; null when it is not allowed. */

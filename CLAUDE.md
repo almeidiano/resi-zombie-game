@@ -35,12 +35,12 @@ CI runs typecheck, tests and both builds on every pull request. Run them before 
 - `src/sim/`: the rules, without rendering or DOM. **Used by both the browser and the server.**
 - `src/`: the browser side: drawing, sound, input, HUD, lobby. `main.ts` holds `Game`, `online.ts` a
   game that runs on the server, `ragdoll.ts` the falling bodies (Rapier, never on the server),
-  `reload.ts` hands and gun parts while reloading,
+  `reload.ts` hands and gun parts while reloading, `knife.ts` the knife and its motion,
   `daylight.ts` sky and light, which only follow `src/sim/daytime.ts` and change no rules,
   `facade.ts` and `hall.ts` the outside and inside of the buildings.
 - `server/`: `app.ts` connections and rooms, `room.ts` one game, `player.ts` one person, `map.ts` reads the map.
 - `test/`: `sim` rules, `room` a room without a network, `app` the real server over WebSockets, `ragdoll` who
-  goes limp and when, `daytime` the day and night cycle, `reload` hands on the guns, `building` the hall and its stairs.
+  goes limp and when, `daytime` the day and night cycle, `reload` hands on the guns, `knife` its two blows, `building` the hall and its stairs.
 - `infra/`: CloudFormation and deploy script. `pages/`: the one page on GitHub Pages.
 - `ferramentas/`: tools that rebuild and measure the map, written in Portuguese.
 
@@ -62,7 +62,7 @@ Node.js runs the `.ts` files as they are (22.18 or newer), so there is no build 
 - Only syntax that can be erased: no `enum`, `namespace` or parameter properties.
 - Imports name the real file (`./util.ts`), and types use `import type` or `type`.
 - `src/sim/` is checked twice, once without the DOM. Nothing there may use `window`, `document` or audio.
-- Lists of zombies and weapons are `Record<ZombieType, ...>` and `Record<WeaponKind, ...>`, so
+- Lists of zombies and weapons are `Record<ZombieType, ...>` and `Record<GunKind, ...>`, so
   `npm run typecheck` points at most places a new one is missing. The topic files list the rest.
 
 ## Style

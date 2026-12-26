@@ -5,8 +5,9 @@ import type { KillerKind } from './sim/weapons.ts';
 const KEEP = 6, LIFE = 5500; // lines, and ms each stays
 /** A viewBox and a path. */
 type Icon = [string, string];
-// Side views of the guns, pointing right.
+// Side views of the weapons, pointing right.
 const ICONS: Record<KillerKind, Icon> = {
+  knife: ['0 0 36 16', 'M0 6h11V4h3v2h15l7 3-6 2H14v1h-3v-2H0z'],
   pistol: ['0 0 26 16', 'M1 2h22v5H12l-1 3H8l-2 6H1l2-8H1z'],
   shotgun: ['0 0 52 16', 'M0 6l12-3h38v3H34v3H20l-6-1-4 3-9 4z'],
   smg: ['0 0 40 16', 'M0 2h2v2h8V2h15V0h3v2h7v2h5v2h-5v2H24l3 7-4 1-3-8h-4l-2 6h-4l2-7H2v5H0z'],

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Gun } from './guns.ts';
 import type { Triple } from './sim/util.ts';
-import type { WeaponKind } from './sim/weapons.ts';
+import type { GunKind } from './sim/weapons.ts';
 
 // How hands and loose parts move while a gun is reloaded, and while its pump or bolt is worked after a shot.
 // Only for the eye: how long it takes and when the ammo counts is up to `WEAPONS` and `Weapons`.
@@ -9,7 +9,7 @@ import type { WeaponKind } from './sim/weapons.ts';
 /** What a hand is on. It goes along when that part moves; 'rest' is where it is while shooting. */
 export type Hold = 'rest' | 'mag' | 'slide';
 /** Values at moments from 0, the start, to 1, the end. In between they change smoothly. */
-type Track<T> = [at: number, value: T][];
+export type Track<T> = [at: number, value: T][];
 /** A noise: when, how high in Hz, how loud. */
 export type Click = [at: number, hz: number, vol: number];
 
@@ -33,7 +33,7 @@ const HOME: Triple = [0, 0, 0];
 const STILL: Track<Hold> = [[0, 'rest']];
 
 /** One reload, or one shell for weapons loaded one shell at a time. */
-export const RELOAD: Record<WeaponKind, Motion> = {
+export const RELOAD: Record<GunKind, Motion> = {
   pistol: {
     left: [[0, 'rest'], [0.14, 'mag'], [0.62, 'mag'], [0.74, 'slide'], [0.86, 'slide'], [1, 'rest']],
     mag: [[0.15, HOME], [0.25, [0, -0.12, -0.027]], [0.37, [-0.13, -0.36, 0.02]], [0.4, [-0.13, -0.36, 0.02]], [0.52, [0, -0.12, -0.027]], [0.6, HOME]],
@@ -68,7 +68,7 @@ export const RELOAD: Record<WeaponKind, Motion> = {
 };
 
 /** What follows a shot until the next one can be fired. */
-export const CYCLE: Partial<Record<WeaponKind, Motion>> = {
+export const CYCLE: Partial<Record<GunKind, Motion>> = {
   shotgun: {
     tilt: [[0.3, 0], [0.5, 1], [0.7, 1], [0.95, 0]],
     slide: [[0.38, 0], [0.56, 1], [0.62, 1], [0.8, 0]],
@@ -86,7 +86,7 @@ export const CYCLE: Partial<Record<WeaponKind, Motion>> = {
 export const CHAMBER = 0.25;
 
 /** How far the slide, pump or bolt travels. */
-const TRAVEL: Record<WeaponKind, number> = { pistol: 0.07, shotgun: 0.14, smg: 0.08, sniper: 0.09 };
+const TRAVEL: Record<GunKind, number> = { pistol: 0.07, shotgun: 0.14, smg: 0.08, sniper: 0.09 };
 /** The bolt turns around its own axis, this high in the gun. */
 const BOLT = 0.065, TURN = 1.05;
 
@@ -94,7 +94,7 @@ const BOLT = 0.065, TURN = 1.05;
 interface Grip { p: Triple; r?: Triple }
 const RIGHT: Grip = { p: [0, -0.06, 0.03], r: [0.28, 0.12, 0] };
 const LEFT: Triple = [0.35, -0.5, 0];
-const GRIPS: Record<WeaponKind, { mag: Grip; slide: Grip }> = {
+const GRIPS: Record<GunKind, { mag: Grip; slide: Grip }> = {
   pistol: { mag: { p: [-0.01, -0.15, -0.02] }, slide: { p: [-0.02, 0.085, 0.045] } },
   shotgun: { mag: { p: [-0.01, -0.045, -0.02] }, slide: { p: [0.01, -0.055, -0.38], r: LEFT } },
   smg: { mag: { p: [-0.01, -0.19, -0.165] }, slide: { p: [-0.065, 0.1, -0.3] } },
@@ -108,7 +108,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _z = new THREE.Vector3
 const lerp = THREE.MathUtils.lerp;
 
 /** The keys around `t`, and how far it is from one to the other. */
-function around<T>(track: Track<T>, t: number): [T, T, number] {
+export function around<T>(track: Track<T>, t: number): [T, T, number] {
   const i = track.findIndex(([at]) => at > t);
   if (i === 0) return [track[0][1], track[0][1], 0];
   if (i < 0) { const last = track[track.length - 1][1]; return [last, last, 0]; }
@@ -133,7 +133,7 @@ export interface Handling {
 }
 
 /** Moves the parts of a gun, and the hands on it if it has any. */
-export function handle(gun: Gun, kind: WeaponKind, { reload, cycle, work, loaded }: Handling, hands?: Hands) {
+export function handle(gun: Gun, kind: GunKind, { reload, cycle, work, loaded }: Handling, hands?: Hands) {
   const { slide, mag, rounds, support } = gun.userData;
   const r = RELOAD[kind], c = CYCLE[kind];
 

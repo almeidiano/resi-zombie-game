@@ -19,8 +19,8 @@ real file (`./util.ts`). `npm run typecheck` reports anything else.
 For multiplayer on your own machine, run `npm run server` in a second terminal. Then choose
 Multiplayer in the menu, pick a nickname and create a room.
 
-Controls: WASD move, Shift sprint, Space jump, mouse aim, left click shoot, right click aim,
-1/2/3/4 or wheel to change weapon, G grenade, R reload, V first/third person, F flashlight, Enter start the
+Controls: WASD move, Shift sprint, Space jump, mouse aim, left click shoot, right click aim
+(with the knife: left click a quick slash, right click a slow, strong stab), 1 to 5 or wheel to change weapon, G grenade, R reload, V first/third person, F flashlight, Enter start the
 next wave early (single player), Tab scores (multiplayer), Esc pause.
 
 Play online: <https://almeidiano.github.io/resi-zombie-game/>
@@ -29,8 +29,10 @@ Play online: <https://almeidiano.github.io/resi-zombie-game/>
 
 | What | File |
 | --- | --- |
-| Weapon damage, magazines, fire rate, spread | `WEAPONS` in `src/sim/weapons.ts` |
+| Knife: damage, pace and reach of both blows | `KNIFE` in `src/sim/weapons.ts` |
+| Gun damage, magazines, fire rate, spread | `WEAPONS` in `src/sim/weapons.ts` |
 | How hands and guns move while reloading | `RELOAD` and `CYCLE` in `src/reload.ts` |
+| How the knife moves | `FIST` (first person) and `ARM` (third) in `src/knife.ts` |
 | Ammo from drops and from clearing a wave | `SUPPLIES` in `src/sim/weapons.ts` |
 | Grenades: how many you get, fuse, blast | `GRENADE` in `src/sim/weapons.ts` |
 | How much a ballistic vest holds, and its share of a blow | `VEST` in `src/sim/pickups.ts` |

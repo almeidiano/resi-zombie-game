@@ -7,7 +7,7 @@ import type { Rocks } from './rocks.ts';
 import type { ZombieType } from './types.ts';
 import type { Point, Triple } from './util.ts';
 import type { Waves } from './waves.ts';
-import type { KillerKind, PickupKind, SupplyKind, WeaponKind, Wound } from './weapons.ts';
+import type { Blow, GunKind, KillerKind, PickupKind, SupplyKind, Wound } from './weapons.ts';
 import type { Horde } from './zombies.ts';
 
 /** A player as the rules see one, be it the person at this page or someone in a room. */
@@ -72,7 +72,8 @@ export interface KillEvent { e: 'kill'; by: number; name: string; w: KillerKind;
 export type RoomEvent =
   | KillEvent
   | { e: 'joined' | 'left'; name: string }
-  | { e: 'shot'; by: number; w: WeaponKind; to: Triple[] }
+  | { e: 'shot'; by: number; w: GunKind; to: Triple[] }
+  | { e: 'cut'; by: number; b: Blow }
   | { e: 'down'; id: number; name: string }
   | { e: 'over'; n: number };
 
