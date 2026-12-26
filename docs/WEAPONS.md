@@ -1,11 +1,13 @@
 # Weapons and supplies
 
-Everything that affects the rules is in `src/sim/weapons.ts`: `WEAPONS` (damage, magazine, fire rate,
-spread and so on, with units in `WeaponDef`), `ORDER` and `SUPPLIES`. `src/weapons.ts` is the browser side:
-input, reloading, and the gun on screen. `src/reload.ts` moves its parts and the hands.
+Everything that affects the rules is in `src/sim/weapons.ts`: `WEAPONS` (the guns: damage, magazine, fire rate,
+spread and so on, with units in `WeaponDef`), `KNIFE`, `ORDER` and `SUPPLIES`. `src/weapons.ts` is the browser side:
+input, reloading, and the weapon on screen. `src/reload.ts` moves the parts of a gun and the hands, `src/knife.ts`
+has the looks and the motion of the knife.
 
-The weapons are `pistol`, `shotgun`, `smg` and `sniper`, on keys 1 to 4. A game starts with all four, but only the
-pistol has ammo. `mag` is what a magazine holds and `loaded` what is in it at the start; a `mag` of 0 could
+The weapons are `knife`, `pistol`, `shotgun`, `smg` and `sniper`, on keys 1 to 5 (`ORDER`). A `GunKind` is one that
+takes ammo (`GUNS`), a `WeaponKind` also the knife. A game starts with all of them and the pistol in hand (`FIRST`),
+and only the pistol has ammo. `mag` is what a magazine holds and `loaded` what is in it at the start; a `mag` of 0 could
 never be reloaded.
 
 ## Shooting
@@ -21,6 +23,20 @@ never be reloaded.
 - A weapon with `scope` is only accurate through its sight, which shows first person and zooms in (`Weapons.scoped`).
   Because of that the server accepts a shot without any spread from it.
 - Online, the shooter sees tracers and blood at once, but damage and kills count only when the server says so.
+
+## The knife
+
+`KNIFE` has its two blows: `slash` with the left button, quick and weak, and `stab` with the right one, slow and
+strong. The right button does not aim meanwhile (`Weapons.aiming`). Holding a button goes on.
+
+- A blow lands `lands` seconds after the click, where the player looks by then. Changing weapon before that calls it
+  off, but the next one still has to wait for `rate`.
+- `castCut` traces a few rays from the middle out to `arc` on both sides, as far as `reach`, and the first zombie takes
+  it all. Only a head right under the crosshair counts as a headshot. Walls stop a blow.
+- `landCut` also deals the damage, in the browser in single player and in `Room.cut` on the server.
+- Online the page reports a blow when it lands (`cut`). `ServerPlayer.takeCut` works out when it began and keeps the pace.
+- The knife takes no ammo and drops none, and does not count towards accuracy.
+- The motions in `src/knife.ts` go from 0 to 1 until the blow lands and on to 2 afterwards, so they follow `KNIFE`.
 
 ## Reloading on screen
 
@@ -70,15 +86,14 @@ up, and whoever wears a full one leaves the next on the ground.
 - It is gone after a new game or after coming back from being down.
 - Everyone sees it on the body: the snapshot says whether a player wears one, `hurt` how much is left.
 
-## Adding a weapon
+## Adding a gun
 
-The type checker finds the places marked with ✓ once `WeaponKind` has the new name.
+The type checker finds the places marked with ✓ once `GunKind` has the new name.
 
-1. `src/sim/weapons.ts`: `WeaponKind`, `WEAPONS` ✓, `SUPPLIES` ✓, `ROUNDS` ✓, and the end of `ORDER`, which
-   the type checker does **not** notice. `ORDER` decides the key, the HUD and what can drop.
-2. `src/sim/protocol.ts`: raise `PROTOCOL`. The weapon is sent in 2 bits, and all **4** are taken: a fifth
-   needs a wider field in `putFlags` and `getFlags`.
-3. `src/main.ts`: the keys, `[1-4]` in the key handler. `index.html`: the list of controls.
+1. `src/sim/weapons.ts`: `GunKind`, `WEAPONS` ✓, `SUPPLIES` ✓, `ROUNDS` ✓, and the end of `GUNS`, which
+   the type checker does **not** notice. `GUNS` decides what can drop and, through `ORDER`, the key and the HUD.
+2. `src/sim/protocol.ts`: raise `PROTOCOL`. The weapon is sent as its place in `ORDER`, in a byte of its own.
+3. `src/main.ts`: the keys, `[1-5]` in the key handler. `index.html`: the list of controls.
 4. `src/guns.ts`: its shape in `PARTS` ✓. `src/weapons.ts`: `HIP` ✓, `SIGHT` ✓ and `WORK` ✓.
    `src/reload.ts`: `RELOAD` ✓, `TRAVEL` ✓, `GRIPS` ✓, and `CYCLE` if it has a pump or bolt.
 5. `src/pickups.ts`: the model ✓ and `RING` ✓ of its ammo.

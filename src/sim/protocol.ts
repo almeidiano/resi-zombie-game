@@ -5,9 +5,9 @@ import type { GameEvent } from './host.ts';
 import { STATES, TYPE_NAMES, traits, type ZombieState } from './types.ts';
 import type { Point, Triple } from './util.ts';
 import type { WaveStatus } from './waves.ts';
-import { ORDER, type PickupKind, type SupplyKind, type WeaponKind } from './weapons.ts';
+import { FIRST, ORDER, type Blow, type GunKind, type PickupKind, type SupplyKind, type WeaponKind } from './weapons.ts';
 
-export const PROTOCOL = 9;            // raise when old pages can no longer talk to the server
+export const PROTOCOL = 10;           // raise when old pages can no longer talk to the server
 export const MAX_PLAYERS = 16;
 export const TICK = 1 / 20;           // server step, and time between snapshots
 export const VIEW_DELAY = 0.1;        // how far behind the server the zombies are drawn
@@ -16,7 +16,7 @@ export const CODE_LENGTH = 5;
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 
 const SNAPSHOT = 1, MOVE = 2;
-const HEAD = 16, PLAYER = 12, ZOMBIE = 15, MOVE_SIZE = 12;
+const HEAD = 16, PLAYER = 13, ZOMBIE = 15, MOVE_SIZE = 13;
 const POS = 256;                      // steps per metre: +-128 m fits in 16 bits
 const ANGLE = 65536 / (Math.PI * 2);
 const PHASES: WaveStatus['phase'][] = ['break', 'fight', 'over'];
@@ -46,7 +46,7 @@ export type KickReason = 'idle' | 'crash';
 
 export interface ShotMessage {
   t: 'shot';
-  w: WeaponKind;
+  w: GunKind;
   /** From where, in which direction, and with how much spread. */
   o: Triple;
   d: Triple;
@@ -55,6 +55,9 @@ export interface ShotMessage {
   /** The moment that was on the shooter's screen. */
   at: number;
 }
+
+/** A blow with the knife that lands now; the rest as in a shot. */
+export interface CutMessage { t: 'cut'; b: Blow; o: Triple; d: Triple; at: number }
 
 /** A grenade, from where and in which direction. */
 export interface TossMessage { t: 'toss'; o: Triple; d: Triple }
@@ -65,6 +68,7 @@ export type ClientMessage =
   | { t: 'create'; open: boolean }
   | { t: 'join'; code: string }
   | ShotMessage
+  | CutMessage
   | TossMessage;
 
 export type ServerMessage =
@@ -86,8 +90,9 @@ const putPos = (v: DataView, o: number, p: Point) => { for (const k of ['x', 'y'
 const getPos = (v: DataView, o: number): Point => ({ x: v.getInt16(o, true) / POS, y: v.getInt16(o + 2, true) / POS, z: v.getInt16(o + 4, true) / POS });
 const byte = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
 
-const putFlags = (p: Partial<PlayerFlags> & { weapon: WeaponKind }) => (p.alive ? 1 : 0) | (p.onGround ? 2 : 0) | (p.sprinting ? 4 : 0) | (p.aiming ? 8 : 0) | (p.reloading ? 16 : 0) | (ORDER.indexOf(p.weapon) << 5) | (p.vest ? 128 : 0);
-const getFlags = (f: number): PlayerFlags => ({ alive: !!(f & 1), onGround: !!(f & 2), sprinting: !!(f & 4), aiming: !!(f & 8), reloading: !!(f & 16), vest: !!(f & 128), weapon: ORDER[(f >> 5) & 3] ?? ORDER[0] });
+// Two bytes: the weapon has the second one to itself.
+const putFlags = (p: Partial<PlayerFlags> & { weapon: WeaponKind }) => (p.alive ? 1 : 0) | (p.onGround ? 2 : 0) | (p.sprinting ? 4 : 0) | (p.aiming ? 8 : 0) | (p.reloading ? 16 : 0) | (p.vest ? 32 : 0) | (ORDER.indexOf(p.weapon) << 8);
+const getFlags = (f: number): PlayerFlags => ({ alive: !!(f & 1), onGround: !!(f & 2), sprinting: !!(f & 4), aiming: !!(f & 8), reloading: !!(f & 16), vest: !!(f & 32), weapon: ORDER[f >> 8] ?? FIRST });
 
 export function encodeSnapshot({ time, phase, wave, timer, remaining, players, zombies }: Snapshot) {
   const v = new DataView(new ArrayBuffer(HEAD + players.length * PLAYER + zombies.length * ZOMBIE));
@@ -102,11 +107,11 @@ export function encodeSnapshot({ time, phase, wave, timer, remaining, players, z
   let o = HEAD;
   for (const p of players) {
     v.setUint8(o, p.id);
-    v.setUint8(o + 1, putFlags(p));
-    v.setUint8(o + 2, byte(Math.ceil(p.hp)));
-    putPos(v, o + 3, p.pos);
-    v.setUint16(o + 9, Math.round(p.yaw * ANGLE) & 0xffff, true);
-    v.setInt8(o + 11, Math.round(p.pitch * 80));
+    v.setUint16(o + 1, putFlags(p), true);
+    v.setUint8(o + 3, byte(Math.ceil(p.hp)));
+    putPos(v, o + 4, p.pos);
+    v.setUint16(o + 10, Math.round(p.yaw * ANGLE) & 0xffff, true);
+    v.setInt8(o + 12, Math.round(p.pitch * 80));
     o += PLAYER;
   }
   for (const z of zombies) {
@@ -132,7 +137,7 @@ export function decodeSnapshot(buffer: ArrayBuffer): Snapshot | null {
   };
   let o = HEAD;
   for (let i = v.getUint8(1); i > 0; i--, o += PLAYER) {
-    snap.players.push({ id: v.getUint8(o), ...getFlags(v.getUint8(o + 1)), hp: v.getUint8(o + 2), pos: getPos(v, o + 3), yaw: v.getUint16(o + 9, true) / ANGLE, pitch: v.getInt8(o + 11) / 80 });
+    snap.players.push({ id: v.getUint8(o), ...getFlags(v.getUint16(o + 1, true)), hp: v.getUint8(o + 3), pos: getPos(v, o + 4), yaw: v.getUint16(o + 10, true) / ANGLE, pitch: v.getInt8(o + 12) / 80 });
   }
   for (let i = v.getUint16(2, true); i > 0; i--, o += ZOMBIE) {
     const id = v.getUint16(o, true), k = v.getUint8(o + 2), f = v.getUint8(o + 14), type = TYPE_NAMES[k & 7];
@@ -149,10 +154,10 @@ export function encodeMove(seq: number, p: Partial<PlayerFlags> & { weapon: Weap
   const v = new DataView(new ArrayBuffer(MOVE_SIZE));
   v.setUint8(0, MOVE);
   v.setUint8(1, seq);
-  v.setUint8(2, putFlags(p));
-  putPos(v, 3, p.pos);
-  v.setUint16(9, Math.round(p.yaw * ANGLE) & 0xffff, true);
-  v.setInt8(11, Math.round(p.pitch * 80));
+  v.setUint16(2, putFlags(p), true);
+  putPos(v, 4, p.pos);
+  v.setUint16(10, Math.round(p.yaw * ANGLE) & 0xffff, true);
+  v.setInt8(12, Math.round(p.pitch * 80));
   return v.buffer;
 }
 
@@ -160,5 +165,5 @@ export function encodeMove(seq: number, p: Partial<PlayerFlags> & { weapon: Weap
 export function decodeMove(data: Uint8Array): Move | null {
   if (data.byteLength !== MOVE_SIZE || data[0] !== MOVE) return null;
   const v = new DataView(data.buffer, data.byteOffset, MOVE_SIZE);
-  return { seq: v.getUint8(1), ...getFlags(v.getUint8(2)), pos: getPos(v, 3), yaw: v.getUint16(9, true) / ANGLE, pitch: v.getInt8(11) / 80 };
+  return { seq: v.getUint8(1), ...getFlags(v.getUint16(2, true)), pos: getPos(v, 4), yaw: v.getUint16(10, true) / ANGLE, pitch: v.getInt8(12) / 80 };
 }

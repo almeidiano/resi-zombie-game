@@ -9,6 +9,7 @@ import type { Point } from './sim/util.ts';
 import { colorOf } from './teammate.ts';
 
 const MAP_RADIUS = 42; // metres shown from the centre to the edge of the minimap
+const nameOf = (k: WeaponKind) => (k === 'knife' ? 'Knife' : WEAPONS[k].name);
 const DOT: Record<ZombieType, string> = { walker: '#ff6a4d', runner: '#ffb02e', bloater: '#b7f23c', flyer: '#d79bff', brute: '#ff2e2e' };
 const DOT_SIZE: Partial<Record<ZombieType, number>> = { bloater: 2.2, brute: 3 };
 const IDS = ['hud', 'hp', 'hpBar', 'vest', 'armor', 'stamina', 'wave', 'waveNote', 'bosses', 'score', 'mag', 'reserve', 'slots', 'cross', 'scope', 'marker', 'banner', 'bannerTitle', 'bannerNote', 'toast', 'warn', 'vignette', 'hurtDir', 'map', 'reloadBar', 'team', 'board', 'boardTitle', 'boardRows', 'boardNet', 'lag'] as const;
@@ -33,7 +34,7 @@ export class Hud {
   constructor(game: Game) {
     this.game = game;
     this.el = Object.fromEntries(IDS.map((k) => [k, $(k)])) as Elements;
-    this.el.slots.innerHTML = ORDER.map((k, i) => `<li data-k="${k}"><kbd>${i + 1}</kbd>${WEAPONS[k].name}</li>`).join('');
+    this.el.slots.innerHTML = ORDER.map((k, i) => `<li data-k="${k}"><kbd>${i + 1}</kbd>${nameOf(k)}</li>`).join('');
     this.slotEls = [...this.el.slots.querySelectorAll('li')];
     this.grenades.innerHTML = '<kbd>G</kbd>Grenades <span></span>';
     this.el.slots.append(this.grenades);
@@ -91,18 +92,22 @@ export class Hud {
     if (online) this.#drawTeam(online, over);
     this.#text('score', score.toLocaleString('en-US'));
 
-    const a = weapons.ammo[weapons.current];
-    this.#text('mag', String(a.mag));
-    this.#text('reserve', a.reserve === Infinity ? '∞' : String(a.reserve));
-    this.el.mag.classList.toggle('empty', a.mag <= weapons.def.mag * 0.25);
+    const { gun } = weapons;
+    this.el.mag.parentElement!.style.visibility = gun ? '' : 'hidden'; // hidden, so that the list above stays where it is
+    if (gun) {
+      const a = weapons.ammo[gun];
+      this.#text('mag', String(a.mag));
+      this.#text('reserve', a.reserve === Infinity ? '∞' : String(a.reserve));
+      this.el.mag.classList.toggle('empty', a.mag <= WEAPONS[gun].mag * 0.25);
+    }
     this.slotEls.forEach((s) => {
-      const k = s.dataset.k as WeaponKind, w = weapons.ammo[k];
+      const k = s.dataset.k as WeaponKind;
       s.classList.toggle('on', k === weapons.current);
-      s.classList.toggle('dry', w.mag + w.reserve === 0);
+      s.classList.toggle('dry', k !== 'knife' && weapons.ammo[k].mag + weapons.ammo[k].reserve === 0);
     });
     this.grenades.lastElementChild!.textContent = String(weapons.grenades);
     this.grenades.classList.toggle('dry', !weapons.grenades);
-    const r = weapons.reloading > 0 ? 1 - weapons.reloading / weapons.def.reload : 0;
+    const r = gun && weapons.reloading > 0 ? 1 - weapons.reloading / WEAPONS[gun].reload : 0;
     this.el.reloadBar.style.opacity = r > 0 ? '1' : '0';
     (this.el.reloadBar.firstElementChild as HTMLElement).style.transform = `scaleX(${r})`;
 

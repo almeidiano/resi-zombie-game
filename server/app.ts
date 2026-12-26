@@ -159,6 +159,7 @@ export function createApp({ map, origins = [], maxRooms = 4, maxPerAddress = 40,
         }
         case 'leave': leave(); sendRooms(); break;
         case 'shot': if (player) room?.shoot(player, m); break;
+        case 'cut': if (player) room?.cut(player, m); break;
         case 'toss': if (player) room?.toss(player, m); break;
         // Anything else, a request to pause or to start the next wave included, does nothing.
       }

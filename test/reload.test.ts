@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { makeArm, makeGun } from '../src/guns.ts';
 import { CYCLE, RELOAD, handle, type Handling } from '../src/reload.ts';
-import { ORDER, WEAPONS, type WeaponKind } from '../src/sim/weapons.ts';
+import { GUNS, WEAPONS, type GunKind } from '../src/sim/weapons.ts';
 
 /** A gun in two hands, and a function that puts it at a moment of its handling. */
-function setup(kind: WeaponKind) {
+function setup(kind: GunKind) {
   const gun = makeGun(kind), hands = { left: makeArm(), right: makeArm() };
   const { slide, mag, rounds } = gun.userData;
   const pose = (over: Partial<Handling> = {}) => handle(gun, kind, { reload: 0, cycle: 1, work: 1, loaded: false, ...over }, hands);
@@ -17,7 +17,7 @@ const moments = Array.from({ length: 101 }, (_, i) => i / 100);
 const drift = (offsets: THREE.Vector3[]) => Math.max(...offsets.map((o) => o.distanceTo(offsets[0])));
 
 test('the moments of every motion are in order', () => {
-  for (const kind of ORDER) for (const motion of [RELOAD[kind], CYCLE[kind]]) {
+  for (const kind of GUNS) for (const motion of [RELOAD[kind], CYCLE[kind]]) {
     for (const track of [motion?.tilt, motion?.slide, motion?.lift, motion?.mag, motion?.left, motion?.right, motion?.clicks]) {
       for (const [i, [at]] of (track ?? []).entries()) assert.ok(at >= 0 && at <= 1 && (!i || at > track![i - 1][0]), `${kind} at ${at}`);
     }
@@ -25,7 +25,7 @@ test('the moments of every motion are in order', () => {
 });
 
 test('a reload leaves the gun as it was, with a full magazine', () => {
-  for (const kind of ORDER.filter((k) => !WEAPONS[k].shells)) {
+  for (const kind of GUNS.filter((k) => !WEAPONS[k].shells)) {
     const { hands, slide, mag, rounds, pose } = setup(kind);
     pose({ work: 0 });
     const before = [hands.left, hands.right, slide, mag].map((o) => o.position.clone());
@@ -39,7 +39,7 @@ test('a reload leaves the gun as it was, with a full magazine', () => {
 });
 
 test('the left hand carries the magazine out of the gun and a new one in', () => {
-  for (const kind of ORDER) {
+  for (const kind of GUNS) {
     const { hands, mag, pose } = setup(kind), held: THREE.Vector3[] = [];
     let far = 0;
     for (const reload of moments) {
@@ -70,7 +70,7 @@ test('a hand is on the slide, the pump or the bolt while it is pulled back', () 
 });
 
 test('without hands no magazine hangs in the air', () => {
-  for (const kind of ORDER) {
+  for (const kind of GUNS) {
     const gun = makeGun(kind), { mag } = gun.userData;
     for (const reload of moments) {
       handle(gun, kind, { reload, cycle: 1, work: 1, loaded: false });

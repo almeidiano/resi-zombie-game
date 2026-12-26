@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { box, tube, merge, sharedMaterial } from './lowpoly.ts';
 import type { Triple } from './sim/util.ts';
-import { ORDER, type WeaponKind } from './sim/weapons.ts';
+import { GUNS, type GunKind } from './sim/weapons.ts';
 
 export interface Gun extends THREE.Group {
   userData: {
@@ -18,7 +18,7 @@ export interface Gun extends THREE.Group {
     star: THREE.Mesh;
   };
 }
-export type GunSet = Record<WeaponKind, Gun>;
+export type GunSet = Record<GunKind, Gun>;
 type Shape = 'body' | 'slide' | 'mag' | 'rounds';
 interface GunParts extends Record<Shape, THREE.BufferGeometry[]> { muzzle: Triple; support: Triple }
 
@@ -26,7 +26,7 @@ interface GunParts extends Record<Shape, THREE.BufferGeometry[]> { muzzle: Tripl
 const STEEL = '#3b4048', DARK = '#1e2126', WOOD = '#7a4a26', LIGHT = '#6a727c', GUNMETAL = '#363b43', GREY = '#555d68', BRASS = '#d8b24a';
 const X90: Triple = [Math.PI / 2, 0, 0];
 
-const PARTS: Record<WeaponKind, GunParts> = {
+const PARTS: Record<GunKind, GunParts> = {
   pistol: {
     body: [
       box(0.04, 0.05, 0.2, DARK, { p: [0, 0.03, -0.08] }), box(0.036, 0.13, 0.055, WOOD, { p: [0, -0.05, 0.0], r: [0.22, 0, 0] }),
@@ -94,10 +94,10 @@ const PARTS: Record<WeaponKind, GunParts> = {
     muzzle: [0, 0.062, -0.97], support: [0.01, -0.01, -0.36],
   },
 };
-const geo: Partial<Record<WeaponKind, Record<Shape, THREE.BufferGeometry>>> = {};
+const geo: Partial<Record<GunKind, Record<Shape, THREE.BufferGeometry>>> = {};
 const starGeo = new THREE.OctahedronGeometry(0.07, 0), starMat = new THREE.MeshBasicMaterial({ color: '#ffdf9a' });
 
-export function makeGun(kind: WeaponKind) {
+export function makeGun(kind: GunKind) {
   const p = PARTS[kind], shape = (geo[kind] ??= { body: merge(p.body), slide: merge(p.slide), mag: merge(p.mag), rounds: merge(p.rounds) });
   const g = new THREE.Group() as Gun;
   const [body, slide, mag, rounds] = [shape.body, shape.slide, shape.mag, shape.rounds].map((s) => new THREE.Mesh(s, sharedMaterial));
@@ -126,9 +126,9 @@ export function makeArm() {
 }
 
 
-/** Every weapon at once in a character's hands, to be shown one at a time. */
+/** Every gun at once in a character's hands, to be shown one at a time. */
 export function makeGunSet(mount: THREE.Object3D) {
   const set = {} as GunSet;
-  for (const k of ORDER) { set[k] = makeGun(k); mount.add(set[k]); }
+  for (const k of GUNS) { set[k] = makeGun(k); mount.add(set[k]); }
   return set;
 }

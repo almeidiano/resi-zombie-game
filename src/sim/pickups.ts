@@ -1,6 +1,6 @@
 import type { Host } from './host.ts';
 import { xyz, type Point } from './util.ts';
-import { GRENADE, ORDER, type PickupKind } from './weapons.ts';
+import { GRENADE, GUNS, type PickupKind } from './weapons.ts';
 import type { Zombie } from './zombies.ts';
 
 /** gain: per vest; max: the most a player can wear; share: how much of a blow it takes until it is worn out. */
@@ -13,7 +13,7 @@ export function soak(p: { armor: number }, amount: number) {
 }
 
 const LIFE = 32; // seconds a drop stays on the ground
-export const anyAmmo = () => ORDER[Math.floor(Math.random() * ORDER.length)];
+export const anyAmmo = () => GUNS[Math.floor(Math.random() * GUNS.length)];
 
 /** Something on the ground: a medkit, a grenade, a vest, or ammunition for a weapon. `t` is its age in seconds. */
 export interface Drop extends Point { id: number; kind: PickupKind; t: number }
@@ -43,7 +43,7 @@ export class Pickups {
       if (n >= 0) this.drop(kind, nav.cellX(n), nav.cellZ(n), y); else this.drop(kind, x + dx, z, y);
     };
     const low = killer.hp < 45, roll = Math.random();
-    if (zombie.type === 'brute') this.scatter(zombie, [...ORDER, 'med']);
+    if (zombie.type === 'brute') this.scatter(zombie, [...GUNS, 'med']);
     else if (zombie.type === 'bloater') { this.drop(anyAmmo(), x, z, y); if (low) beside('med', 1); if (roll < 0.35) beside('vest', -1); }
     else if (roll < (low ? 0.16 : 0.07)) this.drop('med', x, z, y);
     else if (roll < 0.3) this.drop(anyAmmo(), x, z, y);
