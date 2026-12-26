@@ -4,5 +4,5 @@ dist-server
 release.tar.gz
 .env*
 *.pem
-# photos and scans of the real building, a model to build from and not for the public
+# photos and scans to build from, private
 referencias
