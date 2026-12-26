@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Faces, type Space } from './lowpoly.ts';
-import { DOOR_WALL, LOT, OPENINGS, OUTLINE, SHELL, around, innerRim, type Rim } from './sim/building.ts';
+import { DOOR_WALL, LOT, OPENINGS, OUTLINE, PLAN, SHELL, WINDOWS, around, floorOf, innerRim, type Rim } from './sim/building.ts';
 import type { Triple } from './sim/util.ts';
 
 // The outside of the building one can enter, as in the approved model, and the ground of its lot. What is
@@ -29,8 +29,10 @@ const grown = (o: number) => OUTLINE.map(([u, v], i) => {
 });
 
 const plain: Space = (u, y, v) => [u, y, v];
+/** A wall across the building, looking in and looking out. */
+const facing = (v: number): Space => (u, y, d) => [u, y, v + d], behind = (v: number): Space => (u, y, d) => [-u, y, v - d];
 /** The wall at the end of the front slot, from outside. */
-const doorWall: Space = (u, y, d) => [u, y, iz + d];
+const doorWall = facing(iz);
 /** The sides are alike: s is 1 on the right, -1 on the left. */
 const side = (s: number, u: number): Space => (a, y, d) => [s * (u + d), y, -s * a];
 
@@ -49,12 +51,43 @@ function ring(out: Faces, o: number, i: number, y0: number, y1: number, color: (
   }
 }
 
-function window(out: Faces, m: Space, a: number, y: number, w: number, panes: string[]) {
-  const l = a - w / 2, b = y - TALL / 2, n = panes.length, gap = 0.07, pw = (w - gap * (n + 1)) / n;
-  out.box(m, l, l + w, b, b + TALL, 0, 0.08, FRAME);
-  panes.forEach((c, i) => { const x = l + gap + i * (pw + gap); out.plate(m, x, x + pw, b + gap, b + TALL - gap, 0.1, c); });
-  if (n === 3) out.box(m, l, l + w, b + TALL - 0.24, b + TALL - 0.19, 0.09, 0.12, FRAME);
+function window(out: Faces, m: Space, a: number, y: number, w: number, panes: string[], tall = TALL) {
+  const l = a - w / 2, b = y - tall / 2, n = panes.length, gap = 0.07, pw = (w - gap * (n + 1)) / n;
+  out.box(m, l, l + w, b, b + tall, 0, 0.08, FRAME);
+  panes.forEach((c, i) => { const x = l + gap + i * (pw + gap); out.plate(m, x, x + pw, b + gap, b + tall - gap, 0.1, c); });
+  if (n === 3) out.box(m, l, l + w, b + tall - 0.24, b + tall - 0.19, 0.09, 0.12, FRAME);
   out.box(m, l - 0.06, l + w + 0.06, b - 0.1, b, 0, 0.16, CAP); // sill
+}
+
+/** On either side of the slot each flat has a kitchen and a bathroom, with bars in front of the windows. */
+function slotWindows(out: Faces) {
+  for (const s of [1, -1]) ROWS.forEach((_, k) => {
+    const m = side(-s, -slot), floor = floorOf(k);
+    for (const [v, w, y, tall, panes] of [[7.78, 1.1, 1.6, 1, [GLASS, GREY]], [6.85, 0.55, 1.82, 0.56, [CREAM]]] as const) {
+      const a = s * v, [l, r] = [a - w / 2, a + w / 2], [b, t] = [floor + y - tall / 2, floor + y + tall / 2], n = Math.round(w / 0.11);
+      window(out, m, a, floor + y, w, [...panes], tall);
+      for (let i = 0; i <= n; i++) { const x = l + 0.01 + ((w - 0.02) * i) / n; out.box(m, x - 0.008, x + 0.008, b, t, 0.13, 0.146, FRAME); }
+      for (const h of [b, (b + t) / 2, t - 0.02]) out.box(m, l, r, h, h + 0.02, 0.128, 0.15, FRAME);
+    }
+  });
+}
+
+/** Above the gate the slot goes on to the windows of the hall, over the roof of the ground floor. */
+function balcony(out: Faces) {
+  const { half, outer, gateWall, balcony: { floor, kerb, top } } = PLAN, wall = facing(outer), inner = behind(gateWall);
+  for (const r of around(half, floor, top, WINDOWS)) out.plate(wall, r.u0, r.u1, r.y0, r.y1, 0, WALL.fw);
+  for (const h of WINDOWS) out.box(wall, -h.half - 0.05, h.half + 0.05, h.y0 - 0.07, h.y0, 0, 0.06, CAP);
+  out.box(wall, -half, half, 6.36, 6.42, 0, 0.03, '#45484b'); // a joint between the panels
+  out.quad([-half, floor, gateWall], [half, floor, gateWall], [half, floor, outer], [-half, floor, outer], ROOF);
+  out.quad([-half, top, outer], [half, top, outer], [half, top, iz], [-half, top, iz], DARK);
+  out.plate(inner, -half, half, floor, kerb, 0, WALL.fs);
+  out.box(plain, -slot, slot, kerb, kerb + 0.05, gateWall - 0.04, iz + 0.05, CAP, true);
+  for (const s of [-1, 1]) {
+    const [a, b] = s < 0 ? [-gateWall, -outer] : [outer, gateWall], [c, d] = s < 0 ? [-half, -slot] : [slot, half], [e, f] = s < 0 ? [-iz, -gateWall] : [gateWall, iz];
+    out.plate(side(-s, -half), a, b, floor, top, 0, WALL.fs);
+    out.plate(side(-s, -slot), e, f, kerb, top, 0, WALL.fs);
+    out.plate(inner, c, d, kerb, top, 0, WALL.fs);
+  }
 }
 
 export function facadeShape() {
@@ -81,9 +114,11 @@ export function facadeShape() {
 
   // The slot with the entrance: lintel, joint, floor, and a block on either side.
   out.box(plain, -slot, slot, 10.8, H - 0.15, iz, iz + 0.4, DARK, true);
-  out.box(plain, -slot, slot, 6.36, 6.42, iz, iz + 0.03, '#45484b', true);
   out.box(plain, -slot, slot, 0, 0.06, iz, hl + 0.45, TAN, true);
   for (const s of [-1, 1]) out.box(plain, s * 1.21 - 0.49, s * 1.21 + 0.49, 0, 0.3, hl + 0.02, hl + 0.75, TAN, true);
+
+  balcony(out);
+  slotWindows(out);
 
   for (const s of [1, -1]) {
     const w = side(s, hw), c = side(s, ix), D = GLASS, G = GREY, T = BROWN, C = CREAM;

@@ -2,18 +2,20 @@ import * as THREE from 'three';
 import type { Rig } from './characters.ts';
 import type { Game, Input } from './main.ts';
 import type { Ragdoll } from './ragdoll.ts';
-import { makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
+import { TALL, makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
 import type { HostPlayer } from './sim/host.ts';
 import { VEST, soak } from './sim/pickups.ts';
 import type { Point } from './sim/util.ts';
 import { GRENADE, describeGrenades, describeSupply, type PickupKind, type SupplyKind } from './sim/weapons.ts';
 
-const RADIUS = 0.38, HEIGHT = 1.75, EYE = 1.62;
+const RADIUS = 0.38, EYE = 1.62;
 const WALK = 4.7, SPRINT = 7.4, AIM = 2.9;
 const GRAVITY = 19, JUMP = 7.6; // clears about 1.5 m: enough for cars and the terrace wall
+const HEADROOM = 0.15;          // what a jump in the building leaves between the head and the ceiling
 const TP = { back: 3.0, right: 0.62, up: 0.18 };
 
 const _seg = new THREE.Line3(), _box = new THREE.Box3(), _tri = new THREE.Vector3(), _cap = new THREE.Vector3(), _d = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _wish = new THREE.Vector3(), _cam = new THREE.Vector3();
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -146,7 +148,7 @@ export class Player implements HostPlayer, SurvivorPose {
     this.deadT += dt;
     this.aim = lerp(this.aim, 0, damp(14, dt));
     this.gait = 0;
-    const hips = lerp(this.rig.dims.hip, 0.12, clamp(this.deadT / 0.7, 0, 1)); // their height above the ground
+    const hips = lerp(this.rig.dims.hip * this.rig.root.scale.y, 0.12, clamp(this.deadT / 0.7, 0, 1)); // their height above the ground
     this.pos.copy(this.doll.pos).setY(this.doll.pos.y - hips);
     this.#stayInWorld(dt);
   }
@@ -171,7 +173,7 @@ export class Player implements HostPlayer, SurvivorPose {
     this.vel.z = lerp(this.vel.z, _wish.z * speed, k);
     this.knock.multiplyScalar(Math.exp(-dt * (this.flung ? 0.4 : 6)));
 
-    if (ctl.jump && this.air < 0.12 && this.vy <= 0.5) { this.vy = JUMP; this.air = 1; this.onGround = false; }
+    if (ctl.jump && this.air < 0.12 && this.vy <= 0.5) { this.vy = this.#spring(); this.air = 1; this.onGround = false; }
 
     const x0 = this.pos.x, z0 = this.pos.z;
     const steps = Math.max(2, Math.ceil(dt / 0.006));
@@ -194,6 +196,14 @@ export class Player implements HostPlayer, SurvivorPose {
     poseSurvivor(this.rig, this.gunMount, this);
   }
 
+  /** Speed of a jump. Nobody hits their head on the ceiling of a real hall, so in the building it is a lower one. */
+  #spring() {
+    const { nav } = this.game.world, p = this.pos;
+    if (!nav.indoors(nav.index(p.x, p.z, p.y))) return JUMP;
+    const hit = this.game.world.raycast(_d.set(p.x, p.y + 1, p.z), UP, 4);
+    return hit ? Math.min(JUMP, Math.sqrt(2 * GRAVITY * Math.max(0, hit.distance + 1 - TALL - HEADROOM))) : JUMP;
+  }
+
   #step(dt: number) {
     const p = this.pos;
     this.vy -= GRAVITY * dt;
@@ -204,7 +214,7 @@ export class Player implements HostPlayer, SurvivorPose {
 
     // Capsule against the scan's own triangles.
     _seg.start.set(p.x, p.y + RADIUS, p.z);
-    _seg.end.set(p.x, p.y + HEIGHT - RADIUS, p.z);
+    _seg.end.set(p.x, p.y + TALL - RADIUS, p.z);
     const y0 = _seg.start.y, x0 = _seg.start.x, z0 = _seg.start.z;
     _box.makeEmpty().expandByPoint(_seg.start).expandByPoint(_seg.end);
     _box.min.addScalar(-RADIUS);
@@ -250,7 +260,7 @@ export class Player implements HostPlayer, SurvivorPose {
     if (inside && this.onGround && Math.abs(p.y - h) < 0.4) this.safe.copy(p);
 
     // Rooftops and the woods cannot be reached by the horde, so they are not a refuge.
-    const refuge = !this.game.mapOnly && !inside && nav.nearestOpen(p.x, p.z, 5, true) < 0;
+    const refuge = !this.game.mapOnly && !inside && nav.nearestOpen(p.x, p.z, 5, true, p.y) < 0;
     this.outside = refuge ? this.outside + dt : 0;
     hud.warn(this.outside > 0.5 ? `Get back to the condo${this.outside < 5 ? ` · ${Math.ceil(5 - this.outside)}` : ''}` : '');
     if (this.outside > 5 && !this.game.online) { this.outside -= 0.5; this.damage(6, null); } // online, the server does this

@@ -25,29 +25,32 @@ export const SHELL = { hw: 9.3, hl: 8.7, slot: 0.9, slotDepth: 2.4, recess: 2.32
 
 /** How much wider than in real life the hall and the stairs are, so that a Bloater fits. */
 const WIDER = 1.15;
-const HALL = 2.56 * WIDER, FLIGHT = 1.18 * WIDER;
+/** Measured in the real building: the width of the hall and of a flight of stairs, and from the floor to the ceiling. */
+const HALL = 2.5 * WIDER, FLIGHT = 1.16 * WIDER, ROOM = 2.64;
+/** From the front wall to the stairs, on the ground floor and upstairs. The roof of what is longer below is a balcony. */
+const GROUND_LENGTH = 6.06, LENGTH = 3;
 /** How many storeys there are, the ground floor included. */
 const STOREYS = 2;
 const STEPS = 8, RISER = 0.17, TREAD = 0.26, LANDING = 1.2;
-/** How long the halls upstairs are, and how much longer the one on the ground floor is. */
-const LENGTH = 2.7, LONGER = 0.8;
 
 const inside = SHELL.hl - SHELL.slotDepth - SHELL.wall; // the inner face of the wall with the gate
-const front = inside - LONGER, stairs = front - LENGTH, landing = stairs - (STEPS - 1) * TREAD;
+const stairs = inside - GROUND_LENGTH, front = stairs + LENGTH, landing = stairs - (STEPS - 1) * TREAD;
 export const PLAN = {
   storeys: STOREYS, steps: STEPS, riser: RISER, tread: TREAD,
   /** Half the width of the hall, and of the wall between the two flights. */
   half: HALL / 2, mid: HALL / 2 - FLIGHT,
   /** From the floor to the ceiling, and to the next floor. */
-  room: 2.65, storey: 2 * STEPS * RISER,
+  room: ROOM, storey: 2 * STEPS * RISER,
   /** Height of the ground floor. */
   ground: 0.12,
-  /** Along v: the wall with the gate, the front wall upstairs, the first step, the landing and its far wall. */
-  gateWall: inside, front, stairs, landing, back: landing - LANDING,
+  /** Along v: the wall with the gate, the front wall upstairs from inside and outside, the first step, the landing and its far wall. */
+  gateWall: inside, front, outer: front + 0.2, stairs, landing, back: landing - LANDING,
   gate: { half: 0.8, height: 2.1, /** how far the leaves stand open, and how wide they are */ open: 1.92, leaf: 0.78 },
-  window: { half: 0.75, sill: 1.66, top: 2.16 },
+  window: { half: 1.02 * WIDER, sill: 1.66, top: 2.16 },
+  /** Under the window of the first floor and open to the slot: its floor, the top of its kerb, and where the lintel over it begins. */
+  balcony: { floor: 0.12 + 2 * STEPS * RISER, kerb: 0.12 + 2 * STEPS * RISER + 0.26, top: 10.8 },
 };
-const { half, mid, room, storey, back, gate, window: win } = PLAN;
+const { half, mid, room, storey, outer, back, gate, window: win, balcony } = PLAN;
 /** Height of the floor of a storey. */
 export const floorOf = (k: number) => PLAN.ground + k * storey;
 const last = STOREYS - 1, rise = STEPS * RISER, slope = RISER / TREAD;
@@ -69,11 +72,14 @@ export const OUTLINE: P2[] = (() => {
 /** The corner after which the wall at the end of the front slot begins: the only one with openings. */
 export const DOOR_WALL = 18;
 
-/** Openings in that wall: the gate, and a window for each storey above it. */
-export const OPENINGS = Array.from({ length: STOREYS }, (_, k) => (k ? { half: win.half, y0: floorOf(k) + win.sill, y1: floorOf(k) + win.top } : { half: gate.half, y0: 0, y1: floorOf(0) + gate.height }));
+type Hole = { half: number; y0: number; y1: number };
+/** Openings in that wall: the gate, and the balcony over it. */
+export const OPENINGS: Hole[] = [{ half: gate.half, y0: 0, y1: floorOf(0) + gate.height }, { half: SHELL.slot, y0: balcony.kerb, y1: balcony.top }];
+/** Those in the wall at the back of the balcony: a window for each storey. */
+export const WINDOWS: Hole[] = Array.from({ length: STOREYS - 1 }, (_, k) => ({ half: win.half, y0: floorOf(k + 1) + win.sill, y1: floorOf(k + 1) + win.top }));
 
 /** A wall from -w to w with openings one above the other in the middle, as rectangles. */
-export function around(w: number, y0: number, y1: number, holes: { half: number; y0: number; y1: number }[]) {
+export function around(w: number, y0: number, y1: number, holes: Hole[]) {
   const out: { u0: number; u1: number; y0: number; y1: number }[] = [];
   let y = y0;
   for (const h of holes) {
@@ -114,6 +120,15 @@ function solids() {
   deck(-slot, slot, inside, PLAN.ground, end + 0.45);
   deck(-slot, slot, end + 0.45, 0.06, hl + 0.45);
 
+  // The balcony: as wide as the hall below it, behind an opening as wide as the slot.
+  const { floor, kerb, top: lintel } = balcony;
+  deck(-half, half, outer, floor, inside);
+  deck(-slot, slot, inside, kerb, end);
+  deck(-half, half, outer, lintel, end);
+  across(inside, -half, half, floor, kerb);
+  for (const r of around(half, floor, lintel, WINDOWS)) across(outer, r.u0, r.u1, r.y0, r.y1);
+  for (const s of [-1, 1]) { along(s * half, outer, inside, floor, lintel); across(inside, s * slot, s * half, kerb, lintel); along(s * slot, inside, end, kerb, lintel); }
+
   // Inside.
   const top = floorOf(last) + room;
   for (const s of [-1, 1]) { along(s * half, back, front, 0, top); along(s * half, front, inside, 0, floorOf(0) + room); along(s * mid, landing, stairs, 0, top); }
@@ -126,8 +141,8 @@ function solids() {
     deck(-half, half, stairs, y + room, v1);
     if (k) {
       for (const r of around(half, y, y + room, [{ half: win.half, y0: y + win.sill, y1: y + win.top }])) across(front, r.u0, r.u1, r.y0, r.y1);
-      for (const s of [-1, 1]) along(s * win.half, front, end, y + win.sill, y + win.top);
-      for (const h of [win.sill, win.top]) deck(-win.half, win.half, front, y + h, end);
+      for (const s of [-1, 1]) along(s * win.half, front, outer, y + win.sill, y + win.top);
+      for (const h of [win.sill, win.top]) deck(-win.half, win.half, front, y + h, outer);
     } else {
       for (const r of around(half, 0, y + room, [{ half: gate.half, y0: 0, y1: y + gate.height }])) across(inside, r.u0, r.u1, r.y0, r.y1);
       for (const s of [-1, 1]) along(s * gate.half, inside, end, 0, y + gate.height);
@@ -288,14 +303,15 @@ export const HOUSE: House = {
   },
   open(k, u, v) {
     const a = Math.abs(u);
-    if (v > front - 0.2 && !k) return a <= gate.half - BODY; // the leaves of the gate, the gate, and the slot in front of it
-    if (a > half - BODY || v > front - BODY || v < back + BODY) return false;
+    if (v > inside - 1 && !k) return a <= gate.half - BODY; // the leaves of the gate, the gate, and the slot in front of it
+    if (a > half - BODY || (k && v > front - BODY) || v < back + BODY) return false;
     const flight = a >= mid + BODY;
     if (v > foot) return v > stairs + BODY || (flight && (u < 0 ? k > 0 : k < last)); // only where stairs lead on
     return flight || v < landing - BODY;
   },
   within(u, v) {
     const { hw, hl, recess, recessDepth } = SHELL, a = Math.abs(u), b = Math.abs(v), m = BODY;
+    if (a <= gate.half - BODY && v > hl) return false; // at the entrance both grids overlap, or there would be a gap between them
     return a < hw - recessDepth + m && b < hl + m || (a < hw + m && b < hl + m && b > recess - m);
   },
   doorstep: (_u, v) => v > OUT - CELL,

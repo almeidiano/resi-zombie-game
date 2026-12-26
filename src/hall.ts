@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { Faces, ball, box, merge, tube, type Space } from './lowpoly.ts';
-import { LEAVES, PLAN, SHELL, around, floorOf } from './sim/building.ts';
+import { LEAVES, PLAN, SHELL, WINDOWS, around, floorOf } from './sim/building.ts';
 import type { Triple } from './sim/util.ts';
 
 // The hall and the stairs inside the building, put together from a few pieces: wall, door, steps, lamp.
 // It is drawn from the numbers in src/sim/building.ts, which also decide what is solid, so that changing the
 // width of the hall or of the stairs there moves everything here along.
 
-const { half, mid, room, riser, tread, steps, stairs, landing, back, front, gateWall, gate, window: win } = PLAN;
+const { half, mid, room, riser, tread, steps, stairs, landing, back, front, outer, gateWall, gate, window: win } = PLAN;
 const last = PLAN.storeys - 1, rise = steps * riser, end = SHELL.hl - SHELL.slotDepth;
 
 const CEILING = '#d2d6d9', SLAB = '#7d8081', JOINT = '#626566', SKIRT = '#85878a', TREAD = '#54575a', RISER = '#b4b6b3';
@@ -188,20 +188,20 @@ function storey(k: number, faces: Faces, solid: THREE.BufferGeometry[], glow: TH
     for (let i = 0; i < edges.length; i += 2) skirting(faces, m, edges[i], edges[i + 1], y);
     at.forEach((a, i) => door(faces, m, a, y, list[i]));
   }
-  lamp(solid, glow, lamps, 0, top, stairs + 1.35);
+  lamp(solid, glow, lamps, 0, top, (stairs + wallV) / 2);
 
   // The front wall, with the gate or a window.
   const inner = facingIn(wallV);
   if (k) {
-    const y0 = y + win.sill, y1 = y + win.top, w = win.half;
-    wall(faces, inner, -half, half, y, top, walls, [{ half: w, y0, y1 }]);
+    const hole = WINDOWS[k - 1], { half: w, y0, y1 } = hole;
+    wall(faces, inner, -half, half, y, top, walls, [hole]);
     skirting(faces, inner, -half, half, y);
     // The way through the wall, plastered white, and the bars at its far end.
-    faces.quad([-w, y0, end], [w, y0, end], [w, y0, wallV], [-w, y0, wallV], '#dcdfdf');
-    faces.quad([-w, y1, wallV], [w, y1, wallV], [w, y1, end], [-w, y1, end], '#c9cccc');
-    faces.quad([-w, y0, end], [-w, y0, wallV], [-w, y1, wallV], [-w, y1, end], '#d3d6d6');
-    faces.quad([w, y0, wallV], [w, y0, end], [w, y1, end], [w, y1, wallV], '#d3d6d6');
-    for (let i = 1; i < 10; i++) { const u = -w + (2 * w * i) / 10; faces.box(plain, u - 0.009, u + 0.009, y0, y1, end - 0.07, end - 0.052, WHITE, true); }
+    faces.quad([-w, y0, outer], [w, y0, outer], [w, y0, wallV], [-w, y0, wallV], '#dcdfdf');
+    faces.quad([-w, y1, wallV], [w, y1, wallV], [w, y1, outer], [-w, y1, outer], '#c9cccc');
+    faces.quad([-w, y0, outer], [-w, y0, wallV], [-w, y1, wallV], [-w, y1, outer], '#d3d6d6');
+    faces.quad([w, y0, wallV], [w, y0, outer], [w, y1, outer], [w, y1, wallV], '#d3d6d6');
+    for (let i = 1; i < 16; i++) { const u = -w + (2 * w * i) / 16; faces.box(plain, u - 0.009, u + 0.009, y0, y1, outer - 0.05, outer - 0.032, WHITE, true); }
   } else {
     const g = gate.half, h = y + gate.height;
     wall(faces, inner, -half, half, y, top, walls, [{ half: g, y0: y, y1: h }]);
@@ -211,6 +211,7 @@ function storey(k: number, faces: Faces, solid: THREE.BufferGeometry[], glow: TH
     faces.quad([-g, y, end], [-g, y, wallV], [-g, h, wallV], [-g, h, end], '#b9ab8a');
     faces.quad([g, y, wallV], [g, y, end], [g, h, end], [g, h, wallV], '#b9ab8a');
     for (const l of LEAVES) leaf(faces, l, y);
+    for (const s of [-1, 1]) { const [a0, a1] = along(s, front - 0.3, front); faces.box(wallOf(s), a0, a1, y, top, 0, 0.035, walls.color); faces.box(wallOf(s), a0, a1, y, y + 0.09, 0, 0.05, SKIRT); } // it carries the wall upstairs
   }
 
   // The wall between the flights, seen from the hall: under the stairs it goes on to the left, with the store room behind it.
@@ -279,23 +280,24 @@ function belongings(faces: Faces, solid: THREE.BufferGeometry[]) {
   socket(faces, store, -mid - 0.22, y + 0.45);
   socket(faces, store, -mid - 0.22, y + 1.3);
 
-  // By the gate: the meters on the left; pictures, the extinguisher and a plant on the right.
-  const meters = -(gateWall - 0.55);
+  // Towards the gate: the meters on the left; pictures and the extinguisher on the right; a plant on either side.
+  const meters = -(stairs + 4.15);
   faces.box(leftWall, meters - 0.32, meters + 0.32, y + 1.02, y + 1.62, 0, 0.05, '#dfe1df');
   faces.box(leftWall, meters - 0.27, meters + 0.27, y + 1.07, y + 1.57, 0.05, 0.062, '#eceeec');
   for (const s of [-1, 1]) for (const b of [1.2, 1.42]) faces.plate(leftWall, meters + s * 0.13 - 0.05, meters + s * 0.13 + 0.05, y + b, y + b + 0.015, 0.064, '#8a8d8d');
-  const palm = gateWall - 0.72, field = gateWall - 0.26;
-  faces.box(rightWall, palm - 0.22, palm + 0.22, y + 1.62, y + 2.02, 0, 0.03, '#e8e8e4');
-  for (let i = 0; i < 7; i++) { const t = (i / 6 - 0.5) * 2.2; faces.tri(rightWall(palm - 0.03, y + 1.7, 0.033), rightWall(palm + 0.03 + Math.sin(t) * 0.18, y + 1.72 + Math.cos(t) * 0.22, 0.033), rightWall(palm + Math.sin(t) * 0.2, y + 1.74 + Math.cos(t) * 0.24, 0.033), '#22272b'); }
-  faces.box(rightWall, field - 0.18, field + 0.18, y + 1.5, y + 1.8, 0, 0.03, '#d8d6c8');
-  faces.plate(rightWall, field - 0.16, field + 0.16, y + 1.52, y + 1.62, 0.032, '#8a9a45');
-  faces.plate(rightWall, field - 0.16, field + 0.16, y + 1.62, y + 1.78, 0.032, '#cfdce0');
-  faces.plate(rightWall, field - 0.02, field + 0.1, y + 1.6, y + 1.73, 0.034, '#4d6b2f');
-  const [eu, ev] = [half - 0.1, palm + 0.02];
+  const palm = stairs + 3.8, field = stairs + 4.55, red = stairs + 4.2;
+  faces.box(rightWall, palm - 0.32, palm + 0.32, y + 1.55, y + 2.05, 0, 0.03, '#e8e8e4');
+  for (let i = 0; i < 7; i++) { const t = (i / 6 - 0.5) * 2.2; faces.tri(rightWall(palm - 0.04, y + 1.64, 0.033), rightWall(palm + 0.04 + Math.sin(t) * 0.25, y + 1.67 + Math.cos(t) * 0.28, 0.033), rightWall(palm + Math.sin(t) * 0.28, y + 1.7 + Math.cos(t) * 0.31, 0.033), '#22272b'); }
+  faces.box(rightWall, field - 0.29, field + 0.29, y + 1.36, y + 1.8, 0, 0.03, '#d8d6c8');
+  faces.plate(rightWall, field - 0.26, field + 0.26, y + 1.39, y + 1.54, 0.032, '#8a9a45');
+  faces.plate(rightWall, field - 0.26, field + 0.26, y + 1.54, y + 1.77, 0.032, '#cfdce0');
+  faces.plate(rightWall, field - 0.02, field + 0.18, y + 1.5, y + 1.7, 0.034, '#4d6b2f');
+  for (const s of [-1, 1]) socket(faces, wallOf(s), s * (front + 0.14), y + 1.1);
+  const [eu, ev] = [half - 0.1, red];
   solid.push(
     tube(0.075, 0.075, 0.46, '#a3191c', { p: [eu, y + 1.18, ev], seg: 8 }), tube(0.03, 0.07, 0.06, '#a3191c', { p: [eu, y + 1.44, ev], seg: 8 }),
     box(0.05, 0.05, 0.12, '#1d1e20', { p: [eu, y + 1.5, ev] }), box(0.155, 0.16, 0.1, '#e6e2d6', { p: [eu, y + 1.2, ev] }), tube(0.015, 0.012, 0.4, '#1d1e20', { p: [eu - 0.05, y + 1.28, ev + 0.09], r: [0.12, 0, 0], seg: 5 }),
-    ...plant(half - 0.2, y, gateWall - 0.22, { size: 1.15 }), ...plant(-half + 0.2, y, gateWall - 0.2, { size: 1.15, pot: '#2b3540', leaf: '#35602c' }),
+    ...plant(half - 0.26, y, gateWall - 0.95, { size: 1.5, leaves: 16 }), ...plant(-half + 0.24, y, stairs + 4.35, { size: 1.4, pot: '#2b3540', leaf: '#35602c', leaves: 16 }),
   );
   mat(faces, 0, gateWall - 0.42, y, 0.62, 0.38, '#a5232a', '#e9d9c9');
   DOORS.forEach((v, i) => {
@@ -314,7 +316,7 @@ function belongings(faces: Faces, solid: THREE.BufferGeometry[]) {
   faces.box(inner, half - 0.48, half - 0.24, z + 0.3, z + 0.56, 0, 0.015, '#8d9396');
   faces.plate(inner, half - 0.46, half - 0.26, z + 0.32, z + 0.54, 0.017, '#1d2733');
   socket(faces, rightWall, stairs + 0.28, z + 1.25);
-  const pot: Triple = [0.05, z + win.sill, front + 0.22];
+  const pot: Triple = [0.05, z + win.sill, front + 0.09];
   solid.push(tube(0.075, 0.055, 0.12, '#c9c6bd', { p: [pot[0], pot[1] + 0.06, pot[2]], seg: 7 }));
   for (let i = 0; i < 7; i++) solid.push(ball(0.04, i % 3 ? '#c4202c' : '#3f6b2f', { p: [pot[0] + Math.sin(i * 2.4) * 0.075, pot[1] + 0.17 + (i % 3) * 0.04, pot[2] + Math.cos(i * 2.4) * 0.06], detail: 0 }));
 }

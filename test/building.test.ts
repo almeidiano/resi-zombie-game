@@ -3,7 +3,7 @@ import { before, test } from 'node:test';
 import * as THREE from 'three';
 import { loadMap } from '../server/map.ts';
 import { Room } from '../server/room.ts';
-import { PLAN, SHELL, SITE, clearLot, floorOf, toLocal, toWorld } from '../src/sim/building.ts';
+import { OPENINGS, PLAN, SHELL, SITE, WINDOWS, clearLot, floorOf, toLocal, toWorld } from '../src/sim/building.ts';
 import type { Collision } from '../src/sim/collision.ts';
 import { TICK } from '../src/sim/protocol.ts';
 import { TYPE_NAMES, type ZombieType } from '../src/sim/types.ts';
@@ -13,6 +13,7 @@ interface Input { x: number; z: number; sprint: boolean; jump: boolean; fire: bo
 interface Body { pos: THREE.Vector3; safe: THREE.Vector3; yaw: number; update(dt: number, input: Input): void }
 const file = '../src/player.ts'; // in a variable, because the types behind it need a browser and these files are checked without
 const { Player } = await import(file) as { Player: new (game: object) => Body };
+const { TALL } = await import('../src/survivor.ts');
 
 let map: Collision;
 before(async () => { map = await loadMap(new URL('../condo.glb', import.meta.url)); });
@@ -76,24 +77,39 @@ test('nobody gets through the walls, floors and ceilings', () => {
   }
 });
 
+test('no head touches a ceiling in a jump, and outside one still gets onto a car', () => {
+  /** How high the feet get. */
+  const leap = (at: Triple, over: Partial<Input>) => {
+    const { player, input, place } = walker(at);
+    let top = 0;
+    for (let t = 0; t < 1.5; t += 1 / 60) { player.update(1 / 60, { ...input, z: 0, jump: true, ...over }); top = Math.max(top, place()[1] - at[1]); }
+    return top;
+  };
+  for (let k = 0; k <= last; k++) for (const u of [-0.8, 0, 0.8]) for (const over of [{}, { z: -1, sprint: true }]) {
+    const top = leap([u, floorOf(k), PLAN.stairs + 1.5], over);
+    assert.ok(top > 0.5 && top + TALL < PLAN.room - 0.1, `${top.toFixed(2)} m off the floor of storey ${k}`);
+  }
+  assert.ok(leap(STREET, {}) > 1.4);
+});
+
 test('from inside one sees out only through the gate and the windows', () => {
-  const from = new THREE.Vector3(), dir = new THREE.Vector3();
-  const { hw, hl } = SHELL;
+  const from = new THREE.Vector3(), dir = new THREE.Vector3(), end = SHELL.hl - SHELL.slotDepth;
   for (const [u, y, v] of WAY.slice(1)) {
     from.fromArray(toWorld(u, y + 1.6, v));
     for (let i = 0; i < 4000; i++) {
       const h = 1 - (2 * (i + 0.5)) / 4000, a = i * 2.39996, r = Math.sqrt(1 - h * h);
       const [lu, lv] = [Math.cos(a) * r, Math.sin(a) * r];
       dir.fromArray(toWorld(lu, h, lv)).sub(_o.fromArray(toWorld(0, 0, 0)));
-      const hit = map.raycast(from, dir, 200), s = (hl - SHELL.slotDepth - v) / lv; // where it meets the wall with the openings
-      const [hu, hv] = hit ? toLocal(hit.point.x, hit.point.z) : [Infinity, Infinity];
-      const inside = Math.abs(hu) < PLAN.half + 0.02 && hv < hl - SHELL.slotDepth + 0.02 && hv > PLAN.back - 0.02;
-      if (inside) continue;
-      assert.ok(Math.abs(hu) > hw || lv > 0, `a ray leaves through the back or a side at ${hu.toFixed(2)}, ${hv.toFixed(2)}`);
-      const ou = u + lu * s, oy = y + 1.6 + h * s;
-      const gate = Math.abs(ou) <= PLAN.gate.half + 0.01 && oy <= floorOf(0) + PLAN.gate.height + 0.01;
-      const window = Math.abs(ou) <= PLAN.window.half + 0.01 && Array.from({ length: last }, (_, k) => oy - floorOf(k + 1)).some((e) => e > PLAN.window.sill - 0.01 && e < PLAN.window.top + 0.01);
-      assert.ok(gate || window, `a hole at ${ou.toFixed(2)}, ${oy.toFixed(2)}`);
+      const hit = map.raycast(from, dir, 200);
+      const [hu, hv] = hit ? toLocal(hit.point.x, hit.point.z) : [Infinity, Infinity], hy = hit ? hit.point.y - SITE.y : Infinity;
+      // The ground floor reaches further to the front than the others.
+      if (Math.abs(hu) < PLAN.half + 0.02 && hv > PLAN.back - 0.02 && hv < (hy < floorOf(0) + PLAN.room + 0.02 ? end : PLAN.outer) + 0.02) continue;
+      /** Does it go through this opening in a wall across the building? */
+      const through = (wall: number, o: { half: number; y0: number; y1: number }) => {
+        const s = (wall - v) / lv, oy = y + 1.6 + h * s;
+        return s > 0 && Math.abs(u + lu * s) <= o.half + 0.01 && oy > o.y0 - 0.01 && oy < o.y1 + 0.01;
+      };
+      assert.ok(through(end, OPENINGS[0]) || WINDOWS.some((o) => through(PLAN.outer, o)), `a hole: from ${i} a ray gets to ${[hu, hy, hv].map((n) => n.toFixed(2))}`);
     }
   }
 });
@@ -123,7 +139,9 @@ function hunt(type: ZombieType, from: Triple, to: Triple, seconds: number) {
 }
 
 test('every kind of zombie climbs the stairs, comes down again, and goes through no wall', () => {
-  for (const type of TYPE_NAMES) for (const [from, to] of [[STREET, TOP], [TOP, STREET], [TOP, WAY[1]]]) {
+  // From all over the street, as the two grids of the navigation meet at the entrance.
+  const streets = [-2.6, -1.1, -0.4, 0, 0.3, 0.9, 2.2].map((u, i): Triple => [u, 0, STREET[2] + (i % 3) * 0.13]);
+  for (const type of TYPE_NAMES) for (const [from, to] of [...streets.map((s) => [s, TOP]), [TOP, STREET], [TOP, WAY[1]]]) {
     const { t, through } = hunt(type, from, to, 45);
     assert.ok(t < Infinity, `a ${type} never got from ${from.map((n) => n.toFixed(1))} to ${to.map((n) => n.toFixed(1))}`);
     assert.equal(through, 0, `a ${type} went through something`);

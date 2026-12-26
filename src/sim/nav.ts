@@ -18,6 +18,7 @@ const DZ = [0, 1, 1, 1, 0, -1, -1, -1];
 const BUCKETS = 256;      // must exceed the largest single edge cost
 const INF = 0x7fffffff;
 const EAST = [1, 0] as const;
+const BY_HOUSE = 2;       // no way through this cell because of the building; whether a point in it is free, atHouse() tells
 const REACH = 0.9;        // a floor this far above the feet still counts as the one stood on
 export const COST_PER_METRE = 20;
 
@@ -115,6 +116,12 @@ export class NavGrid {
   /** Is the cell one of the building's? */
   indoors(c: number) { return c >= this.outdoors; }
 
+  /** Is a point outdoors in the building or too close to its walls? Those are not in line with the cells, so it is worked out for each point. */
+  atHouse(x: number, z: number) {
+    const H = this.house;
+    return !!H && Math.abs(x - H.x) <= H.reach && Math.abs(z - H.z) <= H.reach && H.within(...H.toLocal(x, z));
+  }
+
   /** The cell of the building a point is in, on the highest storey that is not above the feet; -1 outside. */
   indoorCell(x: number, z: number, y: number) {
     const H = this.house;
@@ -206,12 +213,12 @@ export class NavGrid {
     }
   }
 
-  /** Closes the outdoor cells under the building and lays out its storeys instead. */
+  /** Closes the outdoor cells under the building and close to its walls, and lays out its storeys instead. */
   #furnish(H: House) {
     const { ground, ceiling, blocked, outdoors } = this;
     for (let c = 0; c < outdoors; c++) {
       const x = this.cellX(c), z = this.cellZ(c);
-      if (Math.abs(x - H.x) <= H.reach && Math.abs(z - H.z) <= H.reach && H.within(...H.toLocal(x, z))) blocked[c] = 1;
+      if (this.atHouse(x, z)) blocked[c] = BY_HOUSE;
     }
     for (let c = outdoors; c < ground.length; c++) {
       const [k, u, v] = this.indoorPlace(c);
@@ -219,7 +226,6 @@ export class NavGrid {
       blocked[c] = Number.isNaN(ground[c]) || !H.open(k, u, v) ? 1 : 0;
     }
     this.inner = DX.map((dx, d) => dx + DZ[d] * H.w);
-    for (let c = 0; c < outdoors; c++) if (!blocked[c] && this.indoorCell(this.cellX(c), this.cellZ(c), H.top) >= 0) blocked[c] = 1;
   }
 
   #joinHouse(H: House) {
@@ -362,14 +368,15 @@ export class NavGrid {
   /** Can something standing at height y move onto this point? */
   canStand(x: number, z: number, y: number) {
     const c = this.index(x, z, y);
-    return c >= 0 && !this.blocked[c] && this.ground[c] - y <= CLIMB;
+    if (c < 0 || this.ground[c] - y > CLIMB || (!this.indoors(c) && this.atHouse(x, z))) return false;
+    return !this.blocked[c] || this.blocked[c] === BY_HOUSE;
   }
 
   /** Moves something standing on the ground, along the wall when there is one in the way. False when it cannot move. */
   slide(p: Vector3, dx: number, dz: number) {
     if (this.canStand(p.x + dx, p.z + dz, p.y)) { p.x += dx; p.z += dz; return true; }
     // Walls and cells of the building are not in line with the outdoor ones.
-    const [ax, az] = this.indoors(this.index(p.x, p.z, p.y)) ? this.house!.axis : EAST, s = dx * ax + dz * az, t = dz * ax - dx * az;
+    const c = this.index(p.x, p.z, p.y), [ax, az] = this.indoors(c) || this.atHouse(p.x + dx, p.z + dz) ? this.house!.axis : EAST, s = dx * ax + dz * az, t = dz * ax - dx * az;
     if (this.canStand(p.x + ax * s, p.z + az * s, p.y)) { p.x += ax * s; p.z += az * s; return true; }
     if (this.canStand(p.x - az * t, p.z + ax * t, p.y)) { p.x -= az * t; p.z += ax * t; return true; }
     return false;
