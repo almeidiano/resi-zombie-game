@@ -38,7 +38,8 @@ const store = {
 
 export type Store = typeof store;
 
-interface Settings { sens: number; volume: number; music: number; quality: 'high' | 'low' }
+/** `fov` is the field of view from top to bottom, in degrees. */
+interface Settings { sens: number; fov: number; volume: number; music: number; quality: 'high' | 'low' }
 /** Also written to the page's data-state, which decides what style.css shows. */
 type GameState = 'loading' | 'menu' | 'lobby' | 'playing' | 'paused' | 'dying' | 'over';
 
@@ -60,7 +61,7 @@ interface LiveView {
  * in multiplayer `online` stands in for that and the rules run on the server.
  */
 export class Game implements Host, LiveView {
-  settings: Settings = { sens: 1, volume: 0.7, music: 0.7, quality: 'high', ...store.get<Partial<Settings>>('settings', {}) };
+  settings: Settings = { sens: 1, fov: 75, volume: 0.7, music: 0.7, quality: 'high', ...store.get<Partial<Settings>>('settings', {}) };
   best = store.get('best', { score: 0, wave: 0 });
   state: GameState = 'loading';
   time = 0;
@@ -347,11 +348,12 @@ export class Game implements Host, LiveView {
 
     const s = this.settings;
     for (const root of document.querySelectorAll('.settings')) {
-      const [sens, vol, music, qual] = ['sens', 'volume', 'music', 'quality'].map((n) => root.querySelector<HTMLInputElement | HTMLSelectElement>(`[name=${n}]`)!);
-      const sync = () => { sens.value = String(s.sens); vol.value = String(s.volume); music.value = String(s.music); qual.value = s.quality; };
+      const [sens, fov, vol, music, qual] = ['sens', 'fov', 'volume', 'music', 'quality'].map((n) => root.querySelector<HTMLInputElement | HTMLSelectElement>(`[name=${n}]`)!);
+      const degrees = root.querySelector<HTMLOutputElement>('[name=degrees]')!;
+      const sync = () => { sens.value = String(s.sens); fov.value = String(s.fov); degrees.value = `${s.fov}°`; vol.value = String(s.volume); music.value = String(s.music); qual.value = s.quality; };
       sync();
       root.addEventListener('input', () => {
-        s.sens = +sens.value; s.volume = +vol.value; this.audio.setVolume(s.volume);
+        s.sens = +sens.value; s.fov = +fov.value; this.#preview(); s.volume = +vol.value; this.audio.setVolume(s.volume);
         s.music = +music.value; this.audio.setMusicVolume(s.music);
         if (qual.value !== s.quality) { s.quality = qual.value as Settings['quality']; this.applyQuality(); }
         store.set('settings', s);
@@ -359,6 +361,13 @@ export class Game implements Host, LiveView {
       });
       document.addEventListener('settings', sync);
     }
+  }
+
+  /** Shows a new field of view behind the pause menu, where the camera otherwise stands still. */
+  #preview() {
+    if (this.state !== 'paused' || this.online) return;
+    this.camera.fov = this.settings.fov;
+    this.camera.updateProjectionMatrix();
   }
 
   toggleView() {

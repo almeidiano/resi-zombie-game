@@ -13,6 +13,7 @@ const WALK = 4.7, SPRINT = 7.4, AIM = 2.9;
 const GRAVITY = 19, JUMP = 7.6; // clears about 1.5 m: enough for cars and the terrace wall
 const HEADROOM = 0.15;          // what a jump in the building leaves between the head and the ceiling
 const TP = { back: 3.0, right: 0.62, up: 0.18 };
+const AIM_ZOOM = 0.69, SCOPE = 13; // share of the field of view that is left when aiming, and degrees through a scope
 
 const _seg = new THREE.Line3(), _box = new THREE.Box3(), _tri = new THREE.Vector3(), _cap = new THREE.Vector3(), _d = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -297,7 +298,7 @@ export class Player implements HostPlayer, SurvivorPose {
       camera.position.addScaledVector(_cam, this.tpDist * this.tp);
     }
     this.rig.root.visible = this.tp * this.tpDist > 0.75;
-    const fov = lerp(75, scoped ? 13 : 52, this.aim) + (this.sprinting ? 5 : 0);
+    const { fov: wide } = this.game.settings, fov = lerp(wide, scoped ? SCOPE : wide * AIM_ZOOM, this.aim) + (this.sprinting ? 5 : 0);
     camera.fov = lerp(camera.fov, fov, damp(12, dt));
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
