@@ -42,7 +42,7 @@ export interface WeaponDef {
 }
 
 export const WEAPONS: Record<GunKind, WeaponDef> = {
-  pistol: { name: 'Pistol', damage: 36, pellets: 1, mag: 12, loaded: 12, reserve: 36, max: 120, rate: 0.17, auto: false, reload: 1.2, spread: 0.006, bloom: 0.012, kick: 0.5, push: 1.6, range: 120 },
+  pistol: { name: 'Pistol', damage: 36, pellets: 1, mag: 12, loaded: 12, reserve: 12, max: 120, rate: 0.17, auto: false, reload: 1.2, spread: 0.006, bloom: 0.012, kick: 0.5, push: 1.6, range: 120 },
   shotgun: { name: 'Shotgun', damage: 17, pellets: 9, mag: 6, loaded: 6, reserve: 6, max: 48, rate: 0.85, auto: false, reload: 0.48, shells: true, spread: 0.05, bloom: 0.0, kick: 1.9, push: 1.3, range: 45 },
   smg: { name: 'SMG', damage: 21, pellets: 1, mag: 32, loaded: 32, reserve: 32, max: 256, rate: 0.078, auto: true, reload: 1.8, spread: 0.029, bloom: 0.007, kick: 0.32, push: 0.7, range: 90 },
   sniper: { name: 'Sniper', damage: 260, pellets: 1, mag: 5, loaded: 5, reserve: 5, max: 30, rate: 1.3, auto: false, reload: 2.4, spread: 0.05, bloom: 0, kick: 2.2, push: 4, range: 200, scope: true },
