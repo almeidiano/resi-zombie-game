@@ -7,6 +7,11 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.7.1
+
+- The stairs in the buildings have steps of a natural size: 18 cm high, where they were 25 cm. The floors are thinner, and
+  the buildings are about 4.5 m less tall.
+
 ## 0.7.0
 
 - Every block of flats of the condo is now a low-poly building you can enter: 22 of them, each with a hall and stairs up to

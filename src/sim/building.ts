@@ -67,7 +67,7 @@ export const LOTS: Lot[] = BLOCKS.map((b) => ({
 }));
 
 /** The stairs: 16 steps lead from one floor to the next, so higher steps make for thicker floors and a taller building. */
-const STEPS = 8, RISER = 0.25, TREAD = 0.26, LANDING = 1.2;
+const STEPS = 8, RISER = 0.18, TREAD = 0.27, LANDING = 1.2;
 /** The approved outside was drawn for storeys of 2.72 m. How much higher everything over the k-th storey is than there. */
 export const lift = (k: number) => k * (2 * STEPS * RISER - 2.72);
 

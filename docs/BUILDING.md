@@ -61,10 +61,12 @@ In the game one unit is one metre. Taken with a tape in the real building:
 | Length of the halls upstairs | about 2.7 m in the scan, "a little longer" | 3 m |
 | Steps in each flight | 8 | the same |
 
-**On trial:** steps 0.25 m high (`RISER`), from a note the owner is not sure about. It may be the depth of a step, as
-the scan has 0.17 m for the height and 0.26 m for the depth. Two flights of eight steps lead from floor to floor, so
-this makes that 4 m, the floors 1.36 m thick, and the building 17.7 m high instead of 12.6. The outside follows
-(`lift`). With 0.17 it is again exactly the approved one.
+**The steps** are 0.18 m high (`RISER`) and 0.27 m deep (`TREAD`), a little more than in reality. Working out where the
+camera stood in three photos gives 0.17 by 0.26 m, and the scan agrees. The scale came from the ceiling, and as a check
+the hall came out 2.46 m wide, where the tape says 2.5 m. 0.17 m looked small in the game, 0.25 m far too high. With 0.18
+and 0.27 m a flight ends just below the top of the store room door, as in the photos, and the rule of Blondel for
+comfortable stairs fits: twice the height and the depth make 63 cm. Two flights of eight steps lead from floor to floor.
+So higher steps make thicker floors and a taller building, and the outside follows (`lift`).
 
 From the scans: from floor to floor it is 2.72 to 2.76 m, a landing is 1.2 m deep, a door 0.86 by 2.1 m, the windows
 of the hall 2.05 by 0.5 m with the sill at 1.66 m, the parapet on the third floor about 1 m high.
@@ -138,9 +140,9 @@ All doors have a barred gate in front. Floors and steps are dark grey granite wi
 `npm run map` starts without zombies. After starting a game, in the console of the browser:
 
     __game.player.reset(22.4, -72.1)              // in front of the gate
-    __game.player.pos.set(30.3, 6.4, -73.4)       // first floor
-    __game.player.pos.set(30.3, 10.4, -73.4)      // second floor
-    __game.player.pos.set(30.3, 14.4, -73.4)      // third floor
+    __game.player.pos.set(30.3, 5.2, -73.4)       // first floor
+    __game.player.pos.set(30.3, 8.1, -73.4)       // second floor
+    __game.player.pos.set(30.3, 11.0, -73.4)      // third floor
 
 Numbers are better checked in a simulation than by playing: make a `Room`, put a player on a storey, spawn zombies
 and call `room.tick()`, as the test does. When paths change, try hundreds of random starting points. Both times
@@ -154,4 +156,3 @@ zombies got stuck, a handful of fixed ones had not shown it.
   the insides turn out to matter, lower `SIGHT` or split them by storey.
 - **A real multiplayer game** in the buildings, with several players on different storeys.
 - The foot of a Brute may show in the ceiling of the storey below.
-- **The height of a step**, which is on trial: see [Measures](#measures).
