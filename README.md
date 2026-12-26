@@ -40,6 +40,7 @@ Play online: <https://almeidiano.github.io/resi-zombie-game/>
 | Boss punch and rock | `'punch'` and `'throw'` in `src/sim/zombies.ts`, damage of the rock in `src/sim/rocks.ts` |
 | Height and circling distance of the flying harpies | `HOVER` and `RING` in `src/sim/zombies.ts` |
 | Zombie and player looks | `src/characters.ts` |
+| Field of view before a player changes it, and how much aiming narrows it | `settings` in `src/main.ts`, `AIM_ZOOM` in `src/player.ts` |
 | How bodies fall: joints, gravity, how many at once | the constants and `LIMBS` in `src/ragdoll.ts`, `BLOW` in `src/zombies.ts` |
 | Wave size and mix, also per number of players | `Waves.roster` and `Waves.start` in `src/sim/waves.ts` |
 | Minutes of day, sunset, night and dawn, and which one a game begins with | `MINUTES` and `START` in `src/sim/daytime.ts` |
