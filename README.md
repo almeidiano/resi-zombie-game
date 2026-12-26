@@ -76,6 +76,9 @@ player runs them in the browser, and `server/` runs the same files in Node.js.
 Hosting it on AWS is described in [infra/README.md](infra/README.md). `npm run loadtest -- 4 16`
 fills a local server with 4 rooms of 16 bots.
 
-Prompt inicial: 
+## Very important detail about the server deployment:
+- The person who is hosting the game know that every push into main branch will reset the current server and room that people are playing. Do not worry and mention it.
 
-Create a low-poly zombie 3d game using three.js. The game is called "Resi Game". It will be possible to alternate between first and third person view. The zombie game will be based on waves. Create three types of zombies, with different appearances and attacks. The player's weapown can be these: pistol, shotgun and submachine gun. Most important: do not generate scenario or map, use as reference the existing 3D Model of Residencial's file: @condo.glb
+## Initial Prompt that originated the game: 
+
+> Create a low-poly zombie 3d game using three.js. The game is called "Resi Game". It will be possible to alternate between first and third person view. The zombie game will be based on waves. Create three types of zombies, with different appearances and attacks. The player's weapown can be these: pistol, shotgun and submachine gun. Most important: do not generate scenario or map, use as reference the existing 3D Model of Residencial's file: @condo.glb
