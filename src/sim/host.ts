@@ -25,6 +25,8 @@ export interface HostPlayer {
   onGround: boolean;
   /** How many they carry. */
   readonly grenades: number;
+  /** The guns they have. */
+  readonly guns: readonly GunKind[];
   /** Seconds until acid may burn again. */
   acidT?: number;
   damage(amount: number, from: Point | null, knock?: number, lift?: number): void;

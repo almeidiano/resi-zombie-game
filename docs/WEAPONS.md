@@ -6,9 +6,9 @@ input, reloading, and the weapon on screen. `src/reload.ts` moves the parts of a
 has the looks and the motion of the knife.
 
 The weapons are `knife`, `pistol`, `shotgun`, `smg` and `sniper`, on keys 1 to 5 (`ORDER`). A `GunKind` is one that
-takes ammo (`GUNS`), a `WeaponKind` also the knife. A game starts with all of them and the pistol in hand (`FIRST`),
-and only the pistol has ammo. `mag` is what a magazine holds and `loaded` what is in it at the start; a `mag` of 0 could
-never be reloaded.
+takes ammo (`GUNS`), a `WeaponKind` also the knife. A game starts with the knife and the guns in `START`, which is the
+pistol, and that is in hand (`FIRST`). The others have to be found, see below. `mag` is what a magazine holds; `loaded` and
+`reserve` are what a gun comes with, at the start or when it is found. A `mag` of 0 could never be reloaded.
 
 ## Shooting
 
@@ -50,16 +50,28 @@ a motion takes, and the ammo counts when the time is up.
 - After the last shell the shotgun runs the end of its `CYCLE`, without making the player wait for it.
 - In third person only the parts of the gun move, not the arms. Teammates' guns do not move.
 
+## Finding guns
+
+Zombies rarely leave a gun behind (`gun-shotgun` and so on, a `GunDrop`; the bare name of a gun is ammo for it).
+
+- `arms` in `TYPES` (`src/sim/types.ts`) is how likely each zombie is to do so. **It has to grow with the strength of the
+  zombie**, going by `score`; a test checks that.
+- `Pickups.anyGun` picks one that someone in the game still lacks and that is not on the ground already. When everyone
+  has all of them, no more are dropped.
+- Whoever has a gun leaves another one of its kind for the others. `lifeOf` gives guns more time than other drops.
+- `guns` is what a player has: in `Weapons` in the browser, in `ServerPlayer` on the server. They are kept after coming back
+  from being down, and gone after a new game.
+
 ## Ammo and drops
 
 - `SUPPLIES` is the one place for ammo amounts: one entry per drop, plus `wave` for clearing a wave.
   Single player, the server and the messages on screen all read it.
-- A drop is a medkit or ammo for **one** random weapon, each equally likely (`anyAmmo`). Clearing a wave
-  gives ammo for all of them.
+- A drop is a medkit or ammo for **one** gun that someone in the game has (`anyAmmo`); in single player each is equally
+  likely. Whoever lacks that gun leaves it on the ground. Clearing a wave gives everyone ammo for all the guns they have.
 - `lootFrom` in `src/sim/pickups.ts` has the drop chances. Medkits get likelier when the killer is badly
-  hurt. Bloaters always drop ammo. Brutes drop one of each ammo and a medkit, and more during the fight,
+  hurt. Bloaters always drop ammo, or a gun instead. Brutes drop one of each ammo in use and a medkit, and more during the fight,
   see [ZOMBIES.md](ZOMBIES.md).
-- `src/pickups.ts` draws each kind with its own model and ring colour.
+- `wants` in `src/sim/pickups.ts` says whether a drop is of use to a player. `src/pickups.ts` draws each kind with its own model and ring colour.
 
 The browser counts magazine and reserve separately. The server counts only the total per weapon
 (`ServerPlayer.ammo`) and does not follow reloading.
@@ -91,12 +103,13 @@ up, and whoever wears a full one leaves the next on the ground.
 The type checker finds the places marked with ✓ once `GunKind` has the new name.
 
 1. `src/sim/weapons.ts`: `GunKind`, `WEAPONS` ✓, `SUPPLIES` ✓, `ROUNDS` ✓, and the end of `GUNS`, which
-   the type checker does **not** notice. `GUNS` decides what can drop and, through `ORDER`, the key and the HUD.
+   the type checker does **not** notice. `GUNS` decides, through `ORDER`, the key and the HUD. Also `FOUND` if zombies drop it,
+   or `START` (and out of `FoundKind`) if everyone has it.
 2. `src/sim/protocol.ts`: raise `PROTOCOL`. The weapon is sent as its place in `ORDER`, in a byte of its own.
 3. `src/main.ts`: the keys, `[1-5]` in the key handler. `index.html`: the list of controls.
 4. `src/guns.ts`: its shape in `PARTS` ✓. `src/weapons.ts`: `HIP` ✓, `SIGHT` ✓ and `WORK` ✓.
    `src/reload.ts`: `RELOAD` ✓, `TRAVEL` ✓, `GRIPS` ✓, and `CYCLE` if it has a pump or bolt.
-5. `src/pickups.ts`: the model ✓ and `RING` ✓ of its ammo.
+5. `src/pickups.ts`: the model ✓ and `RING` ✓ of its ammo, and of the gun itself if it has to be found.
 6. `src/feed.ts`: its icon in `ICONS` ✓.
 7. `src/audio.ts`: `SHOTS` ✓, `SHOT_VOLUME` ✓ and the sound in `shot` ✓ for when a recording is missing.
    Recordings are `.wav` files in `src/sons/`, found by the start of their name; note where they came from

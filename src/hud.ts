@@ -1,4 +1,4 @@
-import { ORDER, WEAPONS, type WeaponKind } from './sim/weapons.ts';
+import { ORDER, WEAPONS, isGunDrop, type WeaponKind } from './sim/weapons.ts';
 import { VEST } from './sim/pickups.ts';
 import { $ } from './dom.ts';
 import { Feed } from './feed.ts';
@@ -102,6 +102,7 @@ export class Hud {
     }
     this.slotEls.forEach((s) => {
       const k = s.dataset.k as WeaponKind;
+      s.hidden = !weapons.has(k);
       s.classList.toggle('on', k === weapons.current);
       s.classList.toggle('dry', k !== 'knife' && weapons.ammo[k].mag + weapons.ammo[k].reserve === 0);
     });
@@ -191,7 +192,7 @@ export class Hud {
       g.fillStyle = color; g.beginPath(); g.arc(player.pos.x + dx, player.pos.z + dz, r, 0, 7); g.fill();
       g.lineWidth = 0.35; g.strokeStyle = '#0b1018'; g.stroke();
     };
-    for (const p of pickups.list) dot(p.x, p.z, 1.1, p.kind === 'med' ? '#ffffff' : p.kind === 'vest' ? '#5aa9ff' : '#ffe08a');
+    for (const p of pickups.list) dot(p.x, p.z, isGunDrop(p.kind) ? 1.9 : 1.1, isGunDrop(p.kind) ? '#3df5e6' : p.kind === 'med' ? '#ffffff' : p.kind === 'vest' ? '#5aa9ff' : '#ffe08a');
     if (online) for (const m of online.team.values()) if (m.alive) dot(m.pos.x, m.pos.z, 1.8, colorOf(m.id));
     for (const z of zombies) if (z.state !== 'dead') dot(z.pos.x, z.pos.z, DOT_SIZE[z.type] ?? 1.5, DOT[z.type]);
     g.restore();

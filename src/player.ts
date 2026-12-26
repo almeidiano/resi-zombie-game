@@ -6,7 +6,7 @@ import { TALL, makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.
 import type { HostPlayer } from './sim/host.ts';
 import { VEST, soak } from './sim/pickups.ts';
 import type { Point } from './sim/util.ts';
-import { GRENADE, describeGrenades, describeSupply, type PickupKind, type SupplyKind } from './sim/weapons.ts';
+import { GRENADE, ORDER, WEAPONS, describeGrenades, describeSupply, gunIn, isGunDrop, type PickupKind, type SupplyKind } from './sim/weapons.ts';
 
 const RADIUS = 0.38, EYE = 1.62;
 const WALK = 4.7, SPRINT = 7.4, AIM = 2.9;
@@ -100,6 +100,7 @@ export class Player implements HostPlayer, SurvivorPose {
 
   get alive() { return this.hp > 0; }
   get grenades() { return this.game.weapons.grenades; }
+  get guns() { return this.game.weapons.guns; }
   get swing() { return this.game.weapons.swing; }
 
   look(dx: number, dy: number, sens: number) {
@@ -131,9 +132,11 @@ export class Player implements HostPlayer, SurvivorPose {
     if (kind === 'med') this.heal(35);
     else if (kind === 'grenade') this.game.weapons.addGrenades(GRENADE.drop);
     else if (kind === 'vest') this.armor = Math.min(VEST.max, this.armor + VEST.gain);
+    else if (isGunDrop(kind)) this.game.weapons.take(gunIn(kind));
     else this.game.weapons.resupply(kind);
     if (kind === 'wave') return; // the banner tells
-    this.game.hud.toast(kind === 'med' ? '+35 health' : kind === 'grenade' ? describeGrenades(GRENADE.drop) : kind === 'vest' ? 'Ballistic vest' : describeSupply(kind));
+    this.game.hud.toast(kind === 'med' ? '+35 health' : kind === 'grenade' ? describeGrenades(GRENADE.drop) : kind === 'vest' ? 'Ballistic vest'
+      : isGunDrop(kind) ? `${WEAPONS[gunIn(kind)].name} found: press ${ORDER.indexOf(gunIn(kind)) + 1}` : describeSupply(kind, this.guns));
     this.game.audio.pickup();
   }
 

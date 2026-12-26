@@ -31,7 +31,7 @@ function setup() {
   throw new Error('no free spot for a target');
 }
 
-test('a game starts with an empty sniper', () => {
+test('a game starts without a sniper', () => {
   const { player, zombie, shoot } = setup();
   assert.equal(player.ammo.sniper, 0);
   shoot();
@@ -40,7 +40,7 @@ test('a game starts with an empty sniper', () => {
 
 test('one bullet to the body stops a walker, and is used up', () => {
   const { player, zombie, shoot } = setup();
-  player.collect('sniper');
+  player.collect('gun-sniper');
   const had = player.ammo.sniper;
   shoot();
   assert.equal(zombie.alive, false);

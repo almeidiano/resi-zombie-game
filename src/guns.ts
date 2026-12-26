@@ -115,6 +115,9 @@ export function makeGun(kind: GunKind) {
   return g;
 }
 
+/** All of a gun in one piece around its middle, for one on the ground. */
+export const gunShape = (kind: GunKind) => { const { body, slide, mag } = PARTS[kind]; return merge([...body, ...slide, ...mag]).center(); };
+
 let armGeo: THREE.BufferGeometry | undefined;
 /** Gloved forearm for the first-person view; the hand is at the origin, elbow towards +Z. */
 export function makeArm() {

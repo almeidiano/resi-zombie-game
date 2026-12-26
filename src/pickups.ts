@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { box, cone, merge, sharedMaterial, tube } from './lowpoly.ts';
 import { grenadeShape } from './grenades.ts';
-import type { Drop } from './sim/pickups.ts';
-import type { PickupKind } from './sim/weapons.ts';
+import { gunShape } from './guns.ts';
+import { lifeOf, type Drop } from './sim/pickups.ts';
+import { isGunDrop, type PickupKind } from './sim/weapons.ts';
 
 let geo: Record<PickupKind, THREE.BufferGeometry> | undefined;
 const ringGeo = new THREE.RingGeometry(0.4, 0.5, 20).rotateX(-Math.PI / 2);
 const ringMat = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false });
-const RING: Record<PickupKind, THREE.Material> = { pistol: ringMat('#ffd23f'), shotgun: ringMat('#ff8a2e'), smg: ringMat('#4fb3ff'), sniper: ringMat('#c58bff'), med: ringMat('#f4f1ea'), grenade: ringMat('#8fd14a'), vest: ringMat('#3f6bff') };
+const RING: Record<PickupKind, THREE.Material> = { pistol: ringMat('#ffd23f'), shotgun: ringMat('#ff8a2e'), smg: ringMat('#4fb3ff'), sniper: ringMat('#c58bff'), med: ringMat('#f4f1ea'), grenade: ringMat('#8fd14a'), vest: ringMat('#3f6bff'), 'gun-shotgun': ringMat('#3df5e6'), 'gun-smg': ringMat('#3df5e6'), 'gun-sniper': ringMat('#3df5e6') };
 
 const BRASS = '#d9a93a', COPPER = '#b8683a', STEEL = '#3a4049';
 const round = (x: number, y: number, z: number, r: number, h: number) => [tube(r, r, h, BRASS, { p: [x, y + h / 2, z] }), cone(r, r * 2.4, COPPER, { p: [x, y + h + r * 1.2, z], seg: 6 })];
@@ -49,6 +50,7 @@ export class PickupView {
       med: merge([
         box(0.42, 0.28, 0.2, '#ece8de'), box(0.2, 0.06, 0.21, '#c62a22'), box(0.06, 0.2, 0.21, '#c62a22'), box(0.16, 0.05, 0.06, '#8b8779', { p: [0, 0.17, 0] }),
       ]),
+      'gun-shotgun': gunShape('shotgun').scale(1.2, 1.2, 1.2), 'gun-smg': gunShape('smg').scale(1.3, 1.3, 1.3), 'gun-sniper': gunShape('sniper'),
       grenade: grenadeShape().clone().scale(2.6, 2.6, 2.6),
       vest: merge([
         box(0.42, 0.4, 0.2, '#2c3a55', { tx: 0.9 }), box(0.28, 0.22, 0.03, '#4a6190', { p: [0, 0.04, 0.115] }),
@@ -67,6 +69,7 @@ export class PickupView {
         const m = new THREE.Mesh(this.geo[p.kind], sharedMaterial), halo = new THREE.Mesh(ringGeo, RING[p.kind]);
         m.castShadow = true;
         halo.position.y = 0.12;
+        if (isGunDrop(p.kind)) halo.scale.setScalar(1.6);
         g = new THREE.Group();
         g.position.set(p.x, p.y, p.z);
         g.add(m, halo);
@@ -75,7 +78,7 @@ export class PickupView {
       }
       g.children[0].rotation.y = p.t * 1.8;
       g.children[0].position.y = 0.5 + Math.sin(p.t * 3) * 0.07;
-      g.visible = !(p.t > 25 && Math.sin(p.t * 14) > 0);
+      g.visible = !(p.t > lifeOf(p.kind) - 7 && Math.sin(p.t * 14) > 0);
     }
     for (const id of gone) { this.shown.get(id)?.removeFromParent(); this.shown.delete(id); }
   }

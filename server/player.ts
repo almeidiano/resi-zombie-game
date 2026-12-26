@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { HostPlayer } from '../src/sim/host.ts';
-import { FIRST, GRENADE, GUNS, KNIFE, WEAPONS, suppliesOf, type Blow, type Cut, type GunKind, type PickupKind, type Shot, type SupplyKind, type WeaponKind } from '../src/sim/weapons.ts';
+import { FIRST, GRENADE, KNIFE, START, WEAPONS, gunIn, isGunDrop, suppliesOf, type Blow, type Cut, type GunKind, type PickupKind, type Shot, type SupplyKind, type WeaponKind } from '../src/sim/weapons.ts';
 import { VEST, soak } from '../src/sim/pickups.ts';
 import { clamp, type Point, type Triple } from '../src/sim/util.ts';
 import { TICK, type CutMessage, type KickReason, type Move, type PlaceReason, type PlayerState, type ServerMessage, type ShotMessage, type TossMessage } from '../src/sim/protocol.ts';
@@ -59,6 +59,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   downs = 0;
   shots = 0;
   hits = 0;
+  guns: GunKind[] = [];
   ammo: Record<GunKind, number> = { pistol: 0, shotgun: 0, smg: 0, sniper: 0 };
 
   grenades = 0;
@@ -76,12 +77,13 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   newGame() {
     this.score = 0; this.kills = 0; this.heads = 0; this.downs = 0; this.shots = 0; this.hits = 0;
     this.ammo = { pistol: 0, shotgun: 0, smg: 0, sniper: 0 };
+    this.guns = [...START];
     this.grenades = 0;
     this.restock();
   }
 
   /** At least a starting load, so nobody comes back with nothing to shoot with. */
-  restock() { for (const k of GUNS) this.ammo[k] = Math.max(this.ammo[k], WEAPONS[k].loaded + WEAPONS[k].reserve); }
+  restock() { for (const k of START) this.ammo[k] = Math.max(this.ammo[k], WEAPONS[k].loaded + WEAPONS[k].reserve); }
 
   get alive() { return this.hp > 0; }
   get vest() { return this.armor > 0; }
@@ -108,7 +110,8 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   move(m: Move) {
     if (!this.alive || m.seq !== this.seq) return;
     if (m.yaw !== this.yaw || m.pitch !== this.pitch) this.idle = 0;
-    this.yaw = m.yaw; this.pitch = m.pitch; this.weapon = m.weapon;
+    this.yaw = m.yaw; this.pitch = m.pitch;
+    this.weapon = m.weapon === 'knife' || this.guns.includes(m.weapon) ? m.weapon : FIRST;
     this.onGround = m.onGround; this.sprinting = m.sprinting; this.aiming = m.aiming; this.reloading = m.reloading;
     const step = Math.hypot(m.pos.x - this.pos.x, m.pos.z - this.pos.z);
     const { bounds } = this.room.world;
@@ -167,9 +170,15 @@ export class ServerPlayer implements HostPlayer, PlayerState {
     if (kind === 'med') this.heal(35);
     else if (kind === 'grenade') this.#addGrenades(GRENADE.drop);
     else if (kind === 'vest') this.armor = Math.min(VEST.max, this.armor + VEST.gain);
-    else for (const [k, n] of suppliesOf(kind)) this.ammo[k] = Math.min(this.ammo[k] + n, WEAPONS[k].max + WEAPONS[k].mag);
+    else if (isGunDrop(kind)) this.#take(gunIn(kind));
+    else for (const [k, n] of suppliesOf(kind, this.guns)) this.ammo[k] = Math.min(this.ammo[k] + n, WEAPONS[k].max + WEAPONS[k].mag);
     if (kind === 'wave') this.#addGrenades(GRENADE.wave);
     this.send({ t: 'got', k: kind });
+  }
+  #take(gun: GunKind) {
+    if (this.guns.includes(gun)) return;
+    this.guns.push(gun);
+    this.ammo[gun] = WEAPONS[gun].loaded + WEAPONS[gun].reserve;
   }
   #addGrenades(n: number) { this.grenades = Math.min(GRENADE.max, this.grenades + n); }
 

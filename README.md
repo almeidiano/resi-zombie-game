@@ -36,7 +36,8 @@ Play online: <https://almeidiano.github.io/resi-zombie-game/>
 | Ammo from drops and from clearing a wave | `SUPPLIES` in `src/sim/weapons.ts` |
 | Grenades: how many you get, fuse, blast | `GRENADE` in `src/sim/weapons.ts` |
 | How much a ballistic vest holds, and its share of a blow | `VEST` in `src/sim/pickups.ts` |
-| How often zombies drop something | `lootFrom` in `src/sim/pickups.ts` |
+| How likely each zombie is to drop a gun | `arms` in `TYPES`, `src/sim/types.ts` |
+| How often zombies drop anything else | `lootFrom` in `src/sim/pickups.ts` |
 | Zombie health, speed, score | `TYPES` in `src/sim/types.ts` |
 | Zombie attacks | the `switch` in `Zombie.update`, `src/sim/zombies.ts` |
 | Boss waves: how often, how many at most | `BOSS_EVERY` and `MOST_BOSSES` in `src/sim/waves.ts` |
