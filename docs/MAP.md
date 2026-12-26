@@ -32,6 +32,9 @@ The server's reader is small on purpose and stops with an error when it meets so
 
 ## Tools
 
+`npm run map` starts the game without zombies: single player has no waves, and rooftops and the woods cost no
+health. Rooms on the server are not affected. It only exists during development (`mapOnly` in `src/main.ts`).
+
 `ferramentas/` has the scripts that rebuilt the map (`cenario.ts`, which needs the original file named in its
 first lines) and that measure it (`medir.ts`, `perfil.ts`, `saidas.ts`). Run them with
 `node ferramentas/<name>.ts` from the project folder.

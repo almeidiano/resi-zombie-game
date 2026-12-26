@@ -74,7 +74,7 @@ export class Hud {
   reset() { this.vig = 0; this.feed.clear(); this.el.team.replaceChildren(); this.el.board.hidden = this.el.lag.hidden = true; this.warn(''); for (const k of ['banner', 'toast', 'marker', 'hurtDir'] as const) this.el[k].classList.remove('on'); }
 
   update(dt: number) {
-    const { player, weapons, live: { waves, zombies }, score, online } = this.game;
+    const { player, weapons, live: { waves, zombies }, score, online, mapOnly } = this.game;
     const hp = Math.ceil(player.hp);
     this.#text('hp', String(hp));
     this.el.hpBar.style.transform = `scaleX(${player.hp / player.maxHp})`;
@@ -85,8 +85,8 @@ export class Hud {
 
     const fight = waves.phase === 'fight';
     const over = waves.phase === 'over';
-    this.#text('wave', over ? `New game in ${Math.ceil(waves.timer)}` : fight ? `Wave ${waves.n}` : `Wave ${waves.n + 1} in ${Math.max(0, Math.ceil(waves.timer))}`);
-    this.#text('waveNote', fight ? `${waves.remaining} infected left` : online ? (over ? '' : 'Get ready') : 'Press Enter to start now');
+    this.#text('wave', mapOnly ? 'Map test' : over ? `New game in ${Math.ceil(waves.timer)}` : fight ? `Wave ${waves.n}` : `Wave ${waves.n + 1} in ${Math.max(0, Math.ceil(waves.timer))}`);
+    this.#text('waveNote', mapOnly ? 'No zombies' : fight ? `${waves.remaining} infected left` : online ? (over ? '' : 'Get ready') : 'Press Enter to start now');
     this.#drawBosses(zombies.filter((z) => z.type === 'brute' && z.state !== 'dead'));
     if (online) this.#drawTeam(online, over);
     this.#text('score', score.toLocaleString('en-US'));
