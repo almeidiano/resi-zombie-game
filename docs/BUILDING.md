@@ -4,14 +4,11 @@ All 22 blocks of flats of the condo are the same low-poly building, with a hall 
 modelled on a real one. They took the place of the blocks in the scan. This file is a handover: what was built, why it
 is the way it is, and what is still open.
 
-**Status:** in development, without a pull request yet. The building itself was made on `building-interior`, putting it
-in the place of all blocks on `feat/low-poly-buildings`.
-
 | Phase | What | State |
 | --- | --- | --- |
 | 1 | Outside, ground floor, first floor, placed on the map | done |
 | 2 | Second and third floor, all stairs | done |
-| 3 | The same building in place of every block of the scan | done, waiting for the owner's look at it |
+| 3 | The same building in place of every block of the scan | done |
 | 4 | Finishing: see [What is left](#what-is-left) | open |
 
 ## The blocks of the condo
@@ -23,8 +20,7 @@ south. There are 2 single buildings, 4 pairs and 4 rows of three.
   owner joined them by eye in two models, and the roofs of the scan gave the same numbers.
 - `side` is 1 where the next one stands out to the right, as in those models, and -1 where the scan has it mirrored: the
   two northern rows west of the car park.
-- **All fronts look at the car park. That is a guess**: the scan is too blurred to tell the front from the back. To turn a
-  row around, start it from its other end with `turn` changed by half a turn. `side` stays the same.
+- All fronts look at the car park. The scan is too blurred to tell the front from the back, but the owner confirmed it.
 - All buildings of a row stand on one level, which is `y`. The ground below them differs by about half a metre.
 
 ## Where things are
@@ -156,8 +152,6 @@ zombies got stuck, a handful of fixed ones had not shown it.
   was taken out because it did not look right. The owner will measure them first.
 - **Speed on a real graphics card.** So far only triangles and draw calls were counted, not frames per second. If
   the insides turn out to matter, lower `SIGHT` or split them by storey.
-- **Which way the fronts look**, see above.
 - **A real multiplayer game** in the buildings, with several players on different storeys.
 - The foot of a Brute may show in the ceiling of the storey below.
-- Then, before the pull request: raise the version with the `changelog-version` skill, and retake the picture of the menu
-  if the building shows in it.
+- **The height of a step**, which is on trial: see [Measures](#measures).
