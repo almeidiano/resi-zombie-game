@@ -343,6 +343,11 @@ export class NavGrid {
   /** Writes the direction to walk from (x,z) into out; false when there is no path. */
   steer(x: number, z: number, out: Vector3, y?: number) {
     let c = this.index(x, z, y);
+    if (c >= 0 && this.blocked[c] === BY_HOUSE) { // along a wall: on to whichever cell beside it is closest to the target
+      let best = -1;
+      for (const o of this.offsets) if (!this.blocked[c + o] && this.dist[c + o] < (best < 0 ? INF : this.dist[best])) best = c + o;
+      if (best >= 0) return towards(this, best, x, z, out);
+    }
     if (c < 0 || this.blocked[c] || this.dist[c] === INF) {
       c = this.nearestOpen(x, z, 8, true, y);
       if (c < 0) return false;
@@ -372,13 +377,19 @@ export class NavGrid {
     return !this.blocked[c] || this.blocked[c] === BY_HOUSE;
   }
 
+  /** The same for walking there. Indoors that never leads over an edge, such as the parapet of the top storey. */
+  canWalk(x: number, z: number, y: number) {
+    const c = this.index(x, z, y);
+    return this.canStand(x, z, y) && !(this.indoors(c) && this.ground[c] < y - 1);
+  }
+
   /** Moves something standing on the ground, along the wall when there is one in the way. False when it cannot move. */
   slide(p: Vector3, dx: number, dz: number) {
-    if (this.canStand(p.x + dx, p.z + dz, p.y)) { p.x += dx; p.z += dz; return true; }
+    if (this.canWalk(p.x + dx, p.z + dz, p.y)) { p.x += dx; p.z += dz; return true; }
     // Walls and cells of the building are not in line with the outdoor ones.
     const c = this.index(p.x, p.z, p.y), [ax, az] = this.indoors(c) || this.atHouse(p.x + dx, p.z + dz) ? this.house!.axis : EAST, s = dx * ax + dz * az, t = dz * ax - dx * az;
-    if (this.canStand(p.x + ax * s, p.z + az * s, p.y)) { p.x += ax * s; p.z += az * s; return true; }
-    if (this.canStand(p.x - az * t, p.z + ax * t, p.y)) { p.x -= az * t; p.z += ax * t; return true; }
+    if (this.canWalk(p.x + ax * s, p.z + az * s, p.y)) { p.x += ax * s; p.z += az * s; return true; }
+    if (this.canWalk(p.x - az * t, p.z + ax * t, p.y)) { p.x -= az * t; p.z += ax * t; return true; }
     return false;
   }
 

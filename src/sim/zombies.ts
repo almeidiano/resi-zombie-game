@@ -311,6 +311,8 @@ class Zombie implements ZombieState {
   }
 
   chooseAttack(dist: number, dy: number): ZombieAction | false | null {
+    const { nav } = this.host.world, tight = nav.indoors(nav.index(this.pos.x, this.pos.z, this.pos.y));
+    if (tight && !this.los) return null; // the player may be next door, or on the stairs overhead
     if (this.type === 'brute') {
       if (dist < 2.7 && Math.abs(dy) < 2.4) return this.cooldown <= 0 && 'punch'; // tall enough to reach the top of a car
       return this.throwT <= 0 && dist > 5 && this.los && 'throw';
@@ -323,7 +325,6 @@ class Zombie implements ZombieState {
       return dist > 3 && dist < 8.5 && this.los && Math.abs(dy) < 3 && 'crouch';
     }
     if (this.type === 'flyer') {
-      const { nav } = this.host.world, tight = nav.indoors(nav.index(this.pos.x, this.pos.z, this.pos.y));
       const high = dy < -HOVER * 0.6 || this.t > (tight ? 2 : 5); // under a tree or a roof there may be no room to climb
       return high && (tight || dist > 3) && dist < 13 && this.los && 'poise';
     }
@@ -481,7 +482,7 @@ export class Horde {
     const L = this.list, nav = this.host.world.nav;
     const shift = (z: Zombie, x: number, k: number) => {
       const nx = z.pos.x + x, nz = z.pos.z + k;
-      if (nav.canStand(nx, nz, z.pos.y)) { z.pos.x = nx; z.pos.z = nz; }
+      if (nav.canWalk(nx, nz, z.pos.y)) { z.pos.x = nx; z.pos.z = nz; }
     };
     // Personal space, so a crowd surrounds the player instead of stacking up.
     for (let i = 0; i < L.length; i++) {

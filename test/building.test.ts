@@ -148,6 +148,7 @@ test('every kind of zombie climbs the stairs, comes down again, and goes through
   }
 });
 
+const flat = ([x, y, z]: Triple): [number, number, number] => [x, z, y];
 test('the storeys are told apart by height', () => {
   const { nav } = map;
   for (let k = 0; k <= last; k++) {
@@ -157,6 +158,8 @@ test('the storeys are told apart by height', () => {
     assert.ok(Math.abs(nav.floorBelow(new THREE.Vector3(x, y + PLAN.room, z)) - y) < 1e-6, 'the ceiling belongs to the storey below it');
   }
   assert.ok(nav.spawnCells.every((c) => !nav.indoors(c)), 'the horde comes from outside');
+  const y = floorOf(last), hall = toWorld(flight, y, PLAN.stairs + 0.6), over = toWorld(flight, y, PLAN.stairs - 0.2);
+  assert.ok(nav.canWalk(...flat(hall)) && !nav.canWalk(...flat(over)), 'nobody walks over the parapet of the top storey');
 });
 
 test('things dropped in the hall stay on its floor', () => {

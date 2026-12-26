@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { Faces, ball, box, merge, tube, type Space } from './lowpoly.ts';
-import { LEAVES, PLAN, SHELL, WINDOWS, around, floorOf } from './sim/building.ts';
+import { LEAVES, PLAN, SHELL, WINDOWS, around, floorOf, parapetAt } from './sim/building.ts';
 import type { Triple } from './sim/util.ts';
 
 // The hall and the stairs inside the building, put together from a few pieces: wall, door, steps, lamp.
 // It is drawn from the numbers in src/sim/building.ts, which also decide what is solid, so that changing the
 // width of the hall or of the stairs there moves everything here along.
 
-const { half, mid, room, riser, tread, steps, stairs, landing, back, front, outer, gateWall, gate, window: win } = PLAN;
-const last = PLAN.storeys - 1, rise = steps * riser, end = SHELL.hl - SHELL.slotDepth;
+const { half, mid, room, riser, tread, steps, stairs, landing, back, front, outer, gateWall, gate, window: win, parapet } = PLAN;
+const last = PLAN.storeys - 1, sky = floorOf(last) + room, rise = steps * riser, end = SHELL.hl - SHELL.slotDepth;
 
 const CEILING = '#d2d6d9', SLAB = '#7d8081', JOINT = '#626566', SKIRT = '#85878a', TREAD = '#54575a', RISER = '#b4b6b3';
 const WHITE = '#ebe8df', GRILLE = '#efece4', GROUT = '#747b7e', TILE = '#dbe1e3', GREY = '#8f9294';
@@ -26,23 +26,25 @@ const along = (s: number, v0: number, v1: number): [number, number] => (s < 0 ? 
 // ---------- pieces
 
 type Hole = { half: number; y0: number; y1: number };
-/** Plaster in one colour, or tiles. */
-type Finish = { color: string; tiles?: boolean };
-const TILES: Finish = { color: TILE, tiles: true };
-const TILE_W = 0.49, TILE_H = 0.4, SEAM = 0.005;
+/** Plaster in one colour, or tiles, which may have a grain like wood. */
+type Finish = { color: string; tile?: { w: number; h: number; grout: string; grain?: string } };
+const TILES: Finish = { color: TILE, tile: { w: 0.49, h: 0.4, grout: GROUT } };
+const SEAM = 0.005;
 const shadeOf = (i: number, j: number) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return 0.95 + 0.08 * (n - Math.floor(n)); };
 
-/** A wall, with holes in its middle one above the other. */
-function wall(out: Faces, m: Space, a0: number, a1: number, y0: number, y1: number, { color, tiles }: Finish, holes: Hole[] = []) {
+/** A wall, with holes in its middle one above the other. Tiles are laid from `o`, so that walls in several pieces match. */
+function wall(out: Faces, m: Space, a0: number, a1: number, y0: number, y1: number, { color, tile }: Finish, holes: Hole[] = [], o: [a: number, y: number] = [a0, y0]) {
   const c = (a0 + a1) / 2;
   for (const r of around((a1 - a0) / 2, y0, y1, holes)) {
     const [l, h] = [c + r.u0, c + r.u1];
-    if (!tiles) { out.plate(m, l, h, r.y0, r.y1, 0, color); continue; }
-    out.plate(m, l, h, r.y0, r.y1, 0, GROUT);
-    // Every tile keeps its place, however the wall is cut up.
-    for (let i = Math.floor((l - a0) / TILE_W); a0 + i * TILE_W < h - 1e-6; i++) for (let j = Math.floor((r.y0 - y0) / TILE_H); y0 + j * TILE_H < r.y1 - 1e-6; j++) {
-      const [x0, x1] = [Math.max(l, a0 + i * TILE_W + SEAM), Math.min(h, a0 + (i + 1) * TILE_W - SEAM)], [z0, z1] = [Math.max(r.y0, y0 + j * TILE_H + SEAM), Math.min(r.y1, y0 + (j + 1) * TILE_H - SEAM)];
-      if (x1 > x0 && z1 > z0) out.plate(m, x0, x1, z0, z1, 0.004, color, shadeOf(i, j));
+    if (!tile) { out.plate(m, l, h, r.y0, r.y1, 0, color); continue; }
+    const { w: tw, h: th, grout, grain } = tile;
+    out.plate(m, l, h, r.y0, r.y1, 0, grout);
+    for (let i = Math.floor((l - o[0]) / tw + 1e-6); o[0] + i * tw < h - 1e-6; i++) for (let j = Math.floor((r.y0 - o[1]) / th + 1e-6); o[1] + j * th < r.y1 - 1e-6; j++) {
+      const [x0, x1] = [Math.max(l, o[0] + i * tw + SEAM), Math.min(h, o[0] + (i + 1) * tw - SEAM)], [z0, z1] = [Math.max(r.y0, o[1] + j * th + SEAM), Math.min(r.y1, o[1] + (j + 1) * th - SEAM)];
+      if (x1 <= x0 || z1 <= z0) continue;
+      out.plate(m, x0, x1, z0, z1, 0.004, color, shadeOf(i, j));
+      if (grain) for (const k of [0.3, 0.68]) { const z = o[1] + (j + k + 0.2 * shadeOf(i + 9, j) - 0.2) * th; if (z > z0 && z + 0.02 < z1) out.plate(m, x0, x1, z, z + 0.02, 0.006, grain); }
     }
   }
 }
@@ -95,7 +97,7 @@ function flight(out: Faces, u0: number, u1: number, v: number, to: 1 | -1, y: nu
     // Seen from the flight under it, the steps show on the underside as well.
     const low = h - thick, a = Math.min(w, next), b = Math.max(w, next);
     if (i < steps - 1) out.quad([u0, low + riser, a], [u1, low + riser, a], [u1, low + riser, b], [u0, low + riser, b], CEILING);
-    out.plate((c, d, e) => (to < 0 ? facingIn(w) : facingOut(w))(c, d, e), ...(to < 0 ? [-u1, -u0] as const : [u0, u1] as const), low, low + riser, 0, CEILING);
+    out.plate((c, d, e) => (to < 0 ? facingIn(w) : facingOut(w))(c, d, e), ...(to < 0 ? [-u1, -u0] as const : [u0, u1] as const), low, i === steps - 1 ? y + rise - PLAN.storey + room : low + riser, 0, CEILING);
   }
   // A band along both walls, where the skirting follows the steps.
   const slope = riser / tread, far = v + to * (steps - 1) * tread, top = y + rise;
@@ -113,7 +115,14 @@ function lamp(out: THREE.BufferGeometry[], glow: THREE.BufferGeometry[], lamps: 
   glow.push(ball(0.052, '#ffffff', { p: [u, y - 0.145, v], s: [1, 1.2, 1], jitter: 0 }));
 }
 
-/** The same on the wall over a landing. */
+/** A flat round one. */
+function plafond(out: THREE.BufferGeometry[], glow: THREE.BufferGeometry[], lamps: Triple[], u: number, y: number, v: number) {
+  lamps.push([u, y - 0.25, v]);
+  out.push(tube(0.17, 0.15, 0.045, '#cfc8b4', { p: [u, y - 0.022, v], seg: 10 }));
+  glow.push(tube(0.1, 0.07, 0.04, '#ffffff', { p: [u, y - 0.062, v], seg: 9, jitter: 0 }));
+}
+
+/** The same as a lamp, on the wall over a landing. */
 function wallLamp(out: THREE.BufferGeometry[], glow: THREE.BufferGeometry[], lamps: Triple[], u: number, y: number, v: number) {
   lamps.push([u, y, v + 0.25]);
   const r: Triple = [Math.PI / 2, 0, 0];
@@ -145,63 +154,100 @@ function stocking(out: Faces, m: Space, a: number, y: number, color: string) {
   out.box(m, a - 0.065, a + 0.065, y - 0.05, y + 0.02, 0.018, 0.06, '#e8dcc0');
 }
 
+function extinguisher(out: THREE.BufferGeometry[], u: number, y: number, v: number) {
+  out.push(
+    tube(0.075, 0.075, 0.46, '#a3191c', { p: [u, y, v], seg: 8 }), tube(0.03, 0.07, 0.06, '#a3191c', { p: [u, y + 0.26, v], seg: 8 }),
+    box(0.05, 0.05, 0.12, '#1d1e20', { p: [u, y + 0.32, v] }), box(0.155, 0.16, 0.1, '#e6e2d6', { p: [u, y + 0.02, v] }), tube(0.015, 0.012, 0.4, '#1d1e20', { p: [u - 0.05, y + 0.1, v + 0.09], r: [0.12, 0, 0], seg: 5 }),
+  );
+}
+
+/** A wreath with red berries on a door. */
+function wreath(out: THREE.BufferGeometry[], m: Space, a: number, y: number) {
+  for (let i = 0; i < 12; i++) { const t = (i / 12) * Math.PI * 2; out.push(ball(i % 3 ? 0.055 : 0.032, i % 3 ? '#23391f' : '#a01822', { p: m(a + Math.cos(t) * 0.14, y + Math.sin(t) * 0.14, i % 3 ? 0.11 : 0.15), detail: 0, jitter: 0.2 })); }
+}
+
+/** A patch of bare wall where the plaster came off: how far it reaches to the left and right at each height. */
+function bare(out: Faces, m: Space, y: number, d: number, color: string, rows: [y: number, a0: number, a1: number][]) {
+  rows.slice(1).forEach(([h, a, b], i) => { const [g, p, q] = rows[i]; out.quad(m(p, y + g, d), m(q, y + g, d), m(b, y + h, d), m(a, y + h, d), color, shadeOf(i, 3)); });
+}
+
+/** A flat spot with a ragged edge, such as where paint came off. `r` are the distances from its middle, going round. */
+function spot(out: Faces, m: Space, a: number, y: number, d: number, color: string, r: number[], tall = 1) {
+  const at = (i: number) => { const t = ((i % r.length) / r.length) * Math.PI * 2; return m(a + Math.cos(t) * r[i % r.length], y + Math.sin(t) * r[i % r.length] * tall, d); };
+  r.forEach((_, i) => out.tri(m(a, y, d), at(i), at(i + 1), color));
+}
+
 const socket = (out: Faces, m: Space, a: number, y: number) => { out.box(m, a - 0.04, a + 0.04, y - 0.06, y + 0.06, 0, 0.012, WHITE); out.plate(m, a - 0.012, a + 0.012, y - 0.02, y + 0.02, 0.014, '#8d8f8f'); };
 
 // ---------- storeys
 
 interface Storey {
   walls: Finish;
+  /** The wall with the window, if it is another. */
+  front?: Finish;
   /** Front to back, on the left and on the right. */
   doors: Record<'left' | 'right', [Door, Door]>;
-  /** The walls beside the flight that leads up from here. */
-  flight: Finish;
 }
-const PLASTER: Finish = { color: '#cfbc93' };
+const YELLOW = '#c9b684', OCHRE = '#ad8f58';
 const WOOD = '#6d3627', CRIMSON = '#5a1f1b';
+const PLAIN: Door = { leaf: '#e4ddcc', frame: WHITE, look: 'panels' };
 const STOREYS: Storey[] = [
   {
-    walls: PLASTER, flight: { color: GREY },
+    walls: { color: '#cfbc93' },
     doors: {
       left: [{ leaf: WOOD, frame: WHITE, look: 'glass' }, { leaf: '#e3dccb', frame: WHITE, look: 'panels' }],
       right: [{ leaf: '#e6e0d0', frame: WHITE, look: 'panels' }, { leaf: '#ded6c2', frame: WHITE, look: 'panels' }],
     },
   },
   {
-    walls: TILES, flight: TILES,
+    walls: TILES,
     doors: {
       left: [{ leaf: CRIMSON, frame: '#4a1c19' }, { leaf: CRIMSON, frame: '#e2ddd2', look: 'glass' }],
       right: [{ leaf: '#8d918f', frame: '#3a2724', look: 'panels' }, { leaf: '#a77f27', frame: '#8f6c22', look: 'panels', grille: '#d8c078' }],
     },
   },
+  { walls: { color: YELLOW }, doors: { left: [PLAIN, PLAIN], right: [PLAIN, PLAIN] } },
+  {
+    walls: { color: YELLOW }, front: { color: '#a59c8b', tile: { w: 0.6, h: 0.36, grout: '#bdb4a1', grain: '#958b79' } },
+    doors: { left: [PLAIN, PLAIN], right: [PLAIN, PLAIN] },
+  },
 ];
 
-/** The hall of a storey and the stairs that lead up from it. */
-function storey(k: number, faces: Faces, solid: THREE.BufferGeometry[], glow: THREE.BufferGeometry[], lamps: Triple[]) {
-  const y = floorOf(k), top = y + room, { walls, doors, flight: beside } = STOREYS[k], wallV = k ? front : gateWall;
+/** The walls of the stairs that lead up from each storey: beside the first flight, given v, around the landing, and beside the second. */
+const STAIRS: { first(v: number): Finish; turn: Finish; second: Finish }[] = [
+  { first: () => ({ color: GREY }), turn: TILES, second: TILES },
+  { first: (v) => (v > landing + 0.5 ? TILES : { color: OCHRE }), turn: { color: OCHRE }, second: { color: '#bba36e' } },
+  { first: () => ({ color: YELLOW }), turn: { color: '#c6ad6a' }, second: { color: YELLOW } },
+];
+
+/** The hall of a storey. */
+function hall(k: number, faces: Faces, solid: THREE.BufferGeometry[], glow: THREE.BufferGeometry[], lamps: Triple[]) {
+  const y = floorOf(k), top = y + room, { walls, front: frontWall = walls, doors } = STOREYS[k], wallV = k ? front : gateWall;
 
   floor(faces, -half, half, stairs, wallV, y);
-  ceiling(faces, stairs, wallV, top);
+  ceiling(faces, k === last ? back : stairs, wallV, top);
   for (const s of [-1, 1]) {
     const m = wallOf(s), [a0, a1] = along(s, stairs, wallV), list = s < 0 ? doors.left : doors.right;
-    wall(faces, m, a0, a1, y, top, walls);
+    wall(faces, m, a0, a1, y, top, walls, [], [s * stairs, y]);
     const at = DOORS.map((v) => (s < 0 ? -v : v)), edges = [a0, ...at.flatMap((a) => [a - DOOR.w / 2, a + DOOR.w / 2]).sort((a, b) => a - b), a1];
     for (let i = 0; i < edges.length; i += 2) skirting(faces, m, edges[i], edges[i + 1], y);
     at.forEach((a, i) => door(faces, m, a, y, list[i]));
   }
-  lamp(solid, glow, lamps, 0, top, (stairs + wallV) / 2);
+  (k === last ? plafond : lamp)(solid, glow, lamps, 0, top, (stairs + wallV) / 2);
 
   // The front wall, with the gate or a window.
   const inner = facingIn(wallV);
   if (k) {
     const hole = WINDOWS[k - 1], { half: w, y0, y1 } = hole;
-    wall(faces, inner, -half, half, y, top, walls, [hole]);
+    wall(faces, inner, -half, half, y, top, frontWall, [hole]);
     skirting(faces, inner, -half, half, y);
-    // The way through the wall, plastered white, and the bars at its far end.
+    // The way through the wall, plastered white, and what is at its far end.
     faces.quad([-w, y0, outer], [w, y0, outer], [w, y0, wallV], [-w, y0, wallV], '#dcdfdf');
     faces.quad([-w, y1, wallV], [w, y1, wallV], [w, y1, outer], [-w, y1, outer], '#c9cccc');
     faces.quad([-w, y0, outer], [-w, y0, wallV], [-w, y1, wallV], [-w, y1, outer], '#d3d6d6');
     faces.quad([w, y0, wallV], [w, y0, outer], [w, y1, outer], [w, y1, wallV], '#d3d6d6');
-    for (let i = 1; i < 16; i++) { const u = -w + (2 * w * i) / 16; faces.box(plain, u - 0.009, u + 0.009, y0, y1, outer - 0.05, outer - 0.032, WHITE, true); }
+    if (k === 1) for (let i = 1; i < 16; i++) { const u = -w + (2 * w * i) / 16; faces.box(plain, u - 0.009, u + 0.009, y0, y1, outer - 0.05, outer - 0.032, WHITE, true); }
+    if (k === last) panes(faces, hole);
   } else {
     const g = gate.half, h = y + gate.height;
     wall(faces, inner, -half, half, y, top, walls, [{ half: g, y0: y, y1: h }]);
@@ -214,45 +260,69 @@ function storey(k: number, faces: Faces, solid: THREE.BufferGeometry[], glow: TH
     for (const s of [-1, 1]) { const [a0, a1] = along(s, front - 0.3, front); faces.box(wallOf(s), a0, a1, y, top, 0, 0.035, walls.color); faces.box(wallOf(s), a0, a1, y, y + 0.09, 0, 0.05, SKIRT); } // it carries the wall upstairs
   }
 
-  // The wall between the flights, seen from the hall: under the stairs it goes on to the left, with the store room behind it.
-  const hallSide = facingOut(stairs);
-  if (k) wall(faces, hallSide, -mid, mid, y, top, walls);
-  else {
-    wall(faces, hallSide, -half, mid, y, top, walls);
-    skirting(faces, hallSide, -half + 0.86, mid, y);
-  }
+  // The end of the wall between the flights: under the stairs it goes on to the left, with the store room behind it.
+  if (k === last) return;
+  wall(faces, facingOut(stairs), k ? -mid : -half, mid, y, top, walls);
+  if (!k) skirting(faces, facingOut(stairs), -half + 0.86, mid, y);
+}
 
-  if (k === last) { // nothing leads on from here, for now
-    wall(faces, hallSide, mid, half, y, top, walls);
-    skirting(faces, hallSide, mid, half, y);
-    ceiling(faces, back, stairs, top);
-    return;
+/** Two panes in a metal frame, hinged at the top and pushed open. */
+function panes(out: Faces, { half: w, y0, y1 }: Hole) {
+  const metal = '#8f9598', v = outer - 0.04;
+  for (const [a, b] of [[-w, -w + 0.03], [-0.02, 0.02], [w - 0.03, w]]) out.box(plain, a, b, y0, y1, v - 0.02, v + 0.02, metal, true);
+  for (const h of [y0, y1 - 0.03]) out.box(plain, -w, w, h, h + 0.03, v - 0.02, v + 0.02, metal, true);
+  for (const s of [-1, 1]) {
+    const [a, b] = s < 0 ? [-w + 0.04, -0.03] : [0.03, w - 0.04], swing = (h: number): number => v + (y1 - 0.03 - h) * 0.75, low = y0 + 0.1;
+    const p: Triple[] = [[a, low, swing(low)], [b, low, swing(low)], [b, y1 - 0.03, v], [a, y1 - 0.03, v]];
+    out.quad(p[0], p[1], p[2], p[3], '#d5dddd'); out.quad(p[3], p[2], p[1], p[0], '#d5dddd');
+    for (const h of [low, y1 - 0.06]) out.box((c, d, e) => [c, h + d, swing(h) + e], a, b, 0, 0.025, -0.012, 0.012, metal, true);
   }
+}
 
-  // Up on the right, across the landing, and back on the left.
-  const rest = y + rise, next = y + PLAN.storey, above = (k + 1 === last ? next + room : next + rise), inward = facingOut(back);
+const GAP = 0.06; // how far below the top of a step the walls over and under a flight meet: inside the flight
+/** The stretches of the two flights: one for each step, from where to where, and how high it lies over the storey below. */
+const UP = Array.from({ length: steps - 1 }, (_, i) => ({ v0: stairs - (i + 1) * tread, v1: stairs - i * tread, h: (i + 1) * riser }));
+const BACK = Array.from({ length: steps - 1 }, (_, i) => ({ v0: landing + i * tread, v1: landing + (i + 1) * tread, h: rise + (i + 1) * riser }));
+
+/** Up from a storey on the right, across the landing, and back on the left. */
+function stairwell(k: number, faces: Faces, solid: THREE.BufferGeometry[], glow: THREE.BufferGeometry[], lamps: Triple[]) {
+  const y = floorOf(k), rest = y + rise, open = k + 1 === last, { first, turn, second } = STAIRS[k], over = open ? sky : rest + PLAN.storey - 0.12;
   flight(faces, mid, half, stairs, -1, y, k > 0);
   flight(faces, -half, -mid, landing, 1, rest, k > 0);
   floor(faces, -half, half, back, landing, rest);
   if (k) faces.quad([-half, rest - 0.12, back], [half, rest - 0.12, back], [half, rest - 0.12, landing], [-half, rest - 0.12, landing], CEILING);
-  const right = along(1, landing, stairs), left = along(-1, landing, stairs), turn = [along(1, back, landing), along(-1, back, landing)];
-  // Beside the first flight as below it, from the landing on as upstairs.
-  wall(faces, rightWall, ...right, y, next, beside);
-  if (k + 1 === last) wall(faces, rightWall, ...right, next, above, TILES);
-  wall(faces, leftWall, ...left, rest, above, TILES);
-  wall(faces, rightWall, ...turn[0], rest, above, TILES);
-  wall(faces, leftWall, ...turn[1], rest, above, TILES);
-  wall(faces, inward, -half, half, rest, above, TILES);
-  skirting(faces, inward, -half, half, rest);
-  for (const s of [-1, 1]) skirting(faces, wallOf(s), ...turn[s < 0 ? 1 : 0], rest);
-  // Both sides and the end of the wall in the middle.
+
+  /** The wall beside a flight, from its steps to the same flight a storey higher. `s` is 1 where a plane runs along v, -1 where it runs back. */
+  const beside = (m: Space, s: number, list: typeof UP, finish: (v: number) => Finish, parapetOnly = false) => {
+    for (const { v0, v1, h } of list) {
+      const e = 0.002, [a0, a1] = s > 0 ? [v0 - e, v1 + e] : [-v1 - e, -v0 + e], low = y + h - GAP, f = finish((v0 + v1) / 2);
+      if (parapetOnly) faces.quad(m(a0, low, 0), m(a1, low, 0), m(a1, parapetAt(s * a1), 0), m(a0, parapetAt(s * a0), 0), f.color);
+      else wall(faces, m, a0, a1, low, open ? sky : low + PLAN.storey, f, [], [s * stairs, y]);
+    }
+  };
   const midLeft: Space = (a, h, d) => [-mid - d, h, a], midRight: Space = (a, h, d) => [mid + d, h, -a];
-  wall(faces, midRight, -stairs, -landing, y, next, beside);
-  if (k + 1 === last) wall(faces, midRight, -stairs, -landing, next, above, TILES);
-  wall(faces, midLeft, landing, stairs, rest, above, TILES);
-  wall(faces, facingIn(landing), -mid, mid, rest, above, TILES);
-  if (k + 1 === last) wall(faces, facingIn(stairs), -half, -mid, top, above, TILES); // over the first step
-  wallLamp(solid, glow, lamps, (half + mid) / 2, rest + 2.05, back);
+  beside(rightWall, 1, UP, first);
+  beside(leftWall, -1, BACK, () => second);
+  beside(midRight, -1, UP, first, open);
+  beside(midLeft, 1, BACK, () => second, open);
+  wall(faces, facingIn(landing), -mid, mid, rest, open ? parapetAt(landing) : over, turn);
+  const inward = facingOut(back);
+  wall(faces, inward, -half, half, rest, over, turn);
+  skirting(faces, inward, -half, half, rest);
+  for (const s of [-1, 1]) { const [a0, a1] = along(s, back, landing); wall(faces, wallOf(s), a0, a1, rest, over, turn, [], [s * stairs, y]); skirting(faces, wallOf(s), a0, a1, rest); }
+  wallLamp(solid, glow, lamps, open ? 0 : (half + mid) / 2, rest + 2.05, back);
+  if (open) ledge(faces);
+}
+
+/** The parapet of the top storey: across the right half of the hall, and down along the last flight. */
+function ledge(out: Faces) {
+  const y = floorOf(last), h = y + parapet.height, v = stairs + parapet.thick, { color } = STOREYS[last].walls, cap = '#d2bd88';
+  out.plate(facingOut(v), -mid, half, y, h, 0, '#d8c899');
+  skirting(out, facingOut(v), -mid, half, y);
+  out.plate(facingIn(stairs), -half, -mid, y - PLAN.storey + room, h, 0, color);
+  out.plate((a, b, d) => [-mid - d, b, a], stairs, v, y, h, 0, color);
+  out.quad([-mid, h, v], [half, h, v], [half, h, stairs], [-mid, h, stairs], cap);
+  out.quad([-mid, h, stairs], [mid, h, stairs], [mid, parapetAt(landing), landing], [-mid, parapetAt(landing), landing], cap);
 }
 
 /** One leaf of the gate: bars in a frame. */
@@ -293,10 +363,8 @@ function belongings(faces: Faces, solid: THREE.BufferGeometry[]) {
   faces.plate(rightWall, field - 0.26, field + 0.26, y + 1.54, y + 1.77, 0.032, '#cfdce0');
   faces.plate(rightWall, field - 0.02, field + 0.18, y + 1.5, y + 1.7, 0.034, '#4d6b2f');
   for (const s of [-1, 1]) socket(faces, wallOf(s), s * (front + 0.14), y + 1.1);
-  const [eu, ev] = [half - 0.1, red];
+  extinguisher(solid, half - 0.1, y + 1.18, red);
   solid.push(
-    tube(0.075, 0.075, 0.46, '#a3191c', { p: [eu, y + 1.18, ev], seg: 8 }), tube(0.03, 0.07, 0.06, '#a3191c', { p: [eu, y + 1.44, ev], seg: 8 }),
-    box(0.05, 0.05, 0.12, '#1d1e20', { p: [eu, y + 1.5, ev] }), box(0.155, 0.16, 0.1, '#e6e2d6', { p: [eu, y + 1.2, ev] }), tube(0.015, 0.012, 0.4, '#1d1e20', { p: [eu - 0.05, y + 1.28, ev + 0.09], r: [0.12, 0, 0], seg: 5 }),
     ...plant(half - 0.26, y, gateWall - 0.95, { size: 1.5, leaves: 16 }), ...plant(-half + 0.24, y, stairs + 4.35, { size: 1.4, pot: '#2b3540', leaf: '#35602c', leaves: 16 }),
   );
   mat(faces, 0, gateWall - 0.42, y, 0.62, 0.38, '#a5232a', '#e9d9c9');
@@ -307,7 +375,6 @@ function belongings(faces: Faces, solid: THREE.BufferGeometry[]) {
   });
   // The landing: a pot in the corner.
   solid.push(...plant(half - 0.24, y + rise, back + 0.24, { size: 1.5, pot: '#23262b', leaf: '#2c5127', leaves: 18 }));
-  if (last < 1) return;
 
   // First floor.
   const z = floorOf(1), inner = facingIn(front);
@@ -319,6 +386,55 @@ function belongings(faces: Faces, solid: THREE.BufferGeometry[]) {
   const pot: Triple = [0.05, z + win.sill, front + 0.09];
   solid.push(tube(0.075, 0.055, 0.12, '#c9c6bd', { p: [pot[0], pot[1] + 0.06, pot[2]], seg: 7 }));
   for (let i = 0; i < 7; i++) solid.push(ball(0.04, i % 3 ? '#c4202c' : '#3f6b2f', { p: [pot[0] + Math.sin(i * 2.4) * 0.075, pot[1] + 0.17 + (i % 3) * 0.04, pot[2] + Math.cos(i * 2.4) * 0.06], detail: 0 }));
+  // A thin pipe down the wall beside the stairs.
+  const [p0, p1] = [-(stairs + 0.05), -(landing + 0.55)];
+  faces.quad(leftWall(p0, z + 2.02, 0.012), leftWall(p1, z + 0.95, 0.012), leftWall(p1, z + 0.98, 0.012), leftWall(p0, z + 2.05, 0.012), '#e4e6e4');
+
+  // Second floor.
+  const x = floorOf(2), green = '#1f6a5e', maroon = '#6a2222';
+  extinguisher(solid, 0.12, x + 1.08, front - 0.1);
+  faces.plate(facingIn(front), 0.62, 0.8, x + 1.2, x + 1.45, 0.006, '#efeee8');
+  socket(faces, facingIn(front), -0.75, x + 1.1);
+  socket(faces, facingOut(stairs), 0, x + 1.2);
+  socket(faces, facingOut(stairs), 0, x + 0.4);
+  socket(faces, rightWall, stairs + 0.28, x + 1.2);
+  mat(faces, half - 0.3, DOORS[0], x, 0.4, 0.62, '#b0201f');
+  mat(faces, half - 0.3, DOORS[1], x, 0.44, 0.68, maroon);
+  faces.box((a, h, e) => [half - 0.3 + a, x + h, DOORS[1] + e], -0.16, 0.16, 0.018, 0.021, -0.27, 0.27, green);
+  wreath(solid, rightWall, DOORS[1], x + 1.55);
+  for (let i = 0; i < 14; i++) solid.push(ball(0.035 + 0.012 * (i % 2), i % 5 === 4 ? '#c9a13a' : '#b3121f', { p: rightWall(DOORS[1] - DOOR.w / 2 - 0.01 + 0.02 * Math.sin(i * 2), x + 2.02 - i * 0.06, 0.1), detail: 0 }));
+
+  // Third floor.
+  const t = floorOf(last), wood = facingIn(front), low = floorOf(last - 1) + rise;
+  for (const u of [-0.22, -0.5]) solid.push(...plant(u, t, front - 0.2, { size: 0.85, pot: '#1d1f22', leaf: '#33522b', leaves: 9 }));
+  faces.box(wood, 0.92, 1.16, t + 0.28, t + 0.5, 0, 0.012, '#d9d6cc');
+  socket(faces, wood, -half + 0.12, t + 1.15);
+  mat(faces, half - 0.3, DOORS[1], t, 0.42, 0.7, '#a01a24');
+  mat(faces, -half + 0.3, DOORS[1], t, 0.42, 0.66, '#c8641f', '#2a1c14');
+  mat(faces, -half + 0.3, DOORS[0], t, 0.4, 0.62, '#3a2620');
+  for (const e of [-0.2, 0, 0.2]) faces.box((a, h, d) => [-half + 0.3 + a, t + h, DOORS[0] + e + d], -0.19, 0.19, 0.018, 0.02, -0.035, 0.035, '#7a4a34');
+  for (const v of DOORS) wreath(solid, leftWall, -v, t + 1.58);
+  faces.box(rightWall, DOORS[0] - 0.1, DOORS[0] + 0.3, t + 0.72, t + 1.14, 0.09, 0.15, '#39434c');
+  for (const s of [-1, 1]) socket(faces, wallOf(s), s * (stairs + 0.3), t + 1.2);
+  const across = stairs + parapet.thick, h1 = t + parapet.height;
+  socket(faces, facingOut(across), -mid + 0.12, t + 0.85);
+  socket(faces, facingOut(across), -mid + 0.12, t + 0.32);
+  faces.box(facingOut(across), half - 0.46, half - 0.08, h1 - 0.32, h1 + 0.012, 0, 0.015, '#1f4d9c'); // a towel
+  faces.box(plain, half - 0.46, half - 0.08, h1, h1 + 0.014, stairs, across, '#1f4d9c');
+  faces.box(facingIn(stairs), -half + 0.08, -half + 0.46, h1 - 0.24, h1 + 0.012, 0, 0.015, '#1f4d9c');
+  // A hatch in the ceiling that has seen better days, and where the paint came off.
+  const up: Space = (u, v, d) => [u, sky - d, v];
+  spot(faces, up, half - 0.5, front - 0.42, 0.003, '#4a3a30', [0.5, 0.36, 0.44, 0.33, 0.42, 0.36, 0.4, 0.42, 0.52]);
+  faces.box(up, half - 0.78, half - 0.24, front - 0.66, front - 0.16, 0.003, 0.012, '#dfe2e0');
+  spot(faces, up, 0.25, front - 0.75, 0.004, '#b5a98f', [0.2, 0.13, 0.22, 0.12, 0.17, 0.11, 0.19]);
+  spot(faces, up, 0.55, front - 1.05, 0.004, '#bdb298', [0.09, 0.05, 0.1, 0.06, 0.08]);
+  const wallAt = facingOut(back);
+  bare(faces, wallAt, low, 0.005, '#b7b6b4', [[0.22, -0.62, -0.1], [0.34, -0.7, 0.12], [0.6, -0.66, 0.06], [0.85, -0.78, 0.2], [1.1, -0.74, 0.16], [1.35, -0.8, 0.48], [1.6, -0.72, 0.52], [1.8, -0.84, 0.7], [2.2, -0.78, 0.66],
+    [2.5, -0.9, 0.78], [2.8, -0.7, 0.6], [3.05, -0.82, 0.7], [3.3, -0.55, 0.42], [3.6, -0.66, 0.5], [3.98, -0.4, 0.3]]);
+  bare(faces, wallAt, low, 0.008, '#938b7e', [[2.35, -0.12, 0.02], [2.55, -0.3, 0.12], [2.75, -0.2, 0.05], [2.95, -0.42, 0.22], [3.2, -0.3, 0.1], [3.4, -0.48, 0.3], [3.65, -0.34, 0.16], [3.98, -0.28, 0.2]]);
+  bare(faces, wallAt, low, 0.008, '#9a9284', [[2.5, 0.42, 0.5], [2.65, 0.3, 0.72], [2.85, 0.44, 0.62], [3, 0.36, 0.68], [3.1, 0.5, 0.56]]);
+  spot(faces, wallAt, -0.02, low + 2.02, 0.01, '#8b8375', [0.075, 0.075, 0.075, 0.075, 0.075, 0.075, 0.075, 0.075]);
+  spot(faces, leftWall, -(landing + 0.9), low + 1.95, 0.005, '#a79c84', [0.07, 0.12, 0.06, 0.1, 0.08]);
 }
 
 const REACH = 7, WARM = '#ffe2b0';
@@ -334,11 +450,11 @@ export class Hall {
 
   constructor(material: THREE.Material) {
     const faces = new Faces(), solid: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [];
-    for (let k = 0; k <= last; k++) storey(k, faces, solid, glow, this.lamps);
+    for (let k = 0; k <= last; k++) { hall(k, faces, solid, glow, this.lamps); if (k < last) stairwell(k, faces, solid, glow, this.lamps); }
     belongings(faces, solid);
-    const hall = new THREE.Mesh(merge([faces.geometry(), ...solid]), material);
-    hall.receiveShadow = true; // nothing here has to cast one: no sun gets in
-    this.group.add(hall, new THREE.Mesh(merge(glow), this.bulbs), this.light);
+    const mesh = new THREE.Mesh(merge([faces.geometry(), ...solid]), material);
+    mesh.receiveShadow = true; // nothing here has to cast one: no sun gets in
+    this.group.add(mesh, new THREE.Mesh(merge(glow), this.bulbs), this.light);
   }
 
   /**

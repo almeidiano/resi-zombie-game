@@ -30,7 +30,7 @@ const HALL = 2.5 * WIDER, FLIGHT = 1.16 * WIDER, ROOM = 2.64;
 /** From the front wall to the stairs, on the ground floor and upstairs. The roof of what is longer below is a balcony. */
 const GROUND_LENGTH = 6.06, LENGTH = 3;
 /** How many storeys there are, the ground floor included. */
-const STOREYS = 2;
+const STOREYS = 4;
 const STEPS = 8, RISER = 0.17, TREAD = 0.26, LANDING = 1.2;
 
 const inside = SHELL.hl - SHELL.slotDepth - SHELL.wall; // the inner face of the wall with the gate
@@ -47,13 +47,17 @@ export const PLAN = {
   gateWall: inside, front, outer: front + 0.2, stairs, landing, back: landing - LANDING,
   gate: { half: 0.8, height: 2.1, /** how far the leaves stand open, and how wide they are */ open: 1.92, leaf: 0.78 },
   window: { half: 1.02 * WIDER, sill: 1.66, top: 2.16 },
+  /** On the top storey, where no stairs lead on: it closes the right half of the hall and follows the stairs down to the landing. */
+  parapet: { height: 1, thick: 0.12 },
   /** Under the window of the first floor and open to the slot: its floor, the top of its kerb, and where the lintel over it begins. */
   balcony: { floor: 0.12 + 2 * STEPS * RISER, kerb: 0.12 + 2 * STEPS * RISER + 0.26, top: 10.8 },
 };
-const { half, mid, room, storey, outer, back, gate, window: win, balcony } = PLAN;
+const { half, mid, room, storey, outer, back, gate, window: win, parapet, balcony } = PLAN;
 /** Height of the floor of a storey. */
 export const floorOf = (k: number) => PLAN.ground + k * storey;
 const last = STOREYS - 1, rise = STEPS * RISER, slope = RISER / TREAD;
+/** Height of the parapet along the last flight. */
+export const parapetAt = (v: number) => floorOf(last) + parapet.height + Math.min(0, v - stairs) * (rise / (stairs - landing));
 /** Under the feet the steps are a slope through the middle of each. It begins half a step early and ends half a step late. */
 const foot = stairs + TREAD / 2, head = landing - TREAD / 2;
 
@@ -131,10 +135,24 @@ function solids() {
 
   // Inside.
   const top = floorOf(last) + room;
-  for (const s of [-1, 1]) { along(s * half, back, front, 0, top); along(s * half, front, inside, 0, floorOf(0) + room); along(s * mid, landing, stairs, 0, top); }
+  for (const s of [-1, 1]) {
+    along(s * half, back, front, 0, top);
+    along(s * half, front, inside, 0, floorOf(0) + room);
+    quad([s * mid, 0, landing], [s * mid, 0, stairs], [s * mid, parapetAt(stairs), stairs], [s * mid, parapetAt(landing), landing]); // between the flights
+  }
   across(back, -half, half, 0, top);
-  across(landing, -mid, mid, 0, top);
-  across(stairs, -mid, mid, 0, top);
+  across(landing, -mid, mid, 0, parapetAt(landing));
+  across(stairs, -mid, mid, 0, floorOf(last));
+  deck(-mid, mid, landing, parapetAt(landing), stairs, parapetAt(stairs));
+  deck(-half, half, back, top, stairs);
+  { // the parapet across the hall
+    const y = floorOf(last), h = y + parapet.height, v = stairs + parapet.thick;
+    across(v, -mid, half, y, h);
+    across(stairs, mid, half, y - storey + room, h);
+    along(-mid, stairs, v, y, h);
+    deck(-mid, half, stairs, h, v);
+    deck(-mid, half, stairs, y, foot);
+  }
   for (let k = 0; k <= last; k++) {
     const y = floorOf(k), v1 = k ? front : inside;
     deck(-half, half, foot, y, v1);
@@ -150,10 +168,16 @@ function solids() {
       across(stairs, -half, -mid, y, y + room); // the store room under the stairs
       for (const l of LEAVES) quad([l.u0, y, l.v0], [l.u1, y, l.v1], [l.u1, y + gate.height, l.v1], [l.u0, y + gate.height, l.v0]);
     }
-    if (k === last) { deck(-half, half, back, y + room, stairs); across(stairs, mid, half, y - 0.2, y + room); continue; }
+    if (k === last) continue;
     deck(mid, half, foot, y, head, y + rise);
     deck(-half, half, back, y + rise, head);
     deck(-half, -mid, head, y + rise, foot, y + storey);
+    if (!k) continue;
+    // Their underside, over the heads of those on the stairs below.
+    const thick = 0.14, d = (head - stairs) * -slope;
+    deck(mid, half, stairs, y - thick, landing, y + rise - thick);
+    deck(-half, half, back, y + rise - thick, landing);
+    deck(-half, -mid, landing, y + rise - thick, stairs, y + rise - thick + d);
   }
   return out;
 }
@@ -306,7 +330,7 @@ export const HOUSE: House = {
     if (v > inside - 1 && !k) return a <= gate.half - BODY; // the leaves of the gate, the gate, and the slot in front of it
     if (a > half - BODY || (k && v > front - BODY) || v < back + BODY) return false;
     const flight = a >= mid + BODY;
-    if (v > foot) return v > stairs + BODY || (flight && (u < 0 ? k > 0 : k < last)); // only where stairs lead on
+    if (v > foot) return v > stairs + BODY + (k === last && u > 0 ? parapet.thick : 0) || (flight && (u < 0 ? k > 0 : k < last)); // only where stairs lead on
     return flight || v < landing - BODY;
   },
   within(u, v) {
