@@ -7,6 +7,7 @@
   "scripts": {
     "start": "vite --open",
     "dev": "vite --open",
+    "map": "vite --open --mode map",
     "build": "vite build",
     "preview": "vite preview --open",
     "server": "node --watch server/index.ts",

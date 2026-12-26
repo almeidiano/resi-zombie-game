@@ -218,6 +218,8 @@ export class Game implements Host, LiveView {
   get live(): LiveView { return this.online ?? this; }
   get zombies() { return this.horde.list; }
   get clock() { return this.time - this.began; }
+  /** `npm run map`: a single player game without zombies, to look at the map. Never in a build. */
+  get mapOnly() { return import.meta.env.DEV && import.meta.env.MODE === 'map' && !this.online; }
 
   enterOnline(online: Online) {
     this.online?.dispose();
@@ -391,7 +393,7 @@ export class Game implements Host, LiveView {
     this.audio.setListener(p.alive ? p.pos : this.camera.position, p.yaw);
     this.weapons.update(dt, input);
     if (!online) {
-      this.waves.update(dt);
+      if (!this.mapOnly) this.waves.update(dt);
       this.horde.update(dt);
       this.pickups.update(dt);
       this.grenades.update(dt);
