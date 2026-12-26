@@ -69,7 +69,8 @@ Every `BOSS_EVERY` waves, `Waves.bosses(n)` doubles the number of Brutes: 1, 2, 
 
 - The first boss wave also brings about half the usual horde. Later ones are Brutes only.
 - Nothing else drops ammo then, so a Brute scatters some with every quarter of health it loses, more when
-  it has more health. When this was set, that came to about 2.5 times the ammo needed to kill it. Check
+  it has more health. When this was set, that came to about 2.5 times the ammo needed to kill it with all
+  the guns, and 1.7 times with only the pistol. A test covers the pistol. Check
   that it still holds after changing its health, weapon damage or `SUPPLIES`.
 - Each Brute has a health bar at the top of the screen (`#drawBosses` in `src/hud.ts`).
 
@@ -90,5 +91,5 @@ The type checker finds the places marked with ✓ once `ZombieType` has the new 
    `SimEvent` in `src/sim/host.ts`.
 8. `src/hud.ts`: minimap colour in `DOT` ✓. `src/style.css`: its colour in the kill feed (`#feed .name`).
 9. `src/audio.ts`: its voice in `groan` ✓.
-10. Loot, if special: `lootFrom` in `src/sim/pickups.ts`.
+10. Loot: `arms` ✓ in `TYPES`, higher the stronger it is, and if special: `lootFrom` in `src/sim/pickups.ts`.
 11. A test in `test/room.test.ts`: it reaches the player, its attack hurts, and it can be shot.

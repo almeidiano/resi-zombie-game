@@ -82,6 +82,7 @@ test('the fallen return when the wave is cleared', () => {
 
 test('drops hand out ammunition for one weapon, cleared waves for all', () => {
   const { room, people: [{ player, all }] } = setup();
+  player.guns = [...GUNS];
   const gained = (what: () => void) => { const had = { ...player.ammo }; what(); return Object.fromEntries(GUNS.map((k) => [k, player.ammo[k] - had[k]])); };
   for (const kind of GUNS) {
     const only = Object.fromEntries(GUNS.map((k) => [k, k === kind ? SUPPLIES[kind][kind] : 0]));
@@ -94,6 +95,7 @@ test('drops hand out ammunition for one weapon, cleared waves for all', () => {
 
 test('zombies drop every kind of ammunition about equally often', () => {
   const { room, people: [{ player }] } = setup();
+  player.guns = [...GUNS];
   const z = room.horde.spawn('bloater', player.pos.x + 5, player.pos.z, 1), count: Partial<Record<PickupKind, number>> = {};
   const each = 1000;
   for (let i = 0; i < each * GUNS.length; i++) room.pickups.lootFrom(z, player);
@@ -261,7 +263,9 @@ test('a wave of bosses alone is played to its end', () => {
 });
 
 test('a brute drops supplies along the way and when it falls', () => {
-  const { room, player, boss } = bossRoom(10), dir = boss.pos.clone().sub(player.pos).normalize();
+  const { room, player, boss } = bossRoom(10);
+  player.guns = [...GUNS];
+  const dir = boss.pos.clone().sub(player.pos).normalize();
   const hit = (n: number) => boss.damage(n, false, dir, 1, boss.pos, player);
   const { hp } = TYPES.brute;
   assert.equal(hit(hp * 0.2), false);

@@ -79,7 +79,7 @@ export function playEvent(game: Game, ev: GameEvent) {
       audio.wave(true);
       break;
     case 'clear':
-      hud.banner(`Wave ${ev.n} cleared`, `+25 health, ${describeSupply('wave')}, ${describeGrenades(GRENADE.wave)}`);
+      hud.banner(`Wave ${ev.n} cleared`, `+25 health, ${describeSupply('wave', player.guns)}, ${describeGrenades(GRENADE.wave)}`);
       audio.wave(false);
       break;
   }

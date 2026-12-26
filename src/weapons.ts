@@ -3,7 +3,7 @@ import { makeArm, makeGun, makeGunSet, type GunSet } from './guns.ts';
 import type { Game, Input } from './main.ts';
 import { makeFist, poseFist, type Swing } from './knife.ts';
 import { CHAMBER, CYCLE, at, handle, type Hands } from './reload.ts';
-import { FIRST, GRENADE, GUNS, KNIFE, ORDER, WEAPONS, castCut, castShot, fireShot, landCut, suppliesOf, type Blow, type Cut, type GunKind, type HitTest, type Outcome, type Pellet, type Shot, type SupplyKind, type WeaponKind } from './sim/weapons.ts';
+import { FIRST, GRENADE, GUNS, KNIFE, ORDER, START, WEAPONS, castCut, castShot, fireShot, landCut, suppliesOf, type Blow, type Cut, type GunKind, type HitTest, type Outcome, type Pellet, type Shot, type SupplyKind, type WeaponKind } from './sim/weapons.ts';
 import type { Triple } from './sim/util.ts';
 import { BLOOD } from './events.ts';
 
@@ -25,7 +25,8 @@ const _o = new THREE.Vector3(), _dir = new THREE.Vector3(), _base = new THREE.Ve
 const lerp = THREE.MathUtils.lerp;
 
 type Ammo = Record<GunKind, { mag: number; reserve: number }>;
-const fullLoad = () => Object.fromEntries(GUNS.map((k) => [k, { mag: WEAPONS[k].loaded, reserve: WEAPONS[k].reserve }])) as Ammo;
+const newLoad = (k: GunKind) => ({ mag: WEAPONS[k].loaded, reserve: WEAPONS[k].reserve });
+const fullLoad = () => Object.fromEntries(GUNS.map((k) => [k, START.includes(k) ? newLoad(k) : { mag: 0, reserve: 0 }])) as Ammo;
 
 export class Weapons {
   game: Game;
@@ -38,6 +39,7 @@ export class Weapons {
   knife = new THREE.Group();
   fist = makeFist();
 
+  guns: GunKind[] = [...START];
   ammo = fullLoad();
   grenades = 0;
   current: WeaponKind = FIRST;
@@ -78,6 +80,7 @@ export class Weapons {
   }
 
   reset() {
+    this.guns = [...START];
     this.ammo = fullLoad();
     this.grenades = 0; this.tossCool = 0;
     this.current = FIRST;
@@ -98,8 +101,17 @@ export class Weapons {
     return (d.spread + this.bloom + (d.pellets > 1 ? move * 0.4 : move)) * lerp(1, d.pellets > 1 ? 0.75 : d.scope ? 0.01 : 0.35, p.aim);
   }
 
+  has(k: WeaponKind) { return k === 'knife' || this.guns.includes(k); }
+  /** A gun that a zombie dropped. */
+  take(k: GunKind) {
+    if (this.has(k)) return;
+    this.guns.push(k);
+    this.ammo[k] = newLoad(k);
+  }
+
   select(k: WeaponKind) {
     if (k === this.current) return;
+    if (k !== 'knife' && !this.has(k)) { this.game.hud.toast(`No ${WEAPONS[k].name} yet`); return; }
     this.current = k;
     this.swing = null;
     this.reloading = this.work = 0;
@@ -109,7 +121,10 @@ export class Weapons {
     this.latch = true;
     this.game.audio.click(0, 1500, 0.12);
   }
-  cycle(n: number) { this.select(ORDER[(ORDER.indexOf(this.current) + n + ORDER.length) % ORDER.length]); }
+  cycle(n: number) {
+    const own = ORDER.filter((k) => this.has(k));
+    this.select(own[(own.indexOf(this.current) + n + own.length) % own.length]);
+  }
 
   reload() {
     const { gun } = this;
@@ -121,13 +136,13 @@ export class Weapons {
   }
 
   resupply(kind: SupplyKind) {
-    for (const [k, n] of suppliesOf(kind)) this.addAmmo(k, n);
+    for (const [k, n] of suppliesOf(kind, this.guns)) this.addAmmo(k, n);
     if (kind === 'wave') this.addGrenades(GRENADE.wave);
   }
   addGrenades(n: number) { this.grenades = Math.min(GRENADE.max, this.grenades + n); }
   /** At least a starting load, as the server grants after a respawn. */
   restock() {
-    for (const k of GUNS) {
+    for (const k of START) {
       const a = this.ammo[k], short = WEAPONS[k].loaded + WEAPONS[k].reserve - a.mag - a.reserve;
       if (short > 0) a.reserve += short;
     }

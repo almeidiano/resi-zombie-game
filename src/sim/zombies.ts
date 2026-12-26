@@ -3,7 +3,6 @@ import type { Host, HostPlayer } from './host.ts';
 import type { NavGrid } from './nav.ts';
 import { TYPES, traits, type ZombieAction, type ZombieDef, type ZombieState, type ZombieType } from './types.ts';
 import { headPosition } from './pose.ts';
-import { anyAmmo } from './pickups.ts';
 import { angleTo, clamp, lerp, rand, xyz, type Point } from './util.ts';
 
 // Zombie behaviour without any rendering. The `host` it runs in is either the browser (single
@@ -97,7 +96,7 @@ class Zombie implements ZombieState {
     this.slow = boss ? 0 : weight > 1 ? 0.06 : 0.22;
     if (this.state !== 'leap' && !boss) this.push.addScaledVector(dir, (weight > 1 ? 0.15 : 1) * power).setY(0);
     // Every quarter of a boss's health shakes ammunition loose, more from a tougher one: it may be all there is.
-    if (boss && this.hp > 0 && Math.ceil(this.health * 4) < quarter) this.host.pickups.scatter(this, Array.from({ length: Math.max(2, Math.round(this.maxHp / 1000)) }, anyAmmo));
+    if (boss && this.hp > 0 && Math.ceil(this.health * 4) < quarter) this.host.pickups.scatter(this, Array.from({ length: Math.max(2, Math.round(this.maxHp / 1000)) }, () => this.host.pickups.anyAmmo()));
     this.host.emit({ e: 'hit', z: this.id, k: this.type, h: head ? 1 : 0, p: xyz(point), d: xyz(dir), by: by?.id });
     if (this.hp > 0) return false;
     this.die(dir);

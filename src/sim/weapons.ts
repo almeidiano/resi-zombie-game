@@ -10,17 +10,20 @@ export type GunKind = 'pistol' | 'shotgun' | 'smg' | 'sniper';
 export type WeaponKind = 'knife' | GunKind;
 /** What can kill a zombie. */
 export type KillerKind = WeaponKind | 'grenade';
-export type PickupKind = GunKind | 'med' | 'grenade' | 'vest';
+/** The guns that have to be found, and one of them lying on the ground. The bare name of a gun is ammunition for it. */
+export type FoundKind = Exclude<GunKind, 'pistol'>;
+export type GunDrop = `gun-${FoundKind}`;
+export type PickupKind = GunKind | GunDrop | 'med' | 'grenade' | 'vest';
 export type SupplyKind = GunKind | 'wave';
 
 export interface WeaponDef {
   name: string;
   damage: number;
   pellets: number;
-  /** Rounds the magazine holds, and how many of them are in it at the start. */
+  /** Rounds the magazine holds, and how many of them are in it when the gun is new to a player. */
   mag: number;
   loaded: number;
-  /** Spare rounds at the start, and the most that can be carried. */
+  /** Spare rounds that come with it, and the most that can be carried. */
   reserve: number;
   max: number;
   /** Seconds between shots. */
@@ -40,12 +43,18 @@ export interface WeaponDef {
 
 export const WEAPONS: Record<GunKind, WeaponDef> = {
   pistol: { name: 'Pistol', damage: 36, pellets: 1, mag: 12, loaded: 12, reserve: 36, max: 120, rate: 0.17, auto: false, reload: 1.2, spread: 0.006, bloom: 0.012, kick: 0.5, push: 1.6, range: 120 },
-  shotgun: { name: 'Shotgun', damage: 17, pellets: 9, mag: 6, loaded: 0, reserve: 0, max: 48, rate: 0.85, auto: false, reload: 0.48, shells: true, spread: 0.05, bloom: 0.0, kick: 1.9, push: 1.3, range: 45 },
-  smg: { name: 'SMG', damage: 21, pellets: 1, mag: 32, loaded: 0, reserve: 0, max: 256, rate: 0.078, auto: true, reload: 1.8, spread: 0.029, bloom: 0.007, kick: 0.32, push: 0.7, range: 90 },
-  sniper: { name: 'Sniper', damage: 260, pellets: 1, mag: 5, loaded: 0, reserve: 0, max: 30, rate: 1.3, auto: false, reload: 2.4, spread: 0.05, bloom: 0, kick: 2.2, push: 4, range: 200, scope: true },
+  shotgun: { name: 'Shotgun', damage: 17, pellets: 9, mag: 6, loaded: 6, reserve: 6, max: 48, rate: 0.85, auto: false, reload: 0.48, shells: true, spread: 0.05, bloom: 0.0, kick: 1.9, push: 1.3, range: 45 },
+  smg: { name: 'SMG', damage: 21, pellets: 1, mag: 32, loaded: 32, reserve: 32, max: 256, rate: 0.078, auto: true, reload: 1.8, spread: 0.029, bloom: 0.007, kick: 0.32, push: 0.7, range: 90 },
+  sniper: { name: 'Sniper', damage: 260, pellets: 1, mag: 5, loaded: 5, reserve: 5, max: 30, rate: 1.3, auto: false, reload: 2.4, spread: 0.05, bloom: 0, kick: 2.2, push: 4, range: 200, scope: true },
 };
 /** Everything that takes ammunition. */
 export const GUNS: GunKind[] = ['pistol', 'shotgun', 'smg', 'sniper'];
+/** The guns everyone has from the start, besides the knife. */
+export const START: GunKind[] = ['pistol'];
+/** Those that zombies drop, see `arms` in types.ts. */
+export const FOUND: FoundKind[] = ['shotgun', 'smg', 'sniper'];
+export const isGunDrop = (kind: PickupKind | SupplyKind): kind is GunDrop => kind.startsWith('gun-');
+export const gunIn = (kind: GunDrop) => kind.slice(4) as FoundKind;
 /** The order of the keys, from 1. */
 export const ORDER: WeaponKind[] = ['knife', ...GUNS];
 /** In hand when a game starts. */
@@ -79,10 +88,11 @@ export const SUPPLIES: Record<SupplyKind, Partial<Record<GunKind, number>>> = {
   sniper: { sniper: 4 },
   wave: { shotgun: 6, smg: 32, pistol: 16, sniper: 5 },
 };
-export const suppliesOf = (kind: SupplyKind) => Object.entries(SUPPLIES[kind]) as [GunKind, number][];
+/** Only what fits the guns someone has. */
+export const suppliesOf = (kind: SupplyKind, guns: readonly GunKind[]) => (Object.entries(SUPPLIES[kind]) as [GunKind, number][]).filter(([k]) => guns.includes(k));
 const ROUNDS: Record<GunKind, string> = { shotgun: 'shells', smg: 'SMG rounds', pistol: 'pistol rounds', sniper: 'sniper rounds' };
 /** '+8 shells, +32 SMG rounds, ...' */
-export const describeSupply = (kind: SupplyKind) => suppliesOf(kind).map(([k, n]) => `+${n} ${ROUNDS[k]}`).join(', ');
+export const describeSupply = (kind: SupplyKind, guns: readonly GunKind[]) => suppliesOf(kind, guns).map(([k, n]) => `+${n} ${ROUNDS[k]}`).join(', ');
 
 /**
  * Thrown with its own key; a game starts without any. drop and wave: how many one drop and clearing a wave
