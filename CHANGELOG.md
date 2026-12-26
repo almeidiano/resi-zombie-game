@@ -7,6 +7,14 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.8.0
+
+- A knife, on key 1. The guns move up by one, to keys 2 to 5. A game still starts with the pistol in hand.
+  - Left click: a quick, weak slash that sweeps to both sides.
+  - Right click: a slow, strong stab. It stops a walker of the first waves with one blow to the body.
+  - It needs no ammo, so there is always something left to fight with.
+  - In multiplayer the others see it in your hand, and kills with it have their own icon.
+
 ## 0.7.1
 
 - The stairs in the buildings have steps of a natural size: 18 cm high, where they were 25 cm. The floors are thinner, and
