@@ -3,6 +3,7 @@ import { BULL, onHorns } from './bull.ts';
 import { SHELL } from './building.ts';
 import type { Host, HostPlayer } from './host.ts';
 import type { NavGrid } from './nav.ts';
+import type { HatKind } from './hats.ts';
 import { TYPES, traits, type ZombieAction, type ZombieDef, type ZombieState, type ZombieType } from './types.ts';
 import { headPosition } from './pose.ts';
 import { angleTo, clamp, lerp, rand, xyz, type Point } from './util.ts';
@@ -30,6 +31,7 @@ class Zombie implements ZombieState {
   size: number;
   speed: number;
   look: number;
+  hat: HatKind | null;
   pos: THREE.Vector3;
   vel = new THREE.Vector3();
   push = new THREE.Vector3();
@@ -69,7 +71,7 @@ class Zombie implements ZombieState {
     this.id = id;
     this.type = type;
     this.def = TYPES[type];
-    ({ size: this.size, speed: this.speed, look: this.look } = traits(id, type));
+    ({ size: this.size, speed: this.speed, look: this.look, hat: this.hat } = traits(id, type));
     this.pos = new THREE.Vector3(x, host.world.nav.heightAt(x, z), z);
     this.hp = this.maxHp = this.def.hp * hpScale;
     const target = this.pickTarget();

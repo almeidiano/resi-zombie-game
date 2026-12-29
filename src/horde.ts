@@ -1,19 +1,21 @@
 import * as THREE from 'three';
 import { VARIANTS, template, type Rig } from './characters.ts';
+import { hatShape } from './hats.ts';
 import { merge, painted } from './lowpoly.ts';
 import { look, surfaceMaterial, weave } from './surfaces.ts';
+import { HAT_KINDS, type HatKind } from './sim/hats.ts';
 import type { ZombieType } from './sim/types.ts';
 
 // Draws all zombies of one look with a single call. Their rigs are only a skeleton: where each limb is goes into a
 // texture, one row per zombie, from which the graphics card puts the vertices in place. The same row says what makes
 // that zombie different from the next: colours, dirt, and where it was shot.
 
-export const BONES = ['hips', 'torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'legL', 'legR', 'shinL', 'shinR', 'neck', 'limb', 'claw', 'tail', 'rock'] as const;
+export const BONES = ['hips', 'torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'legL', 'legR', 'shinL', 'shinR', 'neck', 'limb', 'claw', 'tail', 'rock', 'hat'] as const;
 export type Bone = (typeof BONES)[number];
-/** Which part of a template each bone carries. */
+/** Which part of a template each bone carries. Hats are drawn apart from the zombies, as any of them may wear any hat. */
 const PART = { hips: 'hips', torso: 'torso', head: 'head', armL: 'armL', armR: 'armR', foreL: 'fore', foreR: 'fore', legL: 'thigh', legR: 'thigh', shinL: 'shin', shinR: 'shin', neck: 'neck', limb: 'limb', claw: 'claw', tail: 'tail', rock: 'rock' } as const;
 const WIDE = 64, ROWS = 192, PER_LOOK = 96, GLOWS = 32; // texels of a row, zombies at most, those of one look, and what is added to the bone of something that glows
-const SKIN = 48, CLOTH = 49, STATE = 50, WOUNDS = 51, BLOOD = 55; // after three texels for each bone
+const SKIN = 51, CLOTH = 52, STATE = 53, WOUNDS = 54, BLOOD = 58; // after three texels for each bone
 export const MOST_WOUNDS = 4;
 
 export interface Look {
@@ -101,15 +103,16 @@ function hordeMaterial() {
   return m;
 }
 
+/** A copy of a shape that goes where this bone is. */
+function onBone(g: THREE.BufferGeometry, bone: Bone, glows = 0) {
+  const c = g.clone();
+  return c.setAttribute('bone', new THREE.BufferAttribute(new Float32Array(c.attributes.position.count).fill(BONES.indexOf(bone) + glows), 1));
+}
 /** All limbs of a template in one shape. @param rough without the parts too small to see from afar */
 function shapeOf(type: ZombieType, variant: number, rough: boolean) {
   const { geo, eyes } = template(type, variant), parts: THREE.BufferGeometry[] = [];
-  const add = (g: THREE.BufferGeometry, bone: Bone, glows = 0) => {
-    const c = (rough && !glows ? coarse(g) : g).clone();
-    c.setAttribute('bone', new THREE.BufferAttribute(new Float32Array(c.attributes.position.count).fill(BONES.indexOf(bone) + glows), 1));
-    parts.push(c);
-  };
-  for (const b of BONES) { const g = geo[PART[b]]; if (g) add(g, b); }
+  const add = (g: THREE.BufferGeometry, bone: Bone, glows = 0) => { parts.push(onBone(rough && !glows ? coarse(g) : g, bone, glows)); };
+  for (const b of BONES) { const g = b !== 'hat' && geo[PART[b]]; if (g) add(g, b); }
   if (eyes) for (const side of [-1, 1]) add(painted(new THREE.BoxGeometry(eyes.s, eyes.s, 0.03).translate(side * eyes.x, eyes.y, eyes.z), eyes.color), 'head', GLOWS);
   if (geo.glow) add(geo.glow, 'torso', GLOWS);
   return merge(parts);
@@ -171,18 +174,22 @@ export class HordeView {
     this.group.name = 'horde';
   }
 
-  #batch(type: ZombieType, variant: number) {
-    const key = `${type}${variant}`;
+  #batch(key: string, shape: (rough: boolean) => THREE.BufferGeometry) {
     let b = this.#batches.get(key);
     if (!b) {
-      const make = (rough: boolean) => new Batch(shapeOf(type, variant, rough), this.#material, this.#depth, this.#distance);
+      const make = (rough: boolean) => new Batch(shape(rough), this.#material, this.#depth, this.#distance);
       this.#batches.set(key, (b = [make(false), make(true)]));
       this.group.add(b[0].mesh, b[1].mesh);
     }
     return b;
   }
-  /** Builds every look, so that nothing has to be built in the middle of a fight. */
-  prepare() { for (const [k, n] of Object.entries(VARIANTS)) if (k !== 'survivor') for (let v = 0; v < n; v++) this.#batch(k as ZombieType, v); }
+  #look(type: ZombieType, variant: number) { return this.#batch(`${type}${variant}`, (rough) => shapeOf(type, variant, rough)); }
+  #hat(kind: HatKind) { return this.#batch(`hat-${kind}`, (rough) => onBone(rough ? coarse(hatShape(kind)) : hatShape(kind), 'hat')); }
+  /** Builds every look and hat, so that nothing has to be built in the middle of a fight. */
+  prepare() {
+    for (const [k, n] of Object.entries(VARIANTS)) if (k !== 'survivor') for (let v = 0; v < n; v++) this.#look(k as ZombieType, v);
+    for (const k of HAT_KINDS) this.#hat(k);
+  }
 
   /** @param hidden whether something solid is in front of it */
   draw(list: Iterable<Drawn>, camera: THREE.Camera, hidden: (d: Drawn) => boolean) {
@@ -199,11 +206,14 @@ export class HordeView {
       if (d.dead) d.rig.hips.getWorldPosition(_ball.center); // a body may lie elsewhere
       const away = _ball.center.distanceTo(camera.position), seen = _frustum.intersectsSphere(_ball) && !hidden(d);
       if (!seen && away > this.shade) continue;
-      const batch = this.#batch(d.type, d.variant)[away > this.far ? 1 : 0];
+      const rough = away > this.far ? 1 : 0, batch = this.#look(d.type, d.variant)[rough], { wears } = d.rig;
       if (batch.all >= PER_LOOK) continue;
-      batch.all++;
       this.#write(row, d);
-      if (seen) batch.who.array[batch.seen++] = row; else later.push([batch, row]);
+      for (const b of wears ? [batch, this.#hat(wears)[rough]] : [batch]) {
+        if (b.all >= PER_LOOK) continue; // as many hats of a kind as there is room for
+        b.all++;
+        if (seen) b.who.array[b.seen++] = row; else later.push([b, row]);
+      }
       row++;
     }
     const at = new Map<Batch, number>();

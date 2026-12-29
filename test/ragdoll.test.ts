@@ -6,7 +6,7 @@ import type { Push, Ragdolls } from '../src/ragdoll.ts';
 import type { NavGrid } from '../src/sim/nav.ts';
 import { TYPE_NAMES, type ZombieState, type ZombieType } from '../src/sim/types.ts';
 
-const zombie = (type: ZombieType, over: Partial<ZombieState> = {}): ZombieState => ({ id: 1, type, state: 'chase', t: 0, pos: new THREE.Vector3(), yaw: 0, gait: 0, phase: 0, climb: false, fall: 1, size: 1, speed: 2, look: 0, health: 1, ...over });
+const zombie = (type: ZombieType, over: Partial<ZombieState> = {}): ZombieState => ({ id: 1, type, state: 'chase', t: 0, pos: new THREE.Vector3(), yaw: 0, gait: 0, phase: 0, climb: false, fall: 1, size: 1, speed: 2, look: 0, hat: null, health: 1, ...over });
 
 /** A view over flat ground that notes who falls, without the physics: Node.js cannot load Rapier's build for browsers. */
 function setup() {

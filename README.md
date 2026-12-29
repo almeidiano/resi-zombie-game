@@ -23,13 +23,13 @@ Play Multiplayer in the menu, pick a nickname and create a room.
 
 Controls: WASD move, Shift sprint, Left Alt + movement roll (40% energy), Space jump, mouse aim, left click shoot, right click aim with the rifle and sniper,
 turn burst fire on or off with the pistol, fire two shells at once with the shotgun, or launch a grenade with the SMG
-(with the knife: left click a quick slash, right click a slow, strong stab that takes energy), wheel or 1 to 4 to choose a weapon (the same key again for its next one) and left click to take it, G grenade, R reload, V first/third person, F flashlight (uses up its battery), Enter start the
+(with the knife: left click a quick slash, right click a slow, strong stab that takes energy), wheel or 1 to 4 to choose a weapon (the same key again for its next one) and left click to take it, G grenade, R reload, V first/third person, F flashlight (uses up its battery), H change or take off the hat, Enter start the
 next wave early (single player), Tab scores (multiplayer), Esc pause.
 "Play in fullscreen" in the options fills the screen while playing. Esc leaves it, and Resume goes back.
 
 On a phone or tablet, held sideways, the same keys are buttons on the screen: a stick to walk, sprint (hold to run
 ahead, tap to keep it on for the stick), aim (tap to turn on or off; with the pistol a tap turns burst fire on or off, with the shotgun it fires two shells, with the SMG it launches a grenade), fire, jump, roll, grenade, reload, flashlight, view,
-scores and pause. Tap a weapon to take it in hand. A finger anywhere else looks around, and so does one that slides off the fire
+hat (once there is one), scores and pause. Tap a weapon to take it in hand. A finger anywhere else looks around, and so does one that slides off the fire
 button. "Tap here to start now" begins the next wave.
 
 Play online: <https://almeidiano.github.io/resi-zombie-game/>
@@ -52,6 +52,7 @@ Play online: <https://almeidiano.github.io/resi-zombie-game/>
 | How much a ballistic vest holds, and its share of a blow | `VEST` in `src/sim/pickups.ts` |
 | The flashlight's battery: cells, how long one lasts, how many a drop has | `BATTERY` in `src/sim/pickups.ts` |
 | How likely each zombie is to drop a gun | `arms` in `TYPES`, `src/sim/types.ts` |
+| How many zombies wear a hat, and how often it falls off | `HAT` in `src/sim/hats.ts` |
 | How often zombies drop anything else | `lootFrom` in `src/sim/pickups.ts` |
 | Zombie health, speed, score | `TYPES` in `src/sim/types.ts` |
 | Zombie attacks | the `switch` in `Zombie.update`, `src/sim/zombies.ts` |

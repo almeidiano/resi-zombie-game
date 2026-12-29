@@ -272,6 +272,7 @@ export class Game implements Host, LiveView {
     this.grenadeView.clear();
     this.waves.reset();
     this.weapons.reset();
+    this.player.hats = []; this.player.hat = null;
     this.player.torch = false; // F turns it on
     this.player.reset(nav.cellX(home), nav.cellZ(home));
     this.fieldT = 0;
@@ -430,6 +431,7 @@ export class Game implements Host, LiveView {
     else if (code === 'KeyR') this.weapons.reload();
     else if (code === 'KeyV') this.toggleView();
     else if (code === 'KeyF') this.player.toggleTorch();
+    else if (code === 'KeyH') this.player.changeHat();
     else if (code === 'Enter' && this.bullOnly) { if (!this.horde.aliveCount) this.callBull(); }
     else if (code === 'Enter' && this.gunsOnly) this.weapons.fill();
     else if (code === 'Enter' && !this.online) this.waves.skip(); // online, the countdown belongs to the server

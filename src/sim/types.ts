@@ -1,3 +1,4 @@
+import { HAT, HAT_KINDS, type HatKind } from './hats.ts';
 import type { Point } from './util.ts';
 
 export type ZombieType = 'walker' | 'runner' | 'bloater' | 'flyer' | 'brute' | 'bull';
@@ -23,6 +24,8 @@ export interface ZombieDef {
   flies?: boolean;
   /** Has a health bar at the top of the screen, is not slowed or pushed by shots, and leaves supplies behind on the way. */
   boss?: boolean;
+  /** Never wears a hat, because its head hangs upside down. */
+  hatless?: boolean;
 }
 
 export const TYPES: Record<ZombieType, ZombieDef> = {
@@ -37,7 +40,7 @@ export const TYPES: Record<ZombieType, ZombieDef> = {
   // A boss. Throws rocks from range, and a punch that sends people flying.
   brute: { name: 'Brutamontes', plural: 'Brutamontes', hp: 3000, speed: [3.4, 3.8], scale: 1.45, bodyR: 0.5, headR: 0.2, radius: 0.95, score: 2000, headMult: 1.5, arms: 0.5, weight: 30, boss: true },
   // A boss three times the size of a bull. Charges, stomps, and brings buildings down on those who hide in them.
-  bull: { name: 'Touro', plural: 'Touros', hp: 2700, speed: [6.3, 6.7], scale: 3, bodyR: 0.23, headR: 0.15, radius: 1.5, score: 2500, headMult: 1.5, arms: 0.55, weight: 60, boss: true },
+  bull: { name: 'Touro', plural: 'Touros', hp: 2700, speed: [6.3, 6.7], scale: 3, bodyR: 0.23, headR: 0.15, radius: 1.5, score: 2500, headMult: 1.5, arms: 0.55, weight: 60, boss: true, hatless: true },
 };
 // Sent as 3 bits (types) and 5 bits (states), see protocol.ts.
 export const TYPE_NAMES = Object.keys(TYPES) as ZombieType[];
@@ -66,6 +69,7 @@ export interface ZombieState extends ZombiePose {
   /** Share of its health left. */
   health: number;
   look: number;
+  hat: HatKind | null;
 }
 
 const hash = (id: number, salt: number) => {
@@ -76,6 +80,7 @@ const hash = (id: number, salt: number) => {
 
 /** What makes one zombie differ from the next follows from its id, so it never has to be sent. */
 export function traits(id: number, type: ZombieType) {
-  const [lo, hi] = TYPES[type].speed;
-  return { size: 0.94 + 0.12 * hash(id, 1), speed: lo + (hi - lo) * hash(id, 2), look: Math.floor(hash(id, 3) * 1000) };
+  const { speed: [lo, hi], hatless } = TYPES[type];
+  const hat = !hatless && hash(id, 4) < HAT.worn ? HAT_KINDS[Math.floor(hash(id, 5) * HAT_KINDS.length)] : null;
+  return { size: 0.94 + 0.12 * hash(id, 1), speed: lo + (hi - lo) * hash(id, 2), look: Math.floor(hash(id, 3) * 1000), hat };
 }

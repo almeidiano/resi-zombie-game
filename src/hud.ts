@@ -1,4 +1,5 @@
 import { ORDER, SECONDARY, WEAPONS, isGunDrop, secondaryOf, type FireMode, type SecondaryKind, type WeaponKind } from './sim/weapons.ts';
+import { isHatDrop } from './sim/hats.ts';
 import { BATTERY, cellsLeft } from './sim/pickups.ts';
 import { $, TOUCH } from './dom.ts';
 import { Feed, ICONS, icon } from './feed.ts';
@@ -234,7 +235,7 @@ export class Hud {
       g.lineWidth = 0.35; g.strokeStyle = '#0b1018'; g.stroke();
     };
     const visibility = (x: number, z: number) => 1 - Math.min(1, fog * 1.25) * Math.min(1, Math.max(0, (Math.hypot(x - player.pos.x, z - player.pos.z) - 8) / 25));
-    for (const p of pickups.list) { g.globalAlpha = visibility(p.x, p.z); dot(p.x, p.z, isGunDrop(p.kind) ? 1.9 : 1.1, isGunDrop(p.kind) ? '#3df5e6' : p.kind === 'med' ? '#ffffff' : p.kind === 'vest' ? '#5aa9ff' : p.kind === 'battery' ? '#3fd45f' : '#ffe08a'); }
+    for (const p of pickups.list) { g.globalAlpha = visibility(p.x, p.z); dot(p.x, p.z, isGunDrop(p.kind) ? 1.9 : 1.1, isGunDrop(p.kind) ? '#3df5e6' : p.kind === 'med' ? '#ffffff' : p.kind === 'vest' ? '#5aa9ff' : p.kind === 'battery' ? '#3fd45f' : isHatDrop(p.kind) ? '#ff8fd0' : '#ffe08a'); }
     g.globalAlpha = 1;
     if (online) for (const m of online.team.values()) if (m.alive) dot(m.pos.x, m.pos.z, 1.8, colorOf(m.id));
     for (const z of zombies) if (z.state !== 'dead') { g.globalAlpha = visibility(z.pos.x, z.pos.z); dot(z.pos.x, z.pos.z, DOT_SIZE[z.type] ?? 1.5, DOT[z.type]); }

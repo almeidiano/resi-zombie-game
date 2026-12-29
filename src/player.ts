@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import type { Rig } from './characters.ts';
+import { wear } from './hats.ts';
 import { TOUCH } from './dom.ts';
 import type { Game, Input } from './main.ts';
 import type { Ragdoll } from './ragdoll.ts';
 import { TALL, makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
 import type { Held } from './throw.ts';
 import { onHorns } from './sim/bull.ts';
+import { HATS, hatIn, isHatDrop, nextHat, type HatKind } from './sim/hats.ts';
 import type { HostPlayer } from './sim/host.ts';
 import { BATTERY, VEST, charge, soak } from './sim/pickups.ts';
 import { ROLL } from './sim/roll.ts';
@@ -60,6 +62,8 @@ export class Player implements HostPlayer, SurvivorPose {
   armor = 0;                   // what is left of the vest
   battery = BATTERY.cells;     // cells left for the flashlight
   torch = false;               // the flashlight is on
+  hats: HatKind[] = [];        // those found so far; kept after being down, as guns are
+  hat: HatKind | null = null;  // the one on the head
   stamina = 1;
   acidT = 0;
   held = -1;                   // the zombie that carries the player along
@@ -164,11 +168,19 @@ export class Player implements HostPlayer, SurvivorPose {
     else if (kind === 'vest') this.armor = Math.min(VEST.max, this.armor + VEST.gain);
     else if (kind === 'battery') this.battery = charge(this);
     else if (isGunDrop(kind)) this.game.weapons.take(gunIn(kind));
+    else if (isHatDrop(kind)) { this.hat = hatIn(kind); if (!this.hats.includes(this.hat)) this.hats.push(this.hat); }
     else this.game.weapons.resupply(kind);
     if (kind === 'wave') return; // the banner tells
-    this.game.hud.toast(kind === 'med' ? '+35 de vida' : kind === 'grenade' ? describeGrenades(GRENADE.drop) : kind === 'vest' ? 'Colete balístico' : kind === 'battery' ? `+${BATTERY.drop} de bateria` : isSecondary(kind) ? describeSecondary(kind)
+    this.game.hud.toast(kind === 'med' ? '+35 de vida' : kind === 'grenade' ? describeGrenades(GRENADE.drop) : kind === 'vest' ? 'Colete balístico' : kind === 'battery' ? `+${BATTERY.drop} de bateria` : isSecondary(kind) ? describeSecondary(kind) : isHatDrop(kind) ? `Chapéu: ${HATS[hatIn(kind)]}${TOUCH ? '' : ' (tecla H troca)'}`
       : isGunDrop(kind) ? `Encontrou: ${WEAPONS[gunIn(kind)].name}${TOUCH ? '' : ` (tecla ${ORDER.indexOf(gunIn(kind)) + 1})`}` : describeSupply(kind, this.guns));
-    this.game.audio.pickup(kind === 'med' ? 'med' : kind === 'grenade' || kind === 'vest' || kind === 'battery' || isSecondary(kind) || isGunDrop(kind) ? 'gear' : 'ammo');
+    this.game.audio.pickup(kind === 'med' ? 'med' : kind === 'grenade' || kind === 'vest' || kind === 'battery' || isSecondary(kind) || isGunDrop(kind) || isHatDrop(kind) ? 'gear' : 'ammo');
+  }
+
+  /** Puts on the next of the hats, or none after the last one. */
+  changeHat() {
+    if (!this.alive) return;
+    this.hat = nextHat(this.hat, this.hats);
+    this.game.hud.toast(!this.hats.length ? 'Você ainda não tem chapéus' : this.hat ? `Chapéu: ${HATS[this.hat]}` : 'Sem chapéu');
   }
 
   toggleTorch() {
@@ -278,6 +290,7 @@ export class Player implements HostPlayer, SurvivorPose {
     if (!rolling && before * Math.sin(this.phase) < 0 && this.gait > 1) this.game.audio.step(this.sprinting);
 
     this.vest.visible = this.armor > 0;
+    wear(this.rig, this.hat);
     if (rolling) this.roll = this.roll + dt / ROLL.duration >= 1 ? 0 : this.roll + dt / ROLL.duration;
     poseSurvivor(this.rig, this.gunMount, this);
   }

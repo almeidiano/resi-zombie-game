@@ -1598,6 +1598,7 @@ h3 {
 #pause,
 #light,
 #view,
+#hat,
 #scores {
   --d: calc(34 * var(--u));
   right: var(--r);
@@ -1613,6 +1614,14 @@ h3 {
 
 #view {
   top: calc(var(--t) + 80 * var(--u));
+}
+
+#hat {
+  top: calc(var(--t) + 120 * var(--u));
+}
+
+[data-online] #hat { /* beside the button for the scores: below it is the one to aim */
+  right: calc(var(--r) + 40 * var(--u));
 }
 
 #scores {

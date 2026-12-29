@@ -53,7 +53,7 @@ which comes `host.strikeDelay` later.
 - They follow the flow field of the `NavGrid` (see [MAP.md](MAP.md)).
 - `unstick` moves zombies that are wedged or left far behind to a new spawn point.
 - `weight` decides who gives way in a crowd and how much shots push.
-- Size, speed and looks follow from the id (`traits`), so they are never sent over the network.
+- Size, speed, looks and the [hat](WEAPONS.md#hats) follow from the id (`traits`), so they are never sent over the network.
 
 The pose is a pure function of the state (`src/sim/pose.ts`). The server poses zombies too, to judge shots,
 so what can be hit always matches what is drawn. Keep randomness and frame-by-frame memory out of it.
@@ -109,7 +109,7 @@ The type checker finds the places marked with ✓ once `ZombieType` has the new 
    branch attacks like a Bloater.
 4. `src/sim/pose.ts`: how it moves. A type without a branch is posed as a Bloater. Extra parts that can be
    hit go in `hitTestRig`; a body that is not upright has a list of its own, as `bullShape`.
-5. `src/characters.ts`: its shape in `BUILDERS` ✓ and `VARIANTS` ✓.
+5. `src/characters.ts`: its shape in `BUILDERS` ✓ and `VARIANTS` ✓. `src/hats.ts`: where a hat sits on its head in `FIT` ✓, or `hatless` in `TYPES`.
 6. `src/sim/waves.ts`: when and how many, in `roster`.
 7. `src/events.ts`: `BLOOD` ✓, a hint for its first wave in `HINTS`, and any new event, which also goes in
    `SimEvent` in `src/sim/host.ts`.

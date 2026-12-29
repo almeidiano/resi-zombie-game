@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { box, cone, madeOf, merge, sharedMaterial, tube } from './lowpoly.ts';
 import { grenadeShape, roundShape } from './grenades.ts';
 import { gunShape } from './guns.ts';
+import { hatDrop } from './hats.ts';
 import { lifeOf, type Drop } from './sim/pickups.ts';
 import { isGunDrop, type PickupKind } from './sim/weapons.ts';
 
 let geo: Record<PickupKind, THREE.BufferGeometry> | undefined;
 const ringGeo = new THREE.RingGeometry(0.4, 0.5, 20).rotateX(-Math.PI / 2);
 const ringMat = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false });
-const RING: Record<PickupKind, THREE.Material> = { pistol: ringMat('#ffd23f'), shotgun: ringMat('#ff8a2e'), smg: ringMat('#4fb3ff'), sniper: ringMat('#c58bff'), rifle: ringMat('#ff5470'), med: ringMat('#f4f1ea'), grenade: ringMat('#8fd14a'), launcher: ringMat('#ff3b24'), vest: ringMat('#3f6bff'), battery: ringMat('#2fd65a'), 'gun-shotgun': ringMat('#3df5e6'), 'gun-smg': ringMat('#3df5e6'), 'gun-sniper': ringMat('#3df5e6'), 'gun-rifle': ringMat('#3df5e6') };
+const RING: Record<PickupKind, THREE.Material> = { pistol: ringMat('#ffd23f'), shotgun: ringMat('#ff8a2e'), smg: ringMat('#4fb3ff'), sniper: ringMat('#c58bff'), rifle: ringMat('#ff5470'), med: ringMat('#f4f1ea'), grenade: ringMat('#8fd14a'), launcher: ringMat('#ff3b24'), vest: ringMat('#3f6bff'), battery: ringMat('#2fd65a'), 'gun-shotgun': ringMat('#3df5e6'), 'gun-smg': ringMat('#3df5e6'), 'gun-sniper': ringMat('#3df5e6'), 'gun-rifle': ringMat('#3df5e6'), 'hat-pan': ringMat('#ff8fd0'), 'hat-cone': ringMat('#ff8fd0'), 'hat-helmet': ringMat('#ff8fd0') };
 
 const BRASS = '#d9a93a', COPPER = '#b8683a', STEEL = '#3a4049', GUNSTEEL = '#4b463f';
 const round = (x: number, y: number, z: number, r: number, h: number) => [tube(r, r, h, BRASS, { p: [x, y + h / 2, z] }), cone(r, r * 2.4, COPPER, { p: [x, y + h + r * 1.2, z], seg: 6 })];
@@ -64,6 +65,7 @@ export class PickupView {
         box(0.42, 0.28, 0.2, '#ece8de'), box(0.2, 0.06, 0.21, '#c62a22'), box(0.06, 0.2, 0.21, '#c62a22'), box(0.16, 0.05, 0.06, '#8b8779', { p: [0, 0.17, 0] }),
       ]),
       'gun-shotgun': gunShape('shotgun').scale(1.2, 1.2, 1.2), 'gun-smg': gunShape('smg').scale(1.3, 1.3, 1.3), 'gun-sniper': gunShape('sniper').scale(1.2, 1.2, 1.2), 'gun-rifle': gunShape('rifle').scale(1.2, 1.2, 1.2),
+      'hat-pan': hatDrop('pan'), 'hat-cone': hatDrop('cone'), 'hat-helmet': hatDrop('helmet'),
       battery: merge(batteryCells()),
       grenade: grenadeShape().clone().scale(2.6, 2.6, 2.6),
       launcher: roundShape().clone().scale(3.4, 3.4, 3.4),

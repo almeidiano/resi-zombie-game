@@ -196,6 +196,23 @@ The flashlight (F) takes from its battery while it is on, and goes out when that
   server only uses it to tell whether a drop is wanted.
 - `npm run map` and `npm run guns` use up nothing, as no zombies are there to drop any.
 
+## Hats
+
+Some zombies wear a hat, and players can take it from them. Hats are only for the looks: they stop no blow, and shots go by the head below.
+
+- Kinds, names and chances are in `src/sim/hats.ts` (`HATS`, `HAT`), shapes and how they sit on each head in `src/hats.ts`.
+- Which zombie wears what follows from its id (`traits` in `src/sim/types.ts`), so it is not sent. A Bull wears none (`hatless`).
+- Killed, a zombie may lose its hat (`Pickups.hatOf`), besides whatever else it leaves behind. The event `drop` then has its id in `z`, and the
+  page takes the hat off the body. It stays on when everyone has that hat already.
+- `hats` is what a player has found, `hat` the one on the head. Picking one up puts it on, and H goes through all of them and none.
+  Both are kept after coming back from being down, and gone after a new game.
+- Online the page reports `hat` with every move, as it does the weapon, and the server checks that they have it.
+- A hat takes the place of the cap of a player (`cap` in `src/characters.ts`). In first person the head is not drawn, and neither is the hat.
+- Zombies' hats are drawn like zombies, one call for all of a kind (`HordeView` in `src/horde.ts`), on a bone of their own.
+
+To add one: `HatKind` and the end of `HATS` in `src/sim/hats.ts`, its shape in `hatShape` ✓ in `src/hats.ts`, its drop and `RING` ✓ in `src/pickups.ts`, and
+raise `PROTOCOL`. There is room for 15.
+
 ## Trying weapons
 
 `npm run guns` starts a single player game without zombies, with every gun, full magazines, as much in reserve as can be
@@ -209,7 +226,7 @@ The type checker finds the places marked with ✓ once `GunKind` has the new nam
 1. `src/sim/weapons.ts`: `GunKind`, `WEAPONS` ✓ (with its `secondary`), `SUPPLIES` ✓, `ROUNDS` ✓, and the end of `GUNS`, which
    the type checker does **not** notice. `GUNS` decides, through `ORDER`, the buttons on a touch screen. Also `FOUND` if zombies drop it,
    or `START` (and out of `FoundKind`) if everyone has it.
-2. `src/sim/protocol.ts`: raise `PROTOCOL`. The weapon is sent as its place in `ORDER`, in a byte of its own.
+2. `src/sim/protocol.ts`: raise `PROTOCOL`. The weapon is sent as its place in `ORDER`, in half a byte; the hat has the other half.
 3. `src/weapons.ts`: `SLOT` ✓, its number key and column. `src/main.ts`: `[1-6]` in the key handler, one for each button on a
    touch screen. `index.html`: the list of controls.
 4. `src/guns.ts`: its shape in `PARTS` ✓, about as detailed as the others: 1000 to 1500 triangles. `slab` cuts a flat piece along its
