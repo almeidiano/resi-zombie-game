@@ -3,6 +3,7 @@ import type { Acid } from './acid.ts';
 import type { Ball } from './ball.ts';
 import type { Collision } from './collision.ts';
 import type { Grenades } from './grenades.ts';
+import type { HatKind } from './hats.ts';
 import type { Pickups } from './pickups.ts';
 import type { Rocks } from './rocks.ts';
 import type { ZombieType } from './types.ts';
@@ -32,6 +33,8 @@ export interface HostPlayer {
   readonly battery: number;
   /** The guns they have. */
   readonly guns: readonly GunKind[];
+  /** The hats they have found, of which they wear one at most. */
+  readonly hats: readonly HatKind[];
   /** Seconds until acid may burn again. */
   acidT?: number;
   /** Id of the zombie that carries them along and decides where they are, or -1. */
@@ -79,7 +82,7 @@ export type SimEvent =
   | { e: 'toss'; id: number; k: BlastKind; p: Triple; v: Triple; by?: number }
   | { e: 'splat' | 'crash' | 'boom'; id: number; p: Triple }
   | { e: 'puddle'; p: Triple; r: number; life: number }
-  | { e: 'drop'; id: number; k: PickupKind; p: Triple }
+  | { e: 'drop'; id: number; k: PickupKind; p: Triple; /** The zombie whose hat it was. */ z?: number }
   | { e: 'gone'; id: number }
   | { e: 'fog' }
   | { e: 'ball'; p: Triple; /** How hard it was hit, in m/s. */ s: number }

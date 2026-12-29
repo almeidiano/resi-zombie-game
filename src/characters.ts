@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { box, ball, rock, cone, sheet, hull, bent, madeOf, merge, makeMaterial, sharedMaterial } from './lowpoly.ts';
 import type { SurfaceMaterial } from './surfaces.ts';
+import type { HatKind } from './sim/hats.ts';
 import type { ZombieType } from './sim/types.ts';
 import type { Triple } from './sim/util.ts';
 
@@ -9,7 +10,7 @@ import type { Triple } from './sim/util.ts';
 
 export type RigKind = ZombieType | 'survivor';
 type Part = 'torso' | 'hips' | 'head' | 'armL' | 'armR' | 'fore' | 'thigh' | 'shin';
-type ExtraPart = 'glow' | 'rock' | 'neck' | 'limb' | 'claw' | 'tail';
+type ExtraPart = 'glow' | 'rock' | 'neck' | 'limb' | 'claw' | 'tail' | 'cap';
 /** Joints that can be somewhere else than in a body that walks upright; x is for the left one of a pair. */
 type JointName = 'hips' | 'torso' | 'head' | 'arm' | 'fore' | 'leg' | 'shin' | 'neck' | 'limb' | 'claw' | 'tail';
 /** Which way the lower half of an arm or a leg folds in a ragdoll: from and to, in radians. */
@@ -20,7 +21,7 @@ interface Eyes { color: string; x: number; y: number; z: number; s: number }
 type Parts = Record<Part, THREE.BufferGeometry[]> & Partial<Record<ExtraPart, THREE.BufferGeometry[]>> & { dims: Dims; eyes?: Eyes };
 type Geometry = Record<Part, THREE.BufferGeometry> & Partial<Record<ExtraPart, THREE.BufferGeometry>>;
 interface Template { geo: Geometry; dims: Dims; eyes?: Eyes }
-const PARTS: (Part | ExtraPart)[] = ['torso', 'hips', 'head', 'armL', 'armR', 'fore', 'thigh', 'shin', 'glow', 'rock', 'neck', 'limb', 'claw', 'tail'];
+const PARTS: (Part | ExtraPart)[] = ['torso', 'hips', 'head', 'armL', 'armR', 'fore', 'thigh', 'shin', 'glow', 'rock', 'neck', 'limb', 'claw', 'tail', 'cap'];
 
 const pick = <T>(a: T[], i: number) => a[i % a.length];
 
@@ -288,10 +289,10 @@ function survivorParts(v: number): Parts {
     ],
     hips: [box(0.36, 0.17, 0.24, pants)],
     head: [
-      box(0.23, 0.26, 0.25, skin, { p: [0, 0.16, 0], tx: 1.05 }), box(0.25, 0.1, 0.27, dark, { p: [0, 0.29, -0.005], tx: 0.85, tz: 0.85 }),
-      box(0.21, 0.025, 0.14, dark, { p: [0, 0.25, 0.18], r: [0.12, 0, 0] }), box(0.24, 0.12, 0.06, '#2b1d15', { p: [0, 0.18, -0.12] }),
+      box(0.23, 0.26, 0.25, skin, { p: [0, 0.16, 0], tx: 1.05 }), box(0.24, 0.12, 0.06, '#2b1d15', { p: [0, 0.18, -0.12] }),
       box(0.03, 0.03, 0.02, '#15120f', { p: [0.055, 0.17, 0.125] }), box(0.03, 0.03, 0.02, '#15120f', { p: [-0.055, 0.17, 0.125] }),
     ],
+    cap: [box(0.25, 0.1, 0.27, dark, { p: [0, 0.29, -0.005], tx: 0.85, tz: 0.85 }), box(0.21, 0.025, 0.14, dark, { p: [0, 0.25, 0.18], r: [0.12, 0, 0] })],
     armL: [box(0.13, 0.32, 0.14, jacket, { p: [0, -0.13, 0] })],
     armR: [box(0.13, 0.32, 0.14, jacket, { p: [0, -0.13, 0] })],
     fore: [box(0.11, 0.24, 0.12, jacket, { p: [0, -0.11, 0] }), box(0.09, 0.1, 0.1, dark, { p: [0, -0.27, 0] })],
@@ -336,6 +337,7 @@ export function template(kind: RigKind, v: number) {
 export type LimbMesh = THREE.Mesh<THREE.BufferGeometry, SurfaceMaterial>;
 
 export class Rig {
+  kind: RigKind;
   dims: Dims;
   material: SurfaceMaterial;
   root = new THREE.Group();
@@ -358,10 +360,16 @@ export class Rig {
   claw?: LimbMesh;
   tail?: LimbMesh;
   glow?: THREE.Mesh;
+  /** What a player has on the head without a hat. */
+  cap?: LimbMesh;
+  /** What `wear` in hats.ts puts there, and which one that is. */
+  hat?: LimbMesh;
+  wears: HatKind | null = null;
 
   /** @param look any whole number; picks one of the kind's variants */
   constructor(kind: RigKind, { ownMaterial = true, scale = 1, look = 0 } = {}) {
     const { geo, dims, eyes } = template(kind, look % VARIANTS[kind]);
+    this.kind = kind;
     this.dims = dims;
     this.material = ownMaterial ? makeMaterial() : sharedMaterial;
     const mesh = (g: THREE.BufferGeometry, parent: THREE.Object3D, x = 0, y = 0, z = 0): LimbMesh => {
@@ -393,6 +401,7 @@ export class Rig {
       e.position.set(s * eyes.x, eyes.y, eyes.z);
       this.head.add(e);
     }
+    if (geo.cap) this.cap = mesh(geo.cap, this.head);
     if (geo.rock) { this.rock = mesh(geo.rock, this.torso); this.rock.visible = false; }
     if (geo.glow) {
       this.glow = new THREE.Mesh(geo.glow, glowMat('#b7f23c'));

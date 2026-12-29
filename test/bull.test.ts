@@ -49,7 +49,7 @@ test('a bull charges from ten metres, and drags along whoever it catches', () =>
 
   const ammo = player.ammo.pistol;
   room.shoot(player, shot(room, player, bull, 3));
-  player.move({ seq: player.seq, pos: player.pos.clone().setX(player.pos.x + 1), yaw: 0, pitch: 0, roll: 0, rollYaw: 0, rollFacing: 0, alive: true, onGround: true, sprinting: false, aiming: false, reloading: false, vest: false, weapon: 'pistol', battery: 1 });
+  player.move({ seq: player.seq, pos: player.pos.clone().setX(player.pos.x + 1), yaw: 0, pitch: 0, roll: 0, rollYaw: 0, rollFacing: 0, alive: true, onGround: true, sprinting: false, aiming: false, reloading: false, vest: false, weapon: 'pistol', hat: null, battery: 1 });
   assert.deepEqual([player.ammo.pistol, flat(player.pos, bull.pos) < BULL.horns + 0.5], [ammo, true], 'on the horns one can do nothing');
 
   until(room, () => bull.state === 'recover', 4);
@@ -57,7 +57,7 @@ test('a bull charges from ten metres, and drags along whoever it catches', () =>
   assert.equal(player.held, -1);
   assert.equal(player.hp, 100 - charge.damage - charge.drop);
   const fixes = all('place').length;
-  player.move({ seq: player.seq, pos: player.pos.clone().setY(player.pos.y + 1), yaw: 0, pitch: 0, roll: 0, rollYaw: 0, rollFacing: 0, alive: true, onGround: false, sprinting: false, aiming: false, reloading: false, vest: false, weapon: 'pistol', battery: 1 });
+  player.move({ seq: player.seq, pos: player.pos.clone().setY(player.pos.y + 1), yaw: 0, pitch: 0, roll: 0, rollYaw: 0, rollFacing: 0, alive: true, onGround: false, sprinting: false, aiming: false, reloading: false, vest: false, weapon: 'pistol', hat: null, battery: 1 });
   assert.equal(all('place').length, fixes, 'and then they fly on as the page says');
 });
 

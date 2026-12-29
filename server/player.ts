@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hatIn, isHatDrop, type HatKind } from '../src/sim/hats.ts';
 import type { HostPlayer } from '../src/sim/host.ts';
 import { CHANGE, FIRST, GRENADE, KNIFE, SECONDARY, START, WEAPONS, costOf, gunIn, isGunDrop, isSecondary, noRounds, secondaryOf, suppliesOf, type Blow, type Cut, type GunKind, type PickupKind, type Shot, type SupplyKind, type WeaponKind } from '../src/sim/weapons.ts';
 import { BATTERY, VEST, charge, soak } from '../src/sim/pickups.ts';
@@ -38,6 +39,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   yaw = 0;
   pitch = 0;
   weapon: WeaponKind = FIRST;
+  hat: HatKind | null = null;
   onGround = true;
   sprinting = false;
   aiming = false;
@@ -67,6 +69,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
   shots = 0;
   hits = 0;
   guns: GunKind[] = [];
+  hats: HatKind[] = [];
   ammo: Record<GunKind, number> = { pistol: 0, shotgun: 0, smg: 0, sniper: 0, rifle: 0 };
 
   grenades = 0;
@@ -87,6 +90,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
     this.score = 0; this.kills = 0; this.heads = 0; this.downs = 0; this.shots = 0; this.hits = 0;
     this.ammo = { pistol: 0, shotgun: 0, smg: 0, sniper: 0, rifle: 0 };
     this.guns = [...START];
+    this.hats = []; this.hat = null;
     this.grenades = 0;
     this.secondary = noRounds();
     this.restock();
@@ -127,6 +131,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
     if (m.yaw !== this.yaw || m.pitch !== this.pitch) this.idle = 0;
     this.yaw = m.yaw; this.pitch = m.pitch; this.battery = m.battery;
     this.weapon = m.weapon === 'knife' || this.guns.includes(m.weapon) ? m.weapon : FIRST;
+    this.hat = m.hat && this.hats.includes(m.hat) ? m.hat : null;
     this.onGround = m.onGround; this.sprinting = m.sprinting; this.aiming = m.aiming; this.reloading = m.reloading;
     const step = Math.hypot(m.pos.x - this.pos.x, m.pos.z - this.pos.z);
     const { bounds } = this.room.world;
@@ -221,6 +226,7 @@ export class ServerPlayer implements HostPlayer, PlayerState {
     else if (kind === 'vest') this.armor = Math.min(VEST.max, this.armor + VEST.gain);
     else if (kind === 'battery') this.battery = charge(this); // until the page reports it
     else if (isGunDrop(kind)) this.#take(gunIn(kind));
+    else if (isHatDrop(kind)) { if (!this.hats.includes(hatIn(kind))) this.hats.push(hatIn(kind)); } // the page puts it on
     else for (const [k, n] of suppliesOf(kind, this.guns)) this.ammo[k] = Math.min(this.ammo[k] + n, WEAPONS[k].max + WEAPONS[k].mag);
     if (kind === 'wave') this.#addGrenades(GRENADE.wave);
     this.send({ t: 'got', k: kind });

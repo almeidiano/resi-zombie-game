@@ -47,6 +47,7 @@ export function playEvent(game: Game, ev: GameEvent) {
         audio.splash(_p);
       }
       break;
+    case 'drop': if (ev.z !== undefined) game.zombieView.unhat(ev.z); break;
     case 'groan': audio.groan(ev.k, at(ev.p)); break;
     case 'shriek': audio.shriek(at(ev.p), ev.k); break;
     case 'swipe': audio.swipe(at(ev.p)); break;

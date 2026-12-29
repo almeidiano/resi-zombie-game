@@ -107,6 +107,7 @@ export class Online {
     this.watching = null;
     if (why === 'revive') { weapons.restock(); game.hud.toast('Você voltou à luta'); return; }
     weapons.reset();
+    player.hats = []; player.hat = null;
     player.torch = false; // a new game begins by day
     if (why === 'restart') { this.queue = []; this.past.clear(); this.pickups.list = []; this.grenades.list = []; game.fx.clear(); }
   }
@@ -149,7 +150,7 @@ export class Online {
       case 'joined': hud.feed.note(`${ev.name} joined`); break;
       case 'left': hud.feed.note(`${ev.name} left`); break;
       case 'over': hud.banner('O condomínio caiu', `Sua equipe chegou à onda ${ev.n}`); break;
-      case 'drop': this.pickups.list.push({ id: ev.id, kind: ev.k, x: ev.p[0], y: ev.p[1], z: ev.p[2], t: 0 }); break;
+      case 'drop': this.pickups.list.push({ id: ev.id, kind: ev.k, x: ev.p[0], y: ev.p[1], z: ev.p[2], t: 0 }); playEvent(game, ev); break;
       case 'gone': this.pickups.list = this.pickups.list.filter((p) => p.id !== ev.id); break;
       case 'toss': {
         this.grenades.list.push({ id: ev.id, kind: ev.k, pos: new THREE.Vector3(...ev.p), v: new THREE.Vector3(...ev.v), t: 0 });
@@ -205,7 +206,7 @@ export class Online {
     if (this.sendT > 0 && rolling === this.reportedRolling) return;
     this.sendT = rolling !== this.reportedRolling ? TICK : Math.max(this.sendT + TICK, 0);
     if (p.alive && p.held < 0) { // on the horns of a bull, the server knows better
-      this.net.send(encodeMove(this.seq, { alive: true, onGround: p.onGround, sprinting: p.sprinting, aiming: weapons.aiming, reloading: weapons.reloading > 0, weapon: weapons.current, pos: p.pos, yaw: p.yaw, pitch: p.pitch, roll: p.roll, rollYaw: p.rollYaw, rollFacing: p.rollFacing, battery: p.battery }));
+      this.net.send(encodeMove(this.seq, { alive: true, onGround: p.onGround, sprinting: p.sprinting, aiming: weapons.aiming, reloading: weapons.reloading > 0, weapon: weapons.current, hat: p.hat, pos: p.pos, yaw: p.yaw, pitch: p.pitch, roll: p.roll, rollYaw: p.rollYaw, rollFacing: p.rollFacing, battery: p.battery }));
       this.reportedRolling = rolling;
     }
   }

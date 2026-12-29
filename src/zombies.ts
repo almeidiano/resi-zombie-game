@@ -3,6 +3,7 @@ import { Color, Vector3, type Camera, type Scene } from 'three';
 import { BONES, HordeView, MOST_WOUNDS, type Drawn } from './horde.ts';
 import { VARIANTS } from './characters.ts';
 import { BLOOD } from './blood.ts';
+import { wear } from './hats.ts';
 import type { Ragdoll, Ragdolls } from './ragdoll.ts';
 import type { Collision } from './sim/collision.ts';
 import { hitTestRig, poseZombie } from './sim/pose.ts';
@@ -65,6 +66,7 @@ export class ZombieView {
       const known = !!s;
       if (!s) {
         s = { rig: new Rig(z.type, { look: z.look, ownMaterial: false }), type: z.type, variant: z.look % VARIANTS[z.type], look: lookOf(z), scars: [], dead: 0, behind: false, heat: 0, z, stood: false, vel: new Vector3(), blow: new Vector3(), at: new Vector3(), low: 0 };
+        wear(s.rig, z.hat);
         this.shown.set(z.id, s);
       }
       const died = s.stood && z.state === 'dead';
@@ -106,6 +108,9 @@ export class ZombieView {
 
   /** Lights a zombie up for a moment when it is hit. */
   flash(id: number) { const s = this.shown.get(id); if (s) s.heat = 1; }
+
+  /** Takes away the hat of a zombie, which lies on the ground now. */
+  unhat(id: number) { const s = this.shown.get(id); if (s) wear(s.rig, null); }
 
   /** Remembers a hit, for the way the body falls if it was the last one. */
   struck(id: number, at: Triple, dir: Triple) {

@@ -3,12 +3,13 @@
 
 import type { GameEvent } from './host.ts';
 import type { FogEvent } from './fog.ts';
+import { HAT_KINDS, type HatKind } from './hats.ts';
 import { STATES, TYPE_NAMES, traits, type ZombieState } from './types.ts';
 import type { Point, Triple } from './util.ts';
 import type { WaveStatus } from './waves.ts';
 import { FIRST, ORDER, type Blow, type GunKind, type PickupKind, type SupplyKind, type WeaponKind } from './weapons.ts';
 
-export const PROTOCOL = 18;           // raise when old pages can no longer talk to the server
+export const PROTOCOL = 19;           // raise when old pages can no longer talk to the server
 export const MAX_PLAYERS = 16;
 export const TICK = 1 / 20;           // server step, and time between snapshots
 export const VIEW_DELAY = 0.1;        // how far behind the server the zombies are drawn
@@ -23,7 +24,7 @@ const ANGLE = 65536 / (Math.PI * 2);
 const CELL = 25;                      // steps per cell of the battery, so that whole ones arrive whole
 const PHASES: WaveStatus['phase'][] = ['break', 'fight', 'over'];
 
-export interface PlayerFlags { alive: boolean; onGround: boolean; sprinting: boolean; aiming: boolean; reloading: boolean; vest: boolean; weapon: WeaponKind }
+export interface PlayerFlags { alive: boolean; onGround: boolean; sprinting: boolean; aiming: boolean; reloading: boolean; vest: boolean; weapon: WeaponKind; /** On the head. */ hat: HatKind | null }
 interface Placement { pos: Point; yaw: number; pitch: number; roll: number; rollYaw: number; rollFacing: number }
 export interface PlayerState extends PlayerFlags, Placement { id: number; hp: number }
 /** What a player reports about themselves. */
@@ -100,9 +101,9 @@ const putPos = (v: DataView, o: number, p: Point) => { for (const k of ['x', 'y'
 const getPos = (v: DataView, o: number): Point => ({ x: v.getInt16(o, true) / POS, y: v.getInt16(o + 2, true) / POS, z: v.getInt16(o + 4, true) / POS });
 const byte = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
 
-// Two bytes: the weapon has the second one to itself.
-const putFlags = (p: Partial<PlayerFlags> & { weapon: WeaponKind }) => (p.alive ? 1 : 0) | (p.onGround ? 2 : 0) | (p.sprinting ? 4 : 0) | (p.aiming ? 8 : 0) | (p.reloading ? 16 : 0) | (p.vest ? 32 : 0) | (ORDER.indexOf(p.weapon) << 8);
-const getFlags = (f: number): PlayerFlags => ({ alive: !!(f & 1), onGround: !!(f & 2), sprinting: !!(f & 4), aiming: !!(f & 8), reloading: !!(f & 16), vest: !!(f & 32), weapon: ORDER[f >> 8] ?? FIRST });
+// Two bytes: the weapon and the hat share the second one, with room for 16 weapons and 15 hats.
+const putFlags = (p: Partial<PlayerFlags> & { weapon: WeaponKind }) => (p.alive ? 1 : 0) | (p.onGround ? 2 : 0) | (p.sprinting ? 4 : 0) | (p.aiming ? 8 : 0) | (p.reloading ? 16 : 0) | (p.vest ? 32 : 0) | (ORDER.indexOf(p.weapon) << 8) | ((p.hat ? HAT_KINDS.indexOf(p.hat) + 1 : 0) << 12);
+const getFlags = (f: number): PlayerFlags => ({ alive: !!(f & 1), onGround: !!(f & 2), sprinting: !!(f & 4), aiming: !!(f & 8), reloading: !!(f & 16), vest: !!(f & 32), weapon: ORDER[(f >> 8) & 15] ?? FIRST, hat: HAT_KINDS[(f >> 12) - 1] ?? null });
 
 export function encodeSnapshot({ time, phase, wave, timer, remaining, players, zombies, balls }: Snapshot) {
   const v = new DataView(new ArrayBuffer(HEAD + players.length * PLAYER + zombies.length * ZOMBIE));

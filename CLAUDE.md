@@ -9,7 +9,7 @@ Read the matching file before working on a topic:
 | Topic | File |
 | --- | --- |
 | Zombies, bosses, waves; adding a zombie | [docs/ZOMBIES.md](docs/ZOMBIES.md) |
-| Weapons, ammo, drops; adding a weapon | [docs/WEAPONS.md](docs/WEAPONS.md) |
+| Weapons, ammo, drops, hats; adding a weapon | [docs/WEAPONS.md](docs/WEAPONS.md) |
 | Server, protocol, lag, anti-cheat | [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) |
 | Map, collision, pathfinding | [docs/MAP.md](docs/MAP.md) |
 | The buildings one can enter: where they stand, hall, stairs, storeys | [docs/BUILDING.md](docs/BUILDING.md) |
@@ -38,7 +38,7 @@ CI runs typecheck, tests and both builds on every pull request. Run them before 
 - `src/`: the browser side: drawing, sound, input, HUD, lobby. `main.ts` holds `Game`, `online.ts` a
   game that runs on the server, `ragdoll.ts` the falling bodies (Rapier, never on the server),
   `touch.ts` the buttons on phones, each of which stands for a key, `reload.ts` hands and gun parts while reloading, `knife.ts` the knife and its motion,
-  `throw.ts` hands and arms while a grenade is thrown,
+  `throw.ts` hands and arms while a grenade is thrown, `hats.ts` the hats on zombies and players,
   `daylight.ts` sky and light, which only follow `src/sim/daytime.ts` and change no rules,
   `credits.ts` the contributors, asked from GitHub when the credits are opened,
   `entrance.ts` the gate, lodge and playground at the entrance of the condo, `court.ts` the sports court, the road beside it and the football,
@@ -49,7 +49,7 @@ CI runs typecheck, tests and both builds on every pull request. Run them before 
   Very low graphics are the look from before all of these: `look.plain` in `surfaces.ts`. Whatever is added to the picture has to stay out of it.
 - `server/`: `app.ts` connections and rooms, `room.ts` one game, `player.ts` one person, `map.ts` reads the map.
 - `test/`: `sim` rules, `room` a room without a network, `app` the real server over WebSockets, `ragdoll` who
-  goes limp and when, `daytime` the day and night cycle, `reload` hands on the guns, `knife` its two blows, `throw` the pin and the hands around a grenade, `hands` energy, aiming and changing weapon in the browser, `loot` guns to be found and ammo for them, `launcher` the second trigger of the SMG, `flashlight` its battery on both sides, `roll` the roll and its camera, `building` the hall and its stairs, `entrance` the way through the gate, `court` the sports court and its ball, `facade` where the stains go, `bull` its attacks, `touch` the stick on phones, `credits` who is named in them, `looks` where props stand, what zombies are made of and the plain look, `wake` the function that starts the server.
+  goes limp and when, `daytime` the day and night cycle, `reload` hands on the guns, `knife` its two blows, `throw` the pin and the hands around a grenade, `hands` energy, aiming and changing weapon in the browser, `loot` guns to be found and ammo for them, `hats` who wears one, when it falls off and who may put it on, `launcher` the second trigger of the SMG, `flashlight` its battery on both sides, `roll` the roll and its camera, `building` the hall and its stairs, `entrance` the way through the gate, `court` the sports court and its ball, `facade` where the stains go, `bull` its attacks, `touch` the stick on phones, `credits` who is named in them, `looks` where props stand, what zombies are made of and the plain look, `wake` the function that starts the server.
 - `infra/`: CloudFormation and deploy script. `pages/`: the one page on GitHub Pages.
 - `ferramentas/`: tools that rebuild and measure the map, written in Portuguese.
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Collision } from './collision.ts';
+import type { HatDrop } from './hats.ts';
 import type { Host, HostPlayer } from './host.ts';
 import type { ZombieType } from './types.ts';
 import { clamp, seeded } from './util.ts';
@@ -19,7 +20,7 @@ export type KillerKind = WeaponKind | BlastKind;
 /** The guns that have to be found, and one of them lying on the ground. The bare name of a gun is ammunition for it. */
 export type FoundKind = Exclude<GunKind, 'pistol'>;
 export type GunDrop = `gun-${FoundKind}`;
-export type PickupKind = GunKind | GunDrop | SecondaryKind | 'med' | 'grenade' | 'vest' | 'battery';
+export type PickupKind = GunKind | GunDrop | HatDrop | SecondaryKind | 'med' | 'grenade' | 'vest' | 'battery';
 export type SupplyKind = GunKind | 'wave';
 
 export interface WeaponDef {

@@ -36,6 +36,7 @@ export class Touch {
   aim = $('aim');
   scores = $('scores');
   torch = $('light');
+  hat = $('hat');
   throw = $('throw');
   sideways = matchMedia('(orientation: landscape)');
 
@@ -133,6 +134,8 @@ export class Touch {
     this.aim.classList.toggle('on', right === 'burst' ? weapons.bursts : input.aim);
     this.scores.classList.toggle('on', input.keys.has(SCORES));
     this.torch.classList.toggle('on', player.torch);
+    this.hat.hidden = !player.hats.length;
+    this.hat.classList.toggle('on', !!player.hat);
     this.torch.style.setProperty('--left', String(cellsLeft(player) / BATTERY.cells));
     this.throw.classList.toggle('dry', !weapons.grenades);
     this.throw.dataset.n = String(weapons.grenades);

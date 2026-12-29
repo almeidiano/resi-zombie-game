@@ -1,3 +1,4 @@
+import { HAT, hatIn, isHatDrop, type HatDrop } from './hats.ts';
 import type { Host, HostPlayer } from './host.ts';
 import { xyz, type Point } from './util.ts';
 import { FOUND, GRENADE, GUNS, SECONDARY, gunIn, isGunDrop, isSecondary, secondaryOf, type GunDrop, type PickupKind } from './weapons.ts';
@@ -19,8 +20,8 @@ export const cellsLeft = (p: { battery: number }) => Math.ceil(p.battery);
 /** What is in the battery with a drop added. */
 export const charge = (p: { battery: number }) => Math.min(BATTERY.cells, p.battery + BATTERY.drop);
 
-/** Seconds a drop stays on the ground. A gun is rare, so there is more time to get to it. */
-export const lifeOf = (kind: PickupKind) => (isGunDrop(kind) ? 60 : 32);
+/** Seconds a drop stays on the ground. Guns and hats are rare, so there is more time to get to them. */
+export const lifeOf = (kind: PickupKind) => (isGunDrop(kind) || isHatDrop(kind) ? 60 : 32);
 const pick = <T>(list: T[]): T | undefined => list[Math.floor(Math.random() * list.length)];
 
 /** Whether a player has any use for a drop. If not, it stays where it is, perhaps for someone else. */
@@ -30,10 +31,11 @@ function wants(p: HostPlayer, kind: PickupKind) {
   if (isSecondary(kind)) return p.secondary[kind] < SECONDARY[kind].max && p.guns.some((g) => secondaryOf(g) === kind);
   if (kind === 'vest') return p.armor < VEST.max;
   if (kind === 'battery') return cellsLeft(p) < BATTERY.cells; // not for the first moments of light
+  if (isHatDrop(kind)) return !p.hats.includes(hatIn(kind));
   return isGunDrop(kind) ? !p.guns.includes(gunIn(kind)) : p.guns.includes(kind);
 }
 
-/** Something on the ground: a medkit, a grenade, a vest, a battery, a gun, or ammunition for one of its triggers. `t` is its age in seconds. */
+/** Something on the ground: a medkit, a grenade, a vest, a battery, a hat, a gun, or ammunition for one of its triggers. `t` is its age in seconds. */
 export interface Drop extends Point { id: number; kind: PickupKind; t: number }
 
 export class Pickups {
@@ -43,11 +45,14 @@ export class Pickups {
 
   constructor(host: Host) { this.host = host; }
 
-  /** @param y indoors, a height on the storey that is meant */
-  drop(kind: PickupKind, x: number, z: number, y?: number) {
+  /**
+   * @param y indoors, a height on the storey that is meant
+   * @param from the zombie that wore it, if it is a hat
+   */
+  drop(kind: PickupKind, x: number, z: number, y?: number, from?: Zombie) {
     const p: Drop = { id: ++this.nextId, kind, x, y: this.host.world.nav.heightAt(x, z, y), z, t: 0 };
     this.list.push(p);
-    this.host.emit({ e: 'drop', id: p.id, k: kind, p: xyz(p) });
+    this.host.emit({ e: 'drop', id: p.id, k: kind, p: xyz(p), ...(from && { z: from.id }) });
   }
 
   /** Ammunition for a gun that someone has; the more people have it, the likelier. */
@@ -64,6 +69,11 @@ export class Pickups {
     return gun && `gun-${gun}`;
   }
 
+  /** The hat of a dead zombie, if it falls off. Without anyone who lacks it, it stays on. */
+  hatOf({ hat }: Zombie): HatDrop | undefined {
+    if (hat && Math.random() < HAT.drops && this.host.players.some((p) => !p.hats.includes(hat))) return `hat-${hat}`;
+  }
+
   /** What a dead zombie leaves behind; a badly hurt killer is more likely to get a medkit. */
   lootFrom(zombie: Zombie, killer: { hp: number }) {
     const { nav } = this.host.world;
@@ -75,7 +85,8 @@ export class Pickups {
       if (n >= 0) this.drop(kind, nav.cellX(n), nav.cellZ(n), y); else this.drop(kind, x + dx, z, y);
     };
     const low = killer.hp < 45, roll = Math.random();
-    const gun = Math.random() < zombie.def.arms ? this.anyGun() : undefined;
+    const gun = Math.random() < zombie.def.arms ? this.anyGun() : undefined, hat = this.hatOf(zombie);
+    if (hat) { const n = this.#around({ x, y, z }, 0, 1); if (n >= 0) this.drop(hat, nav.cellX(n), nav.cellZ(n), nav.ground[n], zombie); } // besides whatever else there is
     if (zombie.def.boss) this.scatter(zombie, [...GUNS.filter((k) => this.host.players.some((p) => p.guns.includes(k))), 'med', 'battery', ...(gun ? [gun] : [])]);
     else if (zombie.type === 'bloater') { this.drop(gun ?? this.anyAmmo(), x, z, y); if (low) beside('med', 1); if (roll < 0.35) beside('vest', -1); else if (roll < 0.5) beside('battery', -1); }
     else if (gun) this.drop(gun, x, z, y);
@@ -98,13 +109,18 @@ export class Pickups {
     return nav.nearestOpen(x, z, 4, false, y);
   }
 
+  /** The cell nearest to a spot beside a zombie from where people can reach it, or -1. */
+  #around(at: Point, dx: number, dz: number) {
+    const c = this.#indoors(at, dx, dz);
+    return c < 0 ? this.host.world.nav.nearestOpen(at.x + dx, at.z + dz, 40, false, at.y) : c;
+  }
+
   /** Things shaken loose from a boss, landing around it where they can be reached. */
   scatter(zombie: Zombie, kinds: PickupKind[]) {
     const { nav } = this.host.world, turn = Math.random() * 6.28;
     kinds.forEach((kind, i) => {
       const a = turn + (i / Math.min(kinds.length, 8)) * 6.28, r = 2.2 + Math.floor(i / 8); // rings of eight
-      let c = this.#indoors(zombie.pos, Math.cos(a) * r, Math.sin(a) * r);
-      if (c < 0) c = nav.nearestOpen(zombie.pos.x + Math.cos(a) * r, zombie.pos.z + Math.sin(a) * r, 40, false, zombie.pos.y);
+      const c = this.#around(zombie.pos, Math.cos(a) * r, Math.sin(a) * r);
       if (c >= 0) this.drop(kind, nav.cellX(c), nav.cellZ(c), nav.ground[c]);
     });
   }

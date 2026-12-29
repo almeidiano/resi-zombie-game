@@ -3,6 +3,7 @@ import { JACKETS, type Rig } from './characters.ts';
 import type { Game } from './main.ts';
 import type { Ragdoll } from './ragdoll.ts';
 import { makeGunSet, type GunSet } from './guns.ts';
+import { wear } from './hats.ts';
 import type { Swing } from './knife.ts';
 import { makeSurvivor, poseSurvivor, type SurvivorPose } from './survivor.ts';
 import type { PlayerState } from './sim/protocol.ts';
@@ -104,6 +105,7 @@ export class Teammate implements SurvivorPose {
     this.recoil *= Math.exp(-dt * 11);
     this.deadT = s.alive ? 0 : this.deadT + dt;
     this.vest.visible = s.vest;
+    wear(this.rig, s.hat);
     this.flashT -= dt;
     this.throwT = s.alive ? this.throwT + dt : Infinity;
     this.knife.visible = s.weapon === 'knife';

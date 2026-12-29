@@ -29,7 +29,7 @@ function setup(names = ['Ana']) {
   return { room, people };
 }
 const run = (room: Room, seconds: number, each?: () => void) => { for (let t = 0; t < seconds; t += TICK) { each?.(); room.tick(); } };
-const moveTo = (p: ServerPlayer, pos: Point, over: Partial<Move> = {}) => p.move({ seq: p.seq, pos, yaw: Math.random(), pitch: 0, roll: 0, rollYaw: 0, rollFacing: 0, alive: true, onGround: true, sprinting: false, aiming: false, reloading: false, vest: false, weapon: 'pistol', battery: BATTERY.cells, ...over });
+const moveTo = (p: ServerPlayer, pos: Point, over: Partial<Move> = {}) => p.move({ seq: p.seq, pos, yaw: Math.random(), pitch: 0, roll: 0, rollYaw: 0, rollFacing: 0, alive: true, onGround: true, sprinting: false, aiming: false, reloading: false, vest: false, weapon: 'pistol', hat: null, battery: BATTERY.cells, ...over });
 const shotAt = (room: Room, p: ServerPlayer, z: Zombie, over: Untrusted<ShotMessage> = {}): Untrusted<ShotMessage> => ({ w: 'pistol', o: p.eye.toArray(), d: z.pos.clone().setY(z.pos.y + 1.1).sub(p.eye).normalize().toArray(), s: 0, seed: 1, at: room.time, ...over });
 
 test('the server accepts rolling movement and relays its pose', () => {
@@ -152,6 +152,7 @@ test('zombies drop every kind of ammunition about equally often', () => {
   const { room, people: [{ player }] } = setup();
   player.guns = [...GUNS];
   const z = room.horde.spawn('bloater', player.pos.x + 5, player.pos.z, 1), count: Partial<Record<PickupKind, number>> = {};
+  z.hat = null;
   const each = 1000;
   for (let i = 0; i < each * GUNS.length; i++) room.pickups.lootFrom(z, player);
   for (const { kind } of room.pickups.list) if (kind !== 'vest' && kind !== 'battery') count[kind] = (count[kind] ?? 0) + 1;
@@ -381,6 +382,7 @@ test('a brute drops supplies along the way and when it falls', () => {
   assert.ok(Math.abs(boss.health - 0.7) < 1e-9);
   assert.equal(hit(hp * 0.7), true);
   room.pickups.list = [];
+  boss.hat = null;
   room.pickups.lootFrom(boss, player);
   assert.deepEqual(room.pickups.list.map((p) => p.kind).sort(), ['med', 'battery', ...GUNS].sort());
 });

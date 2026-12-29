@@ -32,7 +32,7 @@ test('a game starts with the pistol as the only gun', () => {
   for (const k of FOUND) {
     assert.equal(player.ammo[k], 0);
     room.shoot(player, { w: k, o: player.eye.toArray(), d: [0, 0, -1], s: 0, seed: 1, at: room.time });
-    player.move({ seq: player.seq, pos: player.pos, yaw: 0, pitch: 0, roll: 0, rollYaw: 0, rollFacing: 0, alive: true, onGround: true, sprinting: false, aiming: false, reloading: false, vest: false, weapon: k, battery: 0 });
+    player.move({ seq: player.seq, pos: player.pos, yaw: 0, pitch: 0, roll: 0, rollYaw: 0, rollFacing: 0, alive: true, onGround: true, sprinting: false, aiming: false, reloading: false, vest: false, weapon: k, hat: null, battery: 0 });
     assert.equal(player.weapon, 'pistol', 'nobody is seen with a gun they do not have');
   }
   assert.equal(player.shots, 0);

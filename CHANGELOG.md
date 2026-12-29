@@ -7,6 +7,13 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.33.0
+
+- Some zombies wear a hat: a saucepan, a traffic cone or a red football helmet. Every kind of zombie may have one, except the Bull.
+- When a zombie with a hat is killed, the hat may fall off. Pick it up to wear it. H, or the button with a hat on a touch screen, changes
+  between the hats found so far and none. In a room everyone sees it.
+- Hats are only for the looks and protect nobody. They are kept after being down, but not for a new game.
+
 ## 0.32.0
 
 - Looking down shows the player's own body, from the chest to the feet, with the vest if there is one. The legs walk and jump along.
