@@ -8,29 +8,31 @@ import { FOG, type Fog } from './fog.ts';
 import type { Host, HostPlayer } from './host.ts';
 import type { NavGrid } from './nav.ts';
 import { RAIN, type Rain } from './rain.ts';
-import { TYPES, type ZombieType } from './types.ts';
+import type { ZombieType } from './types.ts';
 import { clamp, xyz, type Point, type Triple } from './util.ts';
 import { noRounds, type PickupKind } from './weapons.ts';
 
-// The mission of the first night. Lightning strikes the generator at the sports court. Diógenes, the caretaker, limps there from
+// The mission of the first night, in the place of a wave. Lightning strikes the generator at the sports court. Diógenes, the caretaker, limps there from
 // the gate, and needs three fuses out of the flats and somebody to keep the horde off him while he works. Afterwards the power
 // fails now and then at night, until someone presses the button of the generator or it comes back by itself.
 // All that players may know is in `state`, which is sent to them as it is. Where the fuses are is not in it.
 
-export type Phase = 'off' | 'omen' | 'strike' | 'call' | 'talk' | 'walk' | 'look' | 'search' | 'repair' | 'idle' | 'outage';
-/** omen, strike: seconds everyone watches the generator, before and after the lightning; talk, look: seconds he speaks; repair: seconds of work; stage: length of each part of it; gloom: how long the last part is dark. */
-export const STORY = { omen: 1.5, strike: 3.4, talk: 19, look: 16, repair: 90, stage: 30, gloom: 5, fuses: 3, hint: 28, follow: 15, pace: 1.75, rest: 15, points: 500, press: 150 };
+export type Phase = 'off' | 'omen' | 'strike' | 'call' | 'talk' | 'walk' | 'look' | 'search' | 'repair' | 'idle' | 'outage' | 'failed';
+/** wave: the number of the wave the mission takes the place of; omen, strike: seconds everyone watches the generator, before and after the lightning; talk, look: seconds he speaks; repair: seconds of work; stage: length of each part of it; gloom: how long the last part is dark; hint: seconds of searching until he remembers more; bleed: seconds he can lie there before he dies. */
+export const STORY = { wave: 4, omen: 1.5, strike: 3.4, talk: 27, look: 29, repair: 90, stage: 30, gloom: 5, fuses: 3, hint: 60, bleed: 30, follow: 15, pace: 1.75, rest: 15, points: 500, press: 150 };
 /**
- * How the first night comes: rain sets in `before` seconds ahead of it and takes `rise` to get heavy, and lightning strikes once it has been
- * dark for `dark`. A wave that would begin less than `hold` before that waits.
+ * How the first night comes, from the start of the wave before the mission: the evening hurries by and the rain gets heavy within `rise`,
+ * until it has been dark for `dark`. Lightning strikes after that, `pause` into the break at the earliest.
  */
-export const DUSK = { before: 45, rise: 50, dark: 5, hold: 25, pause: 3 };
+export const DUSK = { rise: 40, dark: 5, pause: 3 };
+/** How many zombies the mission has at once, for one player, and the seconds between two. */
+export const HORDE = { call: { most: 2, every: 8 }, walk: { most: 6, every: 3.5 }, search: { most: 6, every: 4.5 }, repair: { most: 8, every: 2.5, max: 24 } };
 /** He speaks only when nobody of the horde is left: none come from `near` metres on, and after `patience` seconds the last ones are gone. */
 const CLEAR = { near: 26, patience: 45 };
 /** What happens to the power after the mission, much like fog and rain. Seconds. */
 export const OUTAGE = { cooldown: 200, meanWait: 150, lasts: 75 };
 /** Diógenes. guard: seconds in which nobody can hurt him once he is back on his feet. */
-export const MAN = { hp: 340, guard: 5 };
+export const MAN = { hp: 130, guard: 5 };
 /** How close one has to be to what E is pressed for. */
 const REACH = { man: 2.4, spot: 1.35, fuse: 1.9, generator: 3 };
 
@@ -39,7 +41,7 @@ export interface StoryState {
   phase: Phase;
   /** When it began, in seconds of the game. */
   since: number;
-  man: { p: Triple; yaw: number; down: boolean; walks: boolean; /** His health, from 0 to 1. */ hp: number };
+  man: { p: Triple; yaw: number; down: boolean; walks: boolean; /** His health, from 0 to 1. */ hp: number; /** While he is down: seconds until he dies. */ left: number };
   /** The flats in which the fuses may be, and the drawers and doors in them that have been searched. */
   flats: number[];
   searched: number[];
@@ -48,11 +50,13 @@ export interface StoryState {
   foes: number;
   /** Seconds of work done on the generator. */
   work: number;
-  /** What he says over the radio about a fuse: on which storey it is, then in which flat. */
-  hint: { storey: number; flat?: number } | null;
+  /** What he says over the radio about a fuse: on which storey it is, then in which flat, then in which drawer or cupboard. */
+  hint: { times: number; storey: number; flat?: number; spot?: number } | null;
   /** The sky is this many seconds behind the game, and does not go beyond `stop`. */
   held: number;
   stop: number | null;
+  /** Since when the evening before the mission hurries by, and what time the sky had then. */
+  dusk: { at: number; from: number } | null;
   /** The mission is over: the submachine gun has a larger magazine from now on. */
   prize: boolean;
 }
@@ -60,7 +64,11 @@ export interface StoryState {
 const minutes = (...parts: (keyof typeof MINUTES)[]) => parts.reduce((s, p) => s + MINUTES[p], 0) * 60;
 export const NIGHT_FROM = minutes('day', 'sunset'), NIGHT_TO = minutes('day', 'sunset', 'night');
 /** What time it is for the sky after so many seconds of a game. The night of the mission lasts as long as the mission. */
-export const skyAt = ({ held, stop }: Pick<StoryState, 'held' | 'stop'>, clock: number) => Math.min(clock - held, stop ?? Infinity);
+export const skyAt = ({ held, stop, dusk }: Pick<StoryState, 'held' | 'stop' | 'dusk'>, clock: number) => {
+  let sky = clock - held;
+  if (dusk) { const k = clamp((clock - dusk.at) / DUSK.rise, 0, 1); sky = Math.max(sky, dusk.from * (1 - k) + (NIGHT_FROM + DUSK.dark) * k); }
+  return Math.min(sky, stop ?? Infinity);
+};
 /** Whether the lights are on. */
 export const powered = ({ phase }: StoryState) => phase === 'off' || phase === 'omen' || phase === 'idle';
 /** Whether everyone is watching the lightning strike. */
@@ -68,7 +76,7 @@ export const watching = ({ phase }: StoryState) => phase === 'omen' || phase ===
 /** The start of the last part of the repair, when even the emergency lights fail. */
 export const inGloom = ({ phase, work }: StoryState) => phase === 'repair' && work >= STORY.stage * 2 && work < STORY.stage * 2 + STORY.gloom;
 /** Whether the mission is under way: then no wave begins. */
-export const onMission = ({ phase }: StoryState) => phase !== 'off' && phase !== 'idle' && phase !== 'outage';
+export const onMission = ({ phase }: StoryState) => phase !== 'off' && phase !== 'idle' && phase !== 'outage' && phase !== 'failed';
 export const carries = ({ fuses }: StoryState, id = 0) => fuses.some((f) => f.is === 'held' && f.by === id);
 
 const world = (u: number, v: number) => { const [x, y, z] = GATE.site.toWorld(u, COURT.y, v); return { x, y, z }; };
@@ -95,7 +103,7 @@ export type Offer = { do: 'talk' | 'lift' | 'give' | 'restart' } | { do: 'take';
  */
 export function offerFor(s: StoryState, p: Point, id = 0, slack = 1, wanted = -1): Offer | null {
   const near = (q: Point, far: number) => Math.hypot(q.x - p.x, q.z - p.z) < far * slack && Math.abs(q.y - p.y) < 1.7, at = (t: Triple) => ({ x: t[0], y: t[1], z: t[2] });
-  if (s.man.down && near(at(s.man.p), REACH.man)) return { do: 'lift' };
+  if (s.man.down && s.phase !== 'failed' && near(at(s.man.p), REACH.man)) return { do: 'lift' };
   if (s.phase === 'call' && !s.foes && near(at(s.man.p), REACH.man + 0.6)) return { do: 'talk' };
   if (s.phase === 'outage' && near(GENERATOR_AT, REACH.generator)) return { do: 'restart' };
   if (s.phase !== 'search') return null;
@@ -120,7 +128,7 @@ export function offerFor(s: StoryState, p: Point, id = 0, slack = 1, wanted = -1
 /** What can be in a drawer or a cupboard. */
 type Content = 'fuse' | 'zombie' | PickupKind;
 
-/** Diógenes, as the horde sees him: one more person to go for. He cannot die, only fall. */
+/** Diógenes, as the horde sees him: one more person to go for. */
 class Man implements HostPlayer {
   readonly maxHp = MAN.hp;
   hp = MAN.hp;
@@ -159,8 +167,8 @@ export class Story {
   #way?: NavGrid;
   #spawnT = 0;
   #hintT = 0;
+  #bled = 0; // seconds he has been lying there
   #stage = 0;
-  #brute = false;
   #calm = 0;
   #brewed = Infinity; // when the rain of the first night set in
   #closeT = 0;
@@ -168,10 +176,11 @@ export class Story {
   constructor(host: Host, { fog, rain }: { fog: Fog; rain: Rain }) { this.host = host; this.fog = fog; this.rain = rain; this.clear(); }
 
   clear() {
-    this.state = { phase: 'off', since: 0, man: { p: [0, 0, 0], yaw: 0, down: false, walks: false, hp: 1 }, flats: [], searched: [], fuses: [], foes: 0, work: 0, hint: null, held: 0, stop: NIGHT_TO - 4, prize: false };
+    this.state = { phase: 'off', since: 0, man: { p: [0, 0, 0], yaw: 0, down: false, walks: false, hp: 1, left: 0 }, flats: [], searched: [], fuses: [], foes: 0, work: 0, hint: null, held: 0, stop: NIGHT_TO - 4, dusk: null, prize: false };
     this.man = new Man();
     this.hidden.clear();
     this.#calm = 0;
+    this.#bled = 0;
     this.#brewed = Infinity;
     this.#place(POST);
     this.#show();
@@ -191,7 +200,7 @@ export class Story {
   #show() {
     const { man } = this;
     man.eye.copy(man.pos).setY(man.pos.y + 1.55);
-    this.state.man = { p: xyz(man.pos), yaw: man.yaw, down: !man.alive, walks: !!man.goal && man.vel.lengthSq() > 0.01, hp: man.hp / man.maxHp };
+    this.state.man = { p: xyz(man.pos), yaw: man.yaw, down: !man.alive, walks: !!man.goal && man.vel.lengthSq() > 0.01, hp: man.hp / man.maxHp, left: man.alive ? 0 : Math.max(0, Math.ceil(STORY.bleed - this.#bled)) };
   }
   #enter(phase: Phase) {
     this.state.phase = phase;
@@ -206,12 +215,14 @@ export class Story {
   #brew() {
     const { rain, fog } = this, now = this.host.clock, { event } = rain;
     this.#brewed = now;
+    this.state.dusk = { at: now, from: now - this.state.held };
+    this.dirty = true;
     rain.event = event && now < event.start + event.duration - RAIN.fade ? { ...event, duration: 1e6 } : { start: now, duration: 1e6, rise: DUSK.rise }; // until the mission is over
     if (fog.event && now < fog.event.start + fog.event.duration) fog.event = { ...fog.event, duration: Math.min(fog.event.duration, now - fog.event.start + FOG.fade) }; // or nobody would see it
   }
 
-  /** Brings the evening forward, to try the mission: the night falls in less than a minute. */
-  hasten() { this.state.held = this.host.clock - NIGHT_FROM + DUSK.before + 5; }
+  /** Skips to the evening before the mission, to try it. */
+  hasten() { this.host.waves.n = STORY.wave - 1; }
 
   /** Lightning is about to strike. @param late begins in the middle of the night, to try the mission */
   begin(late = false) {
@@ -219,6 +230,7 @@ export class Story {
     if (late) state.held = now - NIGHT_FROM - 15;
     if (this.#brewed === Infinity) { this.#brew(); rain.event = { start: now - RAIN.rise * 0.6, duration: 1e6 }; }
     host.waves.held = true;
+    host.waves.n = Math.max(host.waves.n, STORY.wave);
     this.man.hp = MAN.hp;
     this.#place(POST);
     this.#enter('omen');
@@ -226,14 +238,14 @@ export class Story {
 
   /** The evening before the mission: rain first, then darkness, and lightning in the first break after both. */
   #await(dt: number) {
-    const { state, host: { waves, clock: now } } = this, dark = skyAt(state, now) - NIGHT_FROM;
-    if (waves.n < 1) return;
-    if (this.#brewed === Infinity) { if (dark > -DUSK.before) this.#brew(); return; }
+    const { state, host: { waves, clock: now } } = this;
+    if (waves.n < STORY.wave - 1) return;
+    if (this.#brewed === Infinity) this.#brew();
     this.fog.last = now;
     if (waves.phase !== 'break') { this.#closeT = 0; return; }
+    waves.held = true;
     this.#closeT += dt;
-    const left = Math.max(DUSK.dark - dark, DUSK.rise - (now - this.#brewed), DUSK.pause - this.#closeT);
-    if (left <= 0) this.begin(); else if (left < DUSK.hold) waves.held = true;
+    if (skyAt(state, now) - NIGHT_FROM >= DUSK.dark && now - this.#brewed >= DUSK.rise && this.#closeT >= DUSK.pause) this.begin();
   }
 
   /** Counts who has to go before he speaks. @returns whether nobody is left */
@@ -271,7 +283,7 @@ export class Story {
       case 'take': state.fuses[offer.n] = { is: 'held', by: id }; break;
       case 'give': {
         state.fuses = state.fuses.map((f) => (f.is === 'held' && f.by === id ? { is: 'placed' } : f));
-        if (state.fuses.every((f) => f.is === 'placed')) { host.onWaveCleared(0); state.work = 0; this.#stage = 0; this.#brute = false; man.hp = man.maxHp; state.hint = null; this.#enter('repair'); }
+        if (state.fuses.every((f) => f.is === 'placed')) { host.onWaveCleared(0); state.work = 0; this.#stage = 0; man.hp = man.maxHp; state.hint = null; this.#enter('repair'); }
         break;
       }
       case 'restart': host.reward(p, STORY.press); this.#powerBack(); break;
@@ -312,14 +324,40 @@ export class Story {
 
   #powerBack() { this.#calm = 0; this.#enter('idle'); }
 
-  #finish() {
-    const { state, host, rain } = this, now = host.clock;
+  /** The night and its rain are let go. */
+  #release() {
+    const { state, host: { clock: now }, rain } = this;
     state.held = now - skyAt(state, now);
     state.stop = null;
+    state.dusk = null;
     if (rain.event) rain.event = { ...rain.event, duration: now - rain.event.start + RAIN.fade };
+  }
+
+  /** He has died: the power stays off for good, and the waves go on. */
+  #fail() {
+    const { state, host } = this;
+    state.hint = null;
+    this.#release();
+    host.onWaveCleared(0);
+    host.waves.held = false;
+    host.waves.timer = STORY.rest;
+    this.#enter('failed');
+  }
+
+  /** A gun someone lacks, or ammunition when nobody lacks one, beside him on the side away from the generator. */
+  #gift() {
+    const { host, man } = this, { nav } = host.world, dx = man.pos.x - GENERATOR_AT.x, dz = man.pos.z - GENERATOR_AT.z, k = 1.3 / (Math.hypot(dx, dz) || 1);
+    const c = nav.nearestOpen(man.pos.x + dx * k, man.pos.z + dz * k, 8, true);
+    if (c >= 0) host.pickups.drop(host.pickups.anyGun() ?? host.pickups.anyAmmo(), nav.cellX(c), nav.cellZ(c), nav.ground[c]);
+  }
+
+  #finish() {
+    const { state, host } = this;
+    this.#release();
     host.onWaveCleared(0);
     state.prize = true;
     for (const p of host.players) { host.reward(p, STORY.points); p.collect(p.guns.includes('smg') ? 'smg' : 'gun-smg'); }
+    this.#gift();
     host.waves.held = false;
     host.waves.timer = STORY.rest;
     this.man.hp = this.man.maxHp;
@@ -328,14 +366,15 @@ export class Story {
 
   /** How many zombies there may be, how often another one comes, and of which kinds. */
   #horde(): { most: number; every: number; kinds: ZombieType[] } | null {
-    const { phase, work } = this.state, party = this.host.players.length, more = party - 1, few = (most: number, every: number, kinds: ZombieType[]) => ({ most: most + more * 2, every: every / party ** 0.7, kinds });
+    const { phase, work } = this.state, party = this.host.players.length, more = party - 1, faster = party ** 0.7;
+    const few = ({ most, every }: { most: number; every: number }, kinds: ZombieType[]) => ({ most: most + more, every: every / faster, kinds });
     switch (phase) {
-      case 'call': return few(4, 7, ['walker']);
-      case 'walk': return few(15, 1.7, ['walker', 'walker', 'walker', 'runner']);
-      case 'search': return few(18, 1.9, ['walker', 'walker', 'walker', 'walker', 'runner', 'runner', 'bloater', 'flyer']);
+      case 'call': return few(HORDE.call, ['walker']);
+      case 'walk': return few(HORDE.walk, ['walker', 'walker', 'walker', 'runner']);
+      case 'search': return few(HORDE.search, ['walker', 'walker', 'walker', 'walker', 'runner', 'runner', 'bloater']);
       case 'repair': {
-        const late = Math.floor(work / STORY.stage), kinds: ZombieType[] = late === 0 ? ['walker', 'walker', 'walker', 'runner'] : late === 1 ? ['walker', 'walker', 'runner', 'bloater', 'flyer'] : ['walker', 'walker', 'runner'];
-        return { most: Math.min(50, 20 + late * 3 + more * 5), every: 1.05 / party ** 0.7, kinds };
+        const late = Math.floor(work / STORY.stage), { most, every, max } = HORDE.repair;
+        return { most: Math.min(max, most + late * 2 + more * 3), every: every / faster, kinds: late === 1 ? ['walker', 'walker', 'runner', 'bloater'] : ['walker', 'walker', 'walker', 'runner'] };
       }
       default: return null;
     }
@@ -346,11 +385,8 @@ export class Story {
     this.#spawnT -= dt;
     if (!plan || this.#spawnT > 0 || this.#company() || horde.aliveCount >= plan.most) return;
     this.#spawnT = plan.every;
-    const at = waves.findSpawn(), brute = this.state.phase === 'repair' && this.state.work > STORY.stage * 2 + 1 && !this.#brute;
-    if (!at) return;
-    if (brute) this.#brute = true;
-    const type = brute ? 'brute' : plan.kinds[Math.floor(Math.random() * plan.kinds.length)];
-    horde.spawn(type, at.x, at.z, TYPES[type].boss ? waves.bossScale : waves.hpScale);
+    const at = waves.findSpawn();
+    if (at) horde.spawn(plan.kinds[Math.floor(Math.random() * plan.kinds.length)], at.x, at.z, waves.hpScale);
   }
 
   #walk(dt: number) {
@@ -385,7 +421,7 @@ export class Story {
     const { state, host, man, fog, rain } = this, now = host.clock, age = now - state.since, before = rain.event;
     if (onMission(state)) fog.last = rain.last = now; // the weather belongs to the mission
     man.safe -= dt;
-    const was = state.man.down;
+    const was = state.man;
     this.#walk(dt);
     const near = host.players.filter((p) => p.alive).sort((a, b) => a.pos.distanceTo(man.pos) - b.pos.distanceTo(man.pos))[0];
     const to = state.phase === 'look' || state.phase === 'repair' ? GENERATOR_AT : near?.pos;
@@ -396,16 +432,17 @@ export class Story {
       case 'strike': if (age > STORY.strike) this.#enter('call'); break;
       case 'call': this.#quiet(dt, this.#company()); break;
       case 'talk': if (age > STORY.talk) { this.#send(WORKPLACE); this.#enter('walk'); } break;
-      case 'walk': if (this.#quiet(dt, this.#company()) && !man.goal) this.#enter('look'); break;
+      case 'walk': if (this.#quiet(dt, this.#company()) && !man.goal && man.alive) this.#enter('look'); break;
       case 'look': if (age > STORY.look) { this.#hide(); host.onWaveCleared(0); this.#hintT = STORY.hint; this.#enter('search'); } break;
       case 'search': {
         this.#carry();
         this.#hintT -= dt;
-        const flat = [...this.hidden].find(([, what]) => what === 'fuse')?.[0];
-        if (flat === undefined || this.#hintT > 0) break;
-        const storey = storeyOf(flatOf(flat));
+        const spot = [...this.hidden].find(([, what]) => what === 'fuse')?.[0];
+        if (spot === undefined || this.#hintT > 0) break;
+        const flat = flatOf(spot), times = (state.hint?.times ?? 0) + 1;
         this.#hintT = STORY.hint;
-        if (!state.hint || state.hint.flat === undefined) { state.hint = state.hint ? { storey, flat: flatOf(flat) } : { storey }; this.dirty = true; }
+        state.hint = { times, storey: storeyOf(flat), ...(times > 1 && { flat }), ...(times > 2 && { spot }) };
+        this.dirty = true;
         break;
       }
       case 'repair': {
@@ -423,9 +460,11 @@ export class Story {
       }
       case 'outage': if (age > OUTAGE.lasts) this.#powerBack(); break;
     }
+    if (man.alive) this.#bled = 0;
+    else if (onMission(state) && (this.#bled += dt) >= STORY.bleed) this.#fail();
     this.#spawn(dt);
     this.#show();
-    if (was !== state.man.down) this.dirty = true;
+    if (was.down !== state.man.down || was.hp !== state.man.hp || was.left !== state.man.left) this.dirty = true;
     return rain.event !== before;
   }
 }

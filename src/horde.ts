@@ -96,7 +96,7 @@ const SHINE = /* glsl */`
   if (vGlow > 0.5) { totalEmissiveRadiance = vColor.rgb * state.y; diffuseColor.rgb *= 0.2; }
   totalEmissiveRadiance += vec3(0.7, 0.22, 0.16) * state.x;
 `;
-/** All that the plain look needs of the above: eyes that shine, and the flash of being hit. */
+/** All that the plain look needs of the above: what glows, and the flash of being hit. */
 const PLAIN = /* glsl */`
   if (vGlow > 0.5) { totalEmissiveRadiance = vColor.rgb; diffuseColor.rgb = vec3(0.0); }
   totalEmissiveRadiance += vec3(0.7, 0.22, 0.16) * ofZombie(${STATE}, vRow).x;
@@ -149,7 +149,7 @@ function shapeOf(type: ZombieType, variant: number, rough: boolean) {
     if (still || b === 'rock') add(g, b); else for (const p of pieces(g)) add(p, b, mover(b, middle(p)));
   }
   if (!bull && !still) add(plainly(box(big ? 0.2 : 0.15, 0.07, 0.17, '#260b09', { p: [0, big ? 0 : 0.02, big ? 0.07 : 0.045] })), 'head'); // the inside of the mouth
-  if (eyes) for (const side of [-1, 1]) add(painted(new THREE.BoxGeometry(eyes.s, eyes.s, 0.03).translate(side * eyes.x, eyes.y, eyes.z), eyes.color), 'head', 'head', GLOWS);
+  if (eyes) for (const side of [-1, 1]) add(painted(new THREE.BoxGeometry(eyes.s, eyes.s, 0.03).translate(side * eyes.x, eyes.y, eyes.z), eyes.color), 'head');
   if (geo.glow) for (const p of pieces(geo.glow)) { const { y, z } = middle(p); add(p, 'torso', y < 0.7 && z > 0 ? 'belly' : 'chest', GLOWS); }
   return mergeVertices(merge(parts), 1e-5); // corners shared by two triangles are worked out once
 }

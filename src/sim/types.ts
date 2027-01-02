@@ -37,7 +37,7 @@ export const TYPES: Record<ZombieType, ZombieDef> = {
   // A boss. Throws rocks from range, and a punch that sends people flying.
   brute: { name: 'Brutamontes', plural: 'Brutamontes', hp: 3000, speed: [3.4, 3.8], scale: 1.45, bodyR: 0.5, headR: 0.2, radius: 0.95, score: 2000, headMult: 1.5, arms: 0.5, weight: 30, boss: true },
   // A boss three times the size of a bull. Charges, stomps, and brings buildings down on those who hide in them.
-  bull: { name: 'Touro', plural: 'Touros', hp: 2700, speed: [6.3, 6.7], scale: 3, bodyR: 0.23, headR: 0.15, radius: 1.5, score: 2500, headMult: 1.5, arms: 0.55, weight: 60, boss: true },
+  bull: { name: 'Touro', plural: 'Touros', hp: 3500, speed: [7.25, 7.7], scale: 3, bodyR: 0.23, headR: 0.15, radius: 1.5, score: 2500, headMult: 1.5, arms: 0.55, weight: 60, boss: true },
 };
 // Sent as 3 bits (types) and 5 bits (states), see protocol.ts.
 export const TYPE_NAMES = Object.keys(TYPES) as ZombieType[];

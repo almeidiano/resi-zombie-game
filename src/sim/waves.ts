@@ -3,8 +3,8 @@ import type { Host } from './host.ts';
 import { TYPES, type ZombieType } from './types.ts';
 
 const BREAK = 12; // seconds between waves
-const BOSS_EVERY = 4;
-const WITH_HORDE = 1; // this many boss waves bring half a horde as well; on later ones the bosses come alone
+/** The only waves with a boss. Half the usual horde comes along. */
+const BOSS_WAVES: Partial<Record<number, ZombieType[]>> = { 5: ['brute'], 8: ['bull'] };
 const _a = new THREE.Vector3();
 
 export interface WaveStatus {
@@ -38,23 +38,17 @@ export class Waves implements WaveStatus {
 
   get remaining() { return this.phase === 'fight' ? this.queue.length + this.host.horde.aliveCount : 0; }
 
-  /** A Brute on the first boss wave, and one Brute and one Bull on every later one. */
-  static bosses(n: number): ZombieType[] {
-    const nth = n / BOSS_EVERY;
-    if (nth < 1 || !Number.isInteger(nth)) return [];
-    return nth === 1 ? ['brute'] : ['brute', 'bull'];
-  }
+  static bosses(n: number): ZombieType[] { return [...(BOSS_WAVES[n] ?? [])]; }
 
   /** @param crowd how much bigger the wave gets for the number of players */
   static roster(n: number, crowd = 1): ZombieType[] {
     const bosses = Waves.bosses(n);
     const many = (type: ZombieType, count: number) => Array<ZombieType>(count).fill(type);
-    if (n > BOSS_EVERY * WITH_HORDE && bosses.length) return bosses;
     const share = bosses.length ? crowd / 2 : crowd;
     const total = Math.round((6 + n * 3.2 + n ** 1.35 * 0.4) * share);
     const bloaters = n < 3 ? 0 : Math.round((Math.floor((n - 1) / 2) + (n % 5 === 0 ? 2 : 0)) * share * 2 / 3);
     const runners = n < 2 ? 0 : Math.round(total * Math.min(0.225, 0.07 + n * 0.0175));
-    const flyers = n < 5 ? 0 : Math.round(Math.min(1 + Math.floor((n - 4) / 2) / 2, 4) * crowd);
+    const flyers = n < 6 ? 0 : Math.round(Math.min(1 + Math.floor((n - 4) / 2) / 2, 4) * crowd);
     const list = [...many('bloater', bloaters), ...many('runner', runners), ...many('flyer', flyers)];
     while (list.length < total) list.push('walker');
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[list[i], list[j]] = [list[j], list[i]]; }

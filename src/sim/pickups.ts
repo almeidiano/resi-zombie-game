@@ -54,6 +54,7 @@ export class Pickups {
 
   /** @param y indoors, a height on the storey that is meant */
   drop(kind: PickupKind, x: number, z: number, y?: number, stays?: boolean) {
+    if (kind === 'battery' && this.host.story.state.phase === 'failed' && Math.random() < 0.5) return; // without Diógenes there are half as many
     const p: Drop = { id: ++this.nextId, kind, x, y: this.host.world.nav.heightAt(x, z, y), z, t: 0, stays };
     this.list.push(p);
     this.host.emit({ e: 'drop', id: p.id, k: kind, p: xyz(p), ...(stays && { s: 1 }) });

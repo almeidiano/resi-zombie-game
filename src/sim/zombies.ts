@@ -184,6 +184,8 @@ class Zombie implements ZombieState {
     if (this.state === 'vault') { this.vault(dt, slowest); return true; }
     if (this.wall && this.state === 'chase') { this.scale(dt, slowest); return true; }
 
+    if (this.type === 'bull' && this.state !== 'spawn' && this.state !== 'charge') this.trample(); // a charge takes them on its horns
+
     move.set(0, 0, 0);
     switch (this.state) {
       case 'spawn':
@@ -458,6 +460,18 @@ class Zombie implements ZombieState {
     return true;
   }
 
+  /** Right under it is no place to hide from its blows. */
+  trample() {
+    const { host, nav } = this, { back, front, half, high, damage, every, knock } = BULL.under, fwd = this.ahead(step), { trod } = host.horde;
+    for (const p of host.players) {
+      const dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, dy = p.pos.y - this.pos.y, along = dx * fwd.x + dz * fwd.z;
+      if (!p.alive || p.held >= 0 || along < -back || along > front || Math.abs(dx * fwd.z - dz * fwd.x) > half || dy < -1.5 || dy > high || nav.buildingAt(p.pos) >= 0 || host.time < (trod.get(p) ?? 0)) continue;
+      trod.set(p, host.time + every);
+      host.emit({ e: 'punch', p: xyz(p.pos) });
+      p.damage(damage, this.pos, knock);
+    }
+  }
+
   /** Runs straight on, over whoever is in the way, and takes them along on its horns until it stops. */
   charge(dt: number, toPlayer: number) {
     const { nav } = this, { speed, turn: bend, half, far, damage } = BULL.charge;
@@ -727,6 +741,7 @@ export class Horde {
   nextId = Math.floor(Math.random() * 60000);
   fieldT = 0;            // seconds until the way of the bulls is worked out anew
   steady = new WeakMap<HostPlayer, number>(); // until when a player cannot be dazed
+  trod = new WeakMap<HostPlayer, number>();   // until when a player under a bull is not kicked again
   frozen = false;        // see freeze()
 
   constructor(host: Host) { this.host = host; }
@@ -798,5 +813,5 @@ export class Horde {
   /** Takes one away, without a trace. */
   dismiss(z: Zombie) { this.list = this.list.filter((o) => o !== z); this.byId.delete(z.id); }
 
-  clear() { this.list = []; this.byId.clear(); this.steady = new WeakMap(); this.frozen = false; }
+  clear() { this.list = []; this.byId.clear(); this.steady = new WeakMap(); this.trod = new WeakMap(); this.frozen = false; }
 }

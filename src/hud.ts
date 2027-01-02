@@ -75,7 +75,12 @@ export class Hud {
     this.timers[el.id] = setTimeout(() => el.classList.remove(cls), ms);
   }
 
-  banner(title: string, note = '') { this.el.bannerTitle.textContent = title; this.el.bannerNote.textContent = note; this.#flash(this.el.banner, 'on', 3400); }
+  /** @param bad in big red letters, and for longer */
+  banner(title: string, note = '', bad = false) {
+    this.el.bannerTitle.textContent = title; this.el.bannerNote.textContent = note;
+    this.el.banner.classList.toggle('bad', bad);
+    this.#flash(this.el.banner, 'on', bad ? 6000 : 3400);
+  }
   toast(msg: string) { this.el.toast.textContent = msg; this.#flash(this.el.toast, 'on', 1700); }
   warn(msg: string) { this.#text('warn', msg); }
   hitmarker(head: boolean, kill: boolean) {

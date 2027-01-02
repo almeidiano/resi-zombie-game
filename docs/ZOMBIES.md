@@ -12,9 +12,9 @@ The names in the code differ from the ones players see.
 | `walker` | Walker | 1 | `claw` up close | Keep moving |
 | `runner` | Leaper | 2 | `crouch`, then `leap`; `scratch` up close | Step aside as it jumps, not while it crouches |
 | `bloater` | Bloater | 3 | `vomit` acid that leaves a puddle; `slam` up close | Leave the acid, jump the slam |
-| `flyer` | Harpy | 5 | `poise` with a shriek, then `swoop` | Step aside just after the dive starts |
-| `brute` | Brute | 4, then every 4th | `throw` a rock; `punch` or `smash` that launches people; `taunt` from afar hurts nobody | Sidestep the rock, sprint away from the punch |
-| `bull` | Bull | 8, then every 4th | `brace`, then `charge`; `stomp` up close | Sidestep the charge, get away or jump as it rears up, stay out of the buildings |
+| `flyer` | Harpy | 6 | `poise` with a shriek, then `swoop` | Step aside just after the dive starts |
+| `brute` | Brute | 5 only | `throw` a rock; `punch` or `smash` that launches people; `taunt` from afar hurts nobody | Sidestep the rock, sprint away from the punch |
+| `bull` | Bull | 8 only | `brace`, then `charge`; `stomp` up close | Sidestep the charge, get away or jump as it rears up, do not stand under it, stay out of the buildings |
 
 - **Attacks announce themselves.** Each has a wind-up, because that is what makes it fair. Keep one in new attacks.
 - **Leaper, Harpy and Bloater aim ahead** of a moving player, and so do rocks. Changing direction beats
@@ -33,8 +33,11 @@ A boss as large as three bulls. P in `npm run sandbox` calls one. Its numbers ar
 - **Charge:** from about ten metres it paws the ground (`brace`), then runs in an almost straight line. Whoever it
   catches is on its horns (`HostPlayer.held`) until it stops, and thrown off there. It stops at anything it cannot climb.
 - **Stomp:** a tremor around its front hooves that hurts and dazes (`HostPlayer.daze`). Like the Bloater's slam it does
-  nothing to someone in the air, and it does not reach into buildings. After a daze there is a rest (`Horde.daze`): several
+  nothing to someone in the air, and it does not reach into buildings. The page throws up pieces of the ground, cracks
+  it and raises dust (`Effects.slam`, `dustCloud`). After a daze there is a rest (`Horde.daze`): several
   Bulls would otherwise take turns until their victim is dead.
+- **Trampling:** right under it (`BULL.under`, `Zombie.trample`) the hooves hurt and throw out whoever is there, in the
+  air or not, so that it is no place to hide from its other attacks. A charge is left out: it takes people on its horns.
 - **Cowardice is death:** it is too large for the doors. While its target is in a building it goes to the nearest wall
   and charges at that instead (`siege`). Every hit hurts everyone inside, on all storeys, and it does not stop before
   they are out or dead. A test does this with the buildings that are hardest to get at.
@@ -104,15 +107,16 @@ Zombies and players that die turn into ragdolls (`src/ragdoll.ts`), moved by the
 
 ### Boss waves
 
-Every `BOSS_EVERY` waves, `Waves.bosses(n)` says which bosses come:
+`BOSS_WAVES` names the only waves with a boss, and `Waves.bosses(n)` says which come:
 
-| Wave | Bosses | Besides them |
+| Wave | Boss | Besides it |
 | --- | --- | --- |
-| 4 | 1 Brute | about half the usual horde |
-| 8 and every 4th | 1 Brute, 1 Bull | nothing |
+| 5 | 1 Brute | about half the usual horde |
+| 8 | 1 Bull | about half the usual horde |
 
-- `WITH_HORDE` is how many boss waves bring half a horde.
-- Nothing else drops ammo then, so a boss scatters some with every quarter of health it loses, more when
+The mission [Apagão](BLACKOUT.md) takes the place of wave 4. From wave 9 on there are only normal waves.
+
+- A boss scatters ammo, some with every quarter of health it loses, more when
   it has more health. When this was set, that came to about 2.5 times the ammo needed to kill it with all
   the guns, and 1.7 times with only the pistol. A test covers the pistol. Check
   that it still holds after changing its health, weapon damage or `SUPPLIES`.
