@@ -43,6 +43,19 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 - Windows and gates are no longer black from far away: one sees the rooms of the flats that can be entered, with their colours, doors and furniture, and the halls with their stairs. This goes for all graphics, very low included.
 - The windows of the locked flats stay dark or have their curtains drawn, so one can tell from outside which flats can be entered.
+- The waves have a new order: walkers, then Leapers in the second, Bloaters in the third, the mission Apagão as the fourth, the Brute in the fifth, Harpies from the sixth, a normal seventh, and the Bull in the eighth. Both bosses bring half a horde.
+- The Bull has more health, runs faster and charges much faster.
+- The tremor of the Bull's stomp reaches twice as far, and throws up pieces of the ground, dust and cracks.
+- Standing under the Bull is no longer safe: its hooves kick you out, even if you jump.
+- The eyes of zombies no longer glow: at night they are hard to see without the flashlight.
+- There are no more bosses after the eighth wave.
+- The mission Apagão comes right after the third wave is over, whatever the time of day: the evening falls and the storm comes during that wave.
+- The mission has far fewer zombies, and no longer Harpies or a Brute.
+- Diógenes has much less health. He writhes and cries out when hurt.
+- When he falls, you have 30 seconds to help him up. Otherwise he dies and the mission fails: the lights never come back, and half as many batteries turn up.
+- While a fuse is not found, he remembers more about it every minute: the storey, then the flat, then where in it.
+- When the mission succeeds, he thanks you and leaves you one more weapon, or ammunition if you have them all.
+- What he says no longer runs together: there is a pause between one line and the next.
 
 ## 0.39.0
 

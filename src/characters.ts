@@ -29,7 +29,7 @@ function walkerParts(v: number): Parts {
   const shirt = pick(['#3f5f86', '#9a8f7a', '#7c3b3b', '#4a6b4c'], v), pants = pick(['#2f3646', '#4b4034', '#35383b'], v);
   return {
     dims: { hip: 0.9, thigh: 0.45, torso: 0.62, shoulder: 0.27, legX: 0.12, arm: 0.33 },
-    eyes: { color: '#ffe26a', x: 0.065, y: 0.17, z: 0.142, s: 0.034 },
+    eyes: { color: '#5c5126', x: 0.065, y: 0.17, z: 0.142, s: 0.034 },
     torso: [
       box(0.42, 0.34, 0.25, shirt, { p: [0, 0.42, 0], tx: 1.12 }),
       box(0.37, 0.27, 0.22, shirt, { p: [0, 0.13, 0] }),
@@ -70,7 +70,7 @@ function runnerParts(v: number): Parts {
   for (let i = 0; i < 5; i++) spine.push(cone(0.035, 0.12, bone, { p: [0, 0.08 + i * 0.12, -0.13], r: [-1.9, 0, 0] }));
   return {
     dims: { hip: 0.88, thigh: 0.46, torso: 0.62, shoulder: 0.2, legX: 0.1, arm: 0.4 },
-    eyes: { color: '#ff5a1f', x: 0.055, y: 0.16, z: 0.15, s: 0.04 },
+    eyes: { color: '#5e2412', x: 0.055, y: 0.16, z: 0.15, s: 0.04 },
     torso: [
       box(0.27, 0.34, 0.18, raw, { p: [0, 0.4, 0], tx: 1.2 }), box(0.17, 0.26, 0.13, skin, { p: [0, 0.12, 0] }),
       box(0.36, 0.09, 0.17, skin, { p: [0, 0.56, -0.01] }), box(0.09, 0.14, 0.1, skin, { p: [0, 0.64, 0.02], r: [0.4, 0, 0] }),
@@ -100,7 +100,7 @@ function bloaterParts(v: number): Parts {
   const vest = '#c96a1e', pants = '#33302f', goo = '#b7f23c';
   return {
     dims: { hip: 0.86, thigh: 0.42, torso: 0.95, shoulder: 0.52, legX: 0.24, arm: 0.46 },
-    eyes: { color: '#c8ff3d', x: 0.07, y: 0.14, z: 0.15, s: 0.036 },
+    eyes: { color: '#485a1c', x: 0.07, y: 0.14, z: 0.15, s: 0.036 },
     glow: [
       ball(0.1, goo, { p: [0.2, 0.52, 0.5], detail: 0 }), ball(0.075, goo, { p: [-0.24, 0.36, 0.49], detail: 0 }),
       ball(0.06, goo, { p: [-0.05, 0.65, 0.5], detail: 0 }), ball(0.09, goo, { p: [-0.4, 0.8, 0.12], detail: 0 }),
@@ -145,7 +145,7 @@ function flyerParts(v: number): Parts {
   ];
   return {
     dims: { hip: 0.86, thigh: 0.36, torso: 0.56, shoulder: 0.17, legX: 0.09, arm: 0.55 },
-    eyes: { color: '#e79bff', x: 0.06, y: 0.16, z: 0.15, s: 0.045 },
+    eyes: { color: '#53385c', x: 0.06, y: 0.16, z: 0.15, s: 0.045 },
     torso: [
       box(0.27, 0.32, 0.19, raw, { p: [0, 0.36, 0], tx: 1.25 }), box(0.16, 0.24, 0.13, skin, { p: [0, 0.1, 0] }),
       box(0.38, 0.1, 0.18, skin, { p: [0, 0.5, -0.01] }), box(0.09, 0.14, 0.1, skin, { p: [0, 0.58, 0.02], r: [0.4, 0, 0] }),
@@ -184,7 +184,7 @@ function bruteParts(v: number): Parts {
   ];
   return {
     dims: { hip: 0.78, thigh: 0.36, torso: 0.82, shoulder: 0.58, legX: 0.2, arm: 0.56 },
-    eyes: { color: '#ff3b1f', x: 0.06, y: 0.13, z: 0.145, s: 0.036 },
+    eyes: { color: '#591a10', x: 0.06, y: 0.13, z: 0.145, s: 0.036 },
     torso: [
       box(0.56, 0.4, 0.42, skin, { p: [0, 0.16, 0], tx: 1.3 }), box(0.98, 0.42, 0.56, skin, { p: [0, 0.56, 0], tx: 0.9 }),
       ball(0.27, skin, { p: [0.24, 0.55, 0.22], s: [1.05, 0.85, 0.6] }), ball(0.27, skin, { p: [-0.24, 0.55, 0.22], s: [1.05, 0.85, 0.6] }),
@@ -226,7 +226,7 @@ function bullParts(v: number): Parts {
       hip: 1.05, thigh: 0.5, torso: 1.2, shoulder: 0.17, legX: 0.15, arm: 0.5, folds: { fore: [0, 2.2], shin: [-1.6, 0.4] },
       joints: { hips: [0, 1.05, -0.55], arm: [0.17, -0.04, 1.1], fore: [0, -0.5, 0], leg: [0.15, -0.02, 0], shin: [0, -0.5, -0.12], neck: [0, 0.14, 1.3], head: [0, 0, 0.8], limb: [0.04, 0.3, 0.98], claw: [0, 0.52, 0], tail: [0, 0.16, -0.27] },
     },
-    eyes: { color: '#ff4a1f', x: 0.075, y: -0.33, z: 0.155, s: 0.03 },
+    eyes: { color: '#5a1e10', x: 0.075, y: -0.33, z: 0.155, s: 0.03 },
     torso: [
       hull([[0.02, -0.26, 0.1, 0.14], [0.05, -0.1, 0.19, 0.24], [0.1, 0.1, 0.19, 0.2], [0.15, 0.28, 0.13, 0.14], [0.17, 0.42, 0.09, 0.1]], skin),
       hull([[0.19, 0.3, 0.1, 0.1], [0.2, 0.75, 0.11, 0.11]], pale), // all that holds the two halves together
@@ -314,6 +314,13 @@ const BUILDERS: Record<RigKind, (v: number) => Parts> = { walker: walkerParts, r
 export const VARIANTS: Record<RigKind, number> = { walker: 12, runner: 3, bloater: 2, flyer: 3, brute: 2, bull: 2, survivor: JACKETS.length };
 const cache = new Map<string, Template>();
 const eyeGeo = new THREE.BoxGeometry(1, 1, 1);
+/** Eyes do not glow: in the dark only a light finds a zombie. */
+const eyeMats = new Map<string, THREE.MeshLambertMaterial>();
+const eyeMat = (color: string) => {
+  let m = eyeMats.get(color);
+  if (!m) eyeMats.set(color, (m = new THREE.MeshLambertMaterial({ color })));
+  return m;
+};
 const glowMats = new Map<string, THREE.MeshBasicMaterial>();
 const glowMat = (color: string) => {
   let m = glowMats.get(color);
@@ -409,7 +416,7 @@ export class Rig {
     if (geo.claw && this.limb) this.claw = joint(geo.claw, this.limb, 'claw', 1, [0, 0, 0]);
     if (geo.tail) this.tail = joint(geo.tail, this.hips, 'tail', 1, [0, 0, 0]);
     if (eyes && !bare) for (const s of [-1, 1]) {
-      const e = new THREE.Mesh(eyeGeo, glowMat(eyes.color));
+      const e = new THREE.Mesh(eyeGeo, eyeMat(eyes.color));
       e.scale.set(eyes.s, eyes.s, 0.03);
       e.position.set(s * eyes.x, eyes.y, eyes.z);
       this.head.add(e);

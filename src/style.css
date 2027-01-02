@@ -1277,6 +1277,18 @@ h3 {
   font-size: 20px;
 }
 
+#banner.bad {
+  color: #ff2b1d;
+}
+
+#banner.bad strong {
+  font-size: clamp(56px, 9vw, 128px);
+}
+
+#banner.bad.on {
+  animation-duration: 6s;
+}
+
 @keyframes banner {
   0% {
     opacity: 0;

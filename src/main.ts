@@ -663,7 +663,7 @@ export class Game implements Host, LiveView {
       if (!this.roaming) {
         this.waves.update(dt);
         this.pickups.spread(dt);
-        if (this.blackoutOnly && !this.story.state.held) this.story.hasten();
+        if (this.blackoutOnly && !this.waves.n) this.story.hasten();
         this.story.update(dt);
         this.lightning.update(dt);
       }
