@@ -26,7 +26,7 @@ chunk.fog_fragment = /* glsl */`
 
 const MOTES = 420, PUFFS = 150;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), UP = new THREE.Vector3(0, -1, 0);
-interface Puff { p: THREE.Vector3; v: THREE.Vector3; t: number; life: number; size: number; grow: number; dark: number; thick: number; seed: number }
+interface Puff { p: THREE.Vector3; v: THREE.Vector3; t: number; life: number; size: number; grow: number; dark: number; thick: number; drag: number; seed: number }
 
 export class Air {
   /** All of it. Out of the scene it costs nothing. */
@@ -37,7 +37,7 @@ export class Air {
   #motes: THREE.Points;
   #puffs: THREE.InstancedMesh;
   #info = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4);
-  #pool: Puff[] = Array.from({ length: PUFFS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), t: 1, life: 1, size: 0, grow: 0, dark: 0, thick: 0, seed: Math.random() * 40 }));
+  #pool: Puff[] = Array.from({ length: PUFFS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), t: 1, life: 1, size: 0, grow: 0, dark: 0, thick: 0, drag: 0, seed: Math.random() * 40 }));
   #next = 0;
   #wait = 0;
   #sparkIn = 2;
@@ -140,14 +140,15 @@ export class Air {
   /** From 0, fast, to 2. */
   set quality(level: number) { this.#motes.geometry.setDrawRange(0, [0, 200, MOTES][level]); }
 
-  /** @param dark from 0, steam, to 1, soot @param thick how much it hides */
-  puff(at: Point, { up = 0.7, size = 0.35, grow = 0.9, life = 3, dark = 0.5, thick = 0.35, spread = 0.15 } = {}) {
+  /** @param dark from 0, steam, to 1, soot @param thick how much it hides @param out blown along the ground that fast, and soon stopped by the air */
+  puff(at: Point, { up = 0.7, size = 0.35, grow = 0.9, life = 3, dark = 0.5, thick = 0.35, spread = 0.15, out = undefined as [x: number, z: number] | undefined } = {}) {
     if (!this.group.parent) return;
     const f = this.#pool[this.#next];
     this.#next = (this.#next + 1) % PUFFS;
     f.p.set(at.x + (Math.random() - 0.5) * spread, at.y, at.z + (Math.random() - 0.5) * spread);
     f.v.set((Math.random() - 0.5) * 0.3 + 0.12, up * (0.7 + Math.random() * 0.6), (Math.random() - 0.5) * 0.3);
-    Object.assign(f, { t: 0, life: life * (0.7 + Math.random() * 0.6), size: size * (0.7 + Math.random() * 0.6), grow, dark, thick });
+    if (out) { f.v.x = out[0]; f.v.z = out[1]; }
+    Object.assign(f, { drag: out ? 2.2 : 0, t: 0, life: life * (0.7 + Math.random() * 0.6), size: size * (0.7 + Math.random() * 0.6), grow, dark, thick });
   }
 
   /** @param light how bright the surroundings are @param tall height of the picture in pixels */
@@ -178,7 +179,7 @@ export class Air {
       if (s) fx.burst(s.pos, { n: 9, color: '#cfe4ff', shine: 7, speed: 2.4, size: 0.014, life: 0.7, gravity: 9 });
     }
     this.#pool.forEach((f, i) => {
-      if (f.t < 1) { f.t += dt / f.life; f.p.addScaledVector(f.v, dt); f.v.y *= Math.exp(-dt * 0.3); f.size += f.grow * dt * 0.5; }
+      if (f.t < 1) { f.t += dt / f.life; f.p.addScaledVector(f.v, dt); f.v.y *= Math.exp(-dt * 0.3); if (f.drag) { const k = Math.exp(-dt * f.drag); f.v.x *= k; f.v.z *= k; } f.size += f.grow * dt * 0.5; }
       this.#puffs.setMatrixAt(i, _m.makeScale(f.t < 1 ? f.size : 0, 1, 1).setPosition(f.p));
       this.#info.setXYZW(i, Math.min(1, f.t), f.dark, f.thick, f.seed);
     });

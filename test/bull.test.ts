@@ -91,6 +91,20 @@ test('a stomp hurts and dazes everyone close by, unless they are in the air', ()
   }
 });
 
+test('right under it the hooves hurt even whoever jumps, and throw them out', () => {
+  const { under } = BULL;
+  for (const [along, aside, up, hit] of [[0, 0, 0, true], [0, 0, 1.2, true], [-under.back + 0.2, 0, 1, true], [0, under.half + 0.3, 0, false], [-under.back - 0.3, 0, 0, false]] as const) {
+    const { room, player, bull, all } = setup(12);
+    until(room, () => bull.state === 'chase', 3);
+    const x = Math.sin(bull.yaw), z = Math.cos(bull.yaw);
+    put(player, [bull.pos.x + x * along + z * aside, bull.pos.y + up, bull.pos.z + z * along - x * aside]);
+    player.onGround = !up;
+    room.tick();
+    assert.equal(player.hp, 100 - (hit ? under.damage : 0), `${along} m along, ${aside} m aside, ${up} m up`);
+    assert.equal(all('hurt').some((m) => m.knock === under.knock), hit, 'and out they go');
+  }
+});
+
 test('several bulls cannot keep someone dazed for ever', () => {
   const { room, player, bull, all } = setup(3), { daze, rest } = BULL.stomp, times: number[] = [], home = bull.pos.clone();
   for (const [x, z] of [[4, 3], [-4, 3], [0, 6]]) room.horde.spawn('bull', home.x + x, home.z + z, 1);

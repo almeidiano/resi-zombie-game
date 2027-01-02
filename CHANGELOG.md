@@ -7,6 +7,25 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.45.0
+
+- The barred gate at the entrance of every building can be shut and opened. It keeps the horde out for a long time: one can see and shoot through it, but nobody strikes through it.
+- The stronger a zombie, the faster it breaks the gate down: a Bloater most of the ordinary ones, a Harpy least. A broken gate hangs bent and can no longer be shut, with a crash of metal.
+- The Bull has a new head, and it still hangs upside down from its neck: a rotting skull of bare bone with empty sockets, a webbed jaw with rows of yellow teeth and fangs, torn hide and great cracked horns.
+- The waves have a new order: walkers, then Leapers in the second, Bloaters in the third, the mission Apagão as the fourth, the Brute in the fifth, Harpies from the sixth, a normal seventh, and the Bull in the eighth. Both bosses bring half a horde.
+- The Bull has more health, runs faster and charges much faster.
+- The tremor of the Bull's stomp reaches twice as far, and throws up pieces of the ground, dust and cracks.
+- Standing under the Bull is no longer safe: its hooves kick you out, even if you jump.
+- The eyes of zombies no longer glow: at night they are hard to see without the flashlight.
+- There are no more bosses after the eighth wave.
+- The mission Apagão comes right after the third wave is over, whatever the time of day: the evening falls and the storm comes during that wave.
+- The mission has far fewer zombies, and no longer Harpies or a Brute.
+- Diógenes has much less health. He writhes and cries out when hurt.
+- When he falls, you have 30 seconds to help him up. Otherwise he dies and the mission fails: the lights never come back, and half as many batteries turn up.
+- While a fuse is not found, he remembers more about it every minute: the storey, then the flat, then where in it.
+- When the mission succeeds, he thanks you and leaves you one more weapon, or ammunition if you have them all.
+- What he says no longer runs together: there is a pause between one line and the next.
+
 ## 0.44.0
 
 - The condo is complete: the blocks A, B and C stand on the hill behind the terrace. Their halls, flats and roofs can be entered like those of all others.

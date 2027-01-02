@@ -595,6 +595,31 @@ export class Audio {
     this.#hiss(o, { t: 0.03, dur: 0.1, type: 'bandpass', from: 1500 * k, to: 1100, q: 7, vol: 0.2 + 0.3 * harm }); // hinges
     if (harm > 0.5) this.#hiss(o, { t: 0.01, dur: 0.05, type: 'bandpass', from: 2600 * k, to: 900, q: 2, vol: 0.6 * harm });
   }
+  /** Struck steel: partials that are not in tune with each other, which ring on. */
+  #metal(out: AudioNode, t: number, hz: number, dur: number, vol: number) {
+    for (const [n, v] of [[1, 1], [2.76, 0.6], [5.4, 0.35], [8.9, 0.2]]) this.#tone(out, { t, dur: dur / Math.sqrt(n), type: 'triangle', from: hz * n, to: hz * n * 0.985, vol: vol * v });
+    this.#hiss(out, { t, dur: 0.05, type: 'bandpass', from: 3200, to: 1800, q: 2, vol });
+  }
+  /** The gate of an entrance: it squeals open, clangs shut, or is wrenched off its lock. */
+  gate(what: 'shut' | 'open' | 'broken', pos: Spot) {
+    if (!this.#ready(`gate ${what}`, 0.08)) return;
+    const k = 0.9 + Math.random() * 0.2, broken = what === 'broken', o = this.#out(pos, broken ? 0.6 : 0.32, broken ? 45 : 20);
+    if (broken) {
+      for (let i = 0; i < 5; i++) this.#metal(o, i * 0.07 + Math.random() * 0.04, (190 + Math.random() * 260) * k, 1.1, 0.5);
+      this.#tone(o, { dur: 0.35, from: 130 * k, to: 35 });
+      this.#hiss(o, { dur: 0.5, type: 'bandpass', from: 2600, to: 500, q: 3, vol: 0.8 });
+      return;
+    }
+    this.#tone(o, { dur: 0.35, type: 'sawtooth', from: 620 * k, to: 880 * k, vol: 0.06, attack: 0.08 });
+    if (what === 'shut') this.#metal(o, 0.3, 240 * k, 0.7, 0.55);
+  }
+  /** Something beats on the gate. @param harm how near it is to giving way, from 0 to 1 */
+  clang(pos: Spot, harm: number) {
+    if (!this.#ready('clang', 0.09)) return;
+    const k = 0.85 + Math.random() * 0.3, o = this.#out(pos, 0.4, 35);
+    this.#metal(o, 0, (230 - 60 * harm) * k, 0.55, 0.5);
+    this.#tone(o, { dur: 0.12, from: 120 * k, to: 55, vol: 0.7 });
+  }
   /** Landing hard, harder the more it hurts. */
   fell(hurt: number) {
     if (!this.#ready('fell', 0.2)) return;

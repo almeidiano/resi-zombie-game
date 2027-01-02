@@ -1,3 +1,4 @@
+import { isGate } from './flats.ts';
 import * as THREE from 'three';
 import type { Collision } from './collision.ts';
 import { STEP, type NavGrid } from './nav.ts';
@@ -22,7 +23,7 @@ function walk(nav: NavGrid, home: number) {
   const { ground, cost, offsets, inner, owner, outdoors, joints, doors } = nav, seen = new Uint8Array(ground.length), cells = [home];
   seen[home] = 1;
   const visit = (from: number, to: number) => {
-    if (seen[to] || doors.has(to) || nav.onTop(to) || Math.abs(ground[to] - ground[from]) > STEP) return;
+    if (seen[to] || (doors.has(to) && !isGate(doors.get(to)!)) || nav.onTop(to) || Math.abs(ground[to] - ground[from]) > STEP) return;
     seen[to] = 1;
     cells.push(to);
   };

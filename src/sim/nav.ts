@@ -1,6 +1,6 @@
 import type { Box3, Vector3 } from 'three';
 import { SHELL, type House } from './building.ts';
-import { isInner } from './flats.ts';
+import { isGate, isInner } from './flats.ts';
 
 // Navigation grid derived from the raw triangles of the map, plus a flow field that
 // leads every zombie to the nearest player. One field serves any number of zombies.
@@ -153,7 +153,7 @@ export class NavGrid {
   /** Whether there is a reason to work out the ways inside a flat. */
   setLived(door: number, lived: boolean) { this.markDoor(door, EMPTY, !lived); }
   /** Shuts every door, with nobody behind it. */
-  shutDoors() { for (const [c, door] of this.doors) this.shut[c - this.outdoors] = isInner(door) ? SHUT : SHUT | EMPTY; this.goal = ''; }
+  shutDoors() { for (const [c, door] of this.doors) this.shut[c - this.outdoors] = isGate(door) ? 0 : isInner(door) ? SHUT : SHUT | EMPTY; this.goal = ''; }
   isShut(c: number) { return c >= this.outdoors && !!(this.shut[c - this.outdoors] & SHUT); }
   /** The number of the flat an indoor cell belongs to, its doorway included, or -1. */
   flatOf(c: number) { return c < this.outdoors ? -1 : this.houseOf(c).flat?.(...this.indoorPlace(c)) ?? -1; }

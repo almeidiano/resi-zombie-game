@@ -70,16 +70,16 @@ Zombies hurt as usual, but falls, rooftops and the flashlight cost nothing. "Rec
 | What lies around on the map: how much, how soon, how far | `SPREAD` in `src/sim/loot.ts`, the kinds in `#anyFind` in `src/sim/pickups.ts` |
 | Zombie health, speed, score | `TYPES` in `src/sim/types.ts` |
 | Zombie attacks | the `switch` in `Zombie.update`, `src/sim/zombies.ts` |
-| Boss waves: how often, which bosses, which bring a horde | `BOSS_EVERY`, `Waves.bosses` and `WITH_HORDE` in `src/sim/waves.ts` |
+| Boss waves: which waves and which bosses | `BOSS_WAVES` in `src/sim/waves.ts` |
 | Boss punch and rock | `'punch'` and `'throw'` in `src/sim/zombies.ts`, damage of the rock in `src/sim/rocks.ts` |
 | The Bull's charge, stomp, and how it brings a building down on people | `BULL` in `src/sim/bull.ts` |
 | Height and circling distance of the flying harpies | `HOVER` and `RING` in `src/sim/zombies.ts` |
 | Zombie and player looks | `src/characters.ts` |
 | Field of view before a player changes it, and how much aiming narrows it | `settings` in `src/main.ts`, `AIM_ZOOM` in `src/player.ts` |
 | How bodies fall: joints, gravity, how many at once | the constants and `LIMBS` in `src/ragdoll.ts`, `BLOW` in `src/zombies.ts` |
-| The mission Apagão: times, fuses, points, how rain and darkness come, how often the power fails later | `STORY`, `DUSK` and `OUTAGE` in `src/sim/story.ts` |
+| The mission Apagão: times, fuses, points, how rain and darkness come, how often the power fails later | `STORY`, `DUSK`, `HORDE`, `MAN` and `OUTAGE` in `src/sim/story.ts`; how long he waits between lines is `SPEECH` in `src/speech.ts` |
 | How high a player jumps, in metres | `JUMP` in `src/player.ts` |
-| The doors of the flats: how much they take, and what each zombie does to them | `DOORS` in `src/sim/doors.ts` |
+| The doors of the flats and the gates of the entrances: how much they take, and what each zombie does to them | `DOORS` in `src/sim/doors.ts` |
 | How many flats on each storey are not locked | `UNLOCKED` in `src/sim/doors.ts` |
 | Where the map ends, cars, plants, trees, poles | `BORDER`, `CARS`, `PLANTS`, `SHADES` and `LAND_POLES` in `src/sim/land.ts` |
 | How much each level of graphics shows, and how far | the table in `applyQuality`, `src/main.ts` |

@@ -29,11 +29,14 @@ export const doorOf = (building: number, flat: number) => building * FLATS + fla
 export const buildingOf = (door: number) => Math.floor(homeOf(door) / FLATS);
 
 /** The doors inside a flat, those of the bedrooms and of the bathroom, have numbers of their own from here on: higher than that of any front door. */
-export const INNER_FROM = 1000, INNER = 3, DOOR_NUMBERS = 2200;
+export const INNER_FROM = 1000, INNER = 3, GATE_FROM = 2200, DOOR_NUMBERS = 2232;
+/** The gate of a building's entrance is a door as well, with a number behind all others. */
+export const gateOf = (building: number) => GATE_FROM + building;
+export const isGate = (door: number) => door >= GATE_FROM;
 export const innerDoor = (door: number, n: number) => INNER_FROM + door * INNER + n;
-export const isInner = (door: number) => door >= INNER_FROM;
+export const isInner = (door: number) => door >= INNER_FROM && door < GATE_FROM;
 /** The flat a door belongs to, by the number of its front door. */
-export const homeOf = (door: number) => (isInner(door) ? Math.floor((door - INNER_FROM) / INNER) : door);
+export const homeOf = (door: number) => (isGate(door) ? (door - GATE_FROM) * FLATS : isInner(door) ? Math.floor((door - INNER_FROM) / INNER) : door);
 
 const PAIRS = [[0, 1], [2, 3], [0, 3], [1, 2], [0, 2], [1, 3]];
 const drawn = new Map<number, readonly number[]>();

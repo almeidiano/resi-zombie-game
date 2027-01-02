@@ -71,7 +71,7 @@ Change a number in `PLAN` or above it, and walls, stairs, collision, paths and m
   the repository either.
 - Which flats are locked differs from game to game: one to three on every storey are open (`UNLOCKED`), in the building of the mission always two, as the
   fuses are in three of the open ones. Locked doors have a grille in front. From inside every door can be opened. The door of the store room never opens. The
-  gate always stands open.
+  gate of the entrance is open when a game begins and can be shut; once beaten down it stays open.
 - Both bedrooms and the bathroom have doors, as in reality. The kitchen has none.
 - One can look out of the windows of a flat, and into them. While it rains, the rain is seen out there and never inside (`DRY` in `src/rain.ts`).
 - Nothing of the inside may come through the outside.
@@ -192,6 +192,9 @@ All doors have a barred gate in front. Floors and steps are dark grey granite wi
 - **Doors.** `Collision.doors` says how each one is, for walking, shots and looks alike. A shut one costs a zombie `BEATEN` on its way, so it goes around if that is
   shorter, and beats the door down if somebody is behind it. In a room the server sends the doors that are not shut. Front doors have the numbers of their flats,
   those inside begin at `INNER_FROM`; `homeOf` and `placeOf` work for both. An open leaf is in nobody's way.
+- **The gate** of each building is a door too, numbered from `GATE_FROM`, with three differences: it begins open, what is shot, seen and thrown passes between
+  its bars (so it is not in `doorOnWay`; `Collision.barred` stops blows, pounces and the Harpy), and it can be used from the street. `Gates` in `src/hall.ts`
+  draws the leaves of all of them; the open ones are not solid.
 - **Locks.** All flats are built, solid and walkable. A lock only keeps people from opening the door (`Collision.locked`): for everyone else it is a shut one, so that
   nobody is safe or stuck behind it. All locks of a game follow from one number (`Doors.lots`), which the server sends with the doors.
 - **Everything about a flat follows from its number:** `planOf` gives the rooms and the furniture, always the same ones, so that nothing has to be sent.

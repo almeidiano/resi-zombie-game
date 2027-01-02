@@ -3,11 +3,12 @@ import { $, TOUCH } from './dom.ts';
 import type { Glow } from './hall.ts';
 import type { Game } from './main.ts';
 import { makeSurvivor } from './survivor.ts';
+import { LINES, PAIN, SPEECH, Speech, THANKS } from './speech.ts';
 import { ball, box, madeOf, merge, pipe, sharedMaterial, tube } from './lowpoly.ts';
 import { GATE, SITES } from './sim/building.ts';
 import { COURT } from './sim/court.ts';
 import { doorFor, lockedFor } from './sim/doors.ts';
-import { FLAT_SITE, PER_STOREY, homeOf, innerDoor, isInner, numberOf, spotOf, type SpotKind } from './sim/flats.ts';
+import { FLAT_SITE, PER_STOREY, homeOf, innerDoor, isGate, isInner, numberOf, spotOf, type SpotKind } from './sim/flats.ts';
 import { GENERATOR_AT, SPOT_AT, STORY, carries, inGloom, offerFor, onMission, powered, watching, type Offer, type Phase, type StoryState } from './sim/story.ts';
 import { BOLT as STRIKE } from './sim/storm.ts';
 import { angleTo, clamp, type Point, type Triple } from './sim/util.ts';
@@ -17,17 +18,13 @@ import { angleTo, clamp, type Point, type Triple } from './sim/util.ts';
 
 const BLOCK = `Bloco ${SITES[FLAT_SITE].name}`;
 const COLORS = ['#d8362b', '#2f7fd6', '#e3b322'];
-/** What he says: how many seconds into a part of the mission, and what. The last line stays for a while. */
-const LINES: Partial<Record<Phase, [at: number, text: string][]>> = {
-  call: [[1.5, 'Alô, alguém na escuta? Aqui é o Diógenes, da portaria! Um raio acertou o gerador da quadra!'], [7.5, 'Vem até a entrada do residencial, que eu explico.']],
-  talk: [[0, 'Ainda bem que você veio! Viu o clarão? O raio caiu bem no gerador da quadra.'], [5, 'Sem luz, essas coisas ficam piores. Eu sei consertar, mas a minha perna está ruim.'], [10.5, 'Vou andando até lá, devagar. Não me deixe sozinho no caminho!'], [15, 'Se eu cair, me ajude a levantar. Vamos!']],
-  look: [[0, 'Deixa eu ver… Queimou tudo. Os três fusíveis já eram.'], [4, `Tem fusível guardado nos apartamentos do ${BLOCK}, mas escada eu não subo.`], [7.8, 'Procure nas gavetas, nos armários, até na geladeira. E cuidado com o que tem lá dentro!'], [11.8, 'Eu apago o lampião e fico escondido aqui do lado do gerador. Assim eles não me acham.']],
-};
-const TYPING = 28; // letters in a second
-const STAGES = ['É isso! Agora preciso de um minuto e meio. Segurem eles!', 'Estou quase na metade! Tem coisa voando e coisa inchada vindo aí!', 'Está tudo escuro! Alguma coisa grande está vindo!'];
+const STAGES = ['É isso! Agora preciso de um minuto e meio. Segurem eles!', 'Estou quase na metade! Tem coisa inchada vindo aí!', 'Está tudo escuro! Fiquem perto, já estou terminando!'];
+const DOWN = 'Ai! Caí! Alguém me levanta!', WAIT = 'Ei! Me espera! Sozinho eu não vou nesse escuro.';
+const HURT = 0.8; // seconds he writhes after a blow
 const NTH = ['térreo', 'primeiro andar', 'segundo andar', 'terceiro andar'];
 /** What E does, as the prompt says it. */
 const SEARCH: Record<SpotKind, string> = { rack: 'Abrir a gaveta do rack', shelf: 'Abrir a estante', drawers: 'Abrir a gaveta da cozinha', fridge: 'Abrir a geladeira', nightstand: 'Abrir o criado-mudo', wardrobe: 'Abrir o guarda-roupa', dresser: 'Abrir a cômoda', sink: 'Abrir o armário do banheiro', closet: 'Abrir o armário' };
+const PLACE: Record<SpotKind, string> = { rack: 'na gaveta do rack', shelf: 'na estante', drawers: 'na gaveta da cozinha', fridge: 'na geladeira', nightstand: 'no criado-mudo', wardrobe: 'no guarda-roupa', dresser: 'na cômoda', sink: 'no armário do banheiro', closet: 'no armário' };
 const describe = (o: Offer) => (o.do === 'talk' ? 'Falar com o Diógenes' : o.do === 'lift' ? 'Levantar o Diógenes' : o.do === 'give' ? 'Entregar o fusível' : o.do === 'restart' ? 'Reiniciar o gerador' : o.do === 'search' ? SEARCH[spotOf(o.n).kind] : 'Pegar o fusível');
 /** The doors inside a flat, in the order of INNERS. */
 const INNER_NAMES = ['quarto', 'quarto', 'banheiro'];
@@ -118,8 +115,12 @@ export class StoryView {
   #boltT = 9;
   #charged = { at: { x: 0, y: 0, z: 0 }, left: 0 };
   #on = 9;           // seconds since the power came back
-  #seen: { phase: Phase; placed: number; mine: number; searched: number; hint: string; down: boolean; prize: boolean; stage: number } | null = null;
-  #line = { text: '', left: 0 };
+  #seen: { phase: Phase; placed: number; mine: number; searched: number; hint: number; down: boolean; hp: number; prize: boolean; stage: number } | null = null;
+  #speech = new Speech();
+  #nag = 0;         // until he may ask again to be waited for
+  #pain = '';       // his last complaint
+  #hurt = 0;        // how much of the last blow he still feels, from 1 to 0
+  #dead = 0;
   #phase = 0;        // of his steps
   #down = 0;
   #sparkT = 1;
@@ -148,6 +149,7 @@ export class StoryView {
   /** Where to go now, if anywhere. */
   get goal(): Point | null {
     const { state: s, game } = this, { online } = game, at = ([x, y, z]: Triple) => ({ x, y, z });
+    if (s.phase === 'failed') return null;
     if (s.man.down || s.phase === 'call' || s.phase === 'walk' || s.phase === 'talk') return at(s.man.p);
     if (s.phase === 'look' || s.phase === 'repair' || s.phase === 'outage') return GENERATOR_AT;
     if (s.phase !== 'search') return null;
@@ -159,9 +161,7 @@ export class StoryView {
   }
 
   /** A new game: nothing that was seen before counts. */
-  reset() { this.#seen = null; this.#line.left = 0; this.power = 1; this.#on = 9; this.#boltT = 9; this.#door = -1; this.offer = null; this.#charged.left = 0; }
-
-  say(text: string, seconds = 5) { this.#line = { text, left: seconds }; }
+  reset() { this.#seen = null; this.#speech = new Speech(); this.#hurt = this.#dead = this.#nag = 0; this.power = 1; this.#on = 9; this.#boltT = 9; this.#door = -1; this.offer = null; this.#charged.left = 0; }
 
   /** Lightning at a point, with its thunder at once. */
   strike(at: Point) {
@@ -198,12 +198,14 @@ export class StoryView {
 
   /** What changed since the last frame, as sights, sounds and words. */
   #changes(s: StoryState, id: number) {
-    const { game } = this, { hud, audio } = game, was = this.#seen, stage = Math.floor(s.work / STORY.stage);
-    const now = { phase: s.phase, placed: s.fuses.filter((f) => f.is === 'placed').length, mine: s.fuses.filter((f) => f.is === 'held' && f.by === id).length, searched: s.searched.length, hint: s.hint ? `${s.hint.storey} ${s.hint.flat}` : '', down: s.man.down, prize: s.prize, stage };
+    const { game } = this, { hud, audio } = game, was = this.#seen, stage = Math.floor(s.work / STORY.stage), speech = this.#speech;
+    const now = { phase: s.phase, placed: s.fuses.filter((f) => f.is === 'placed').length, mine: s.fuses.filter((f) => f.is === 'held' && f.by === id).length, searched: s.searched.length, hint: s.hint?.times ?? 0, down: s.man.down, hp: s.man.hp, prize: s.prize, stage };
     this.#seen = now;
-    if (!was) return;
+    const script = () => { for (const text of LINES[now.phase] ?? []) speech.say(text); };
+    if (!was) { if (game.live.clock - s.since < 5) script(); return; } // whoever comes later has missed it
     if (now.phase !== was.phase) {
-      this.#line.left = 0;
+      speech.hush();
+      script();
       if (now.phase === 'strike') {
         const at = { ...GENERATOR_AT, y: GENERATOR_AT.y + 1.5 };
         this.strike(at);
@@ -214,30 +216,36 @@ export class StoryView {
         hud.banner('Apagão', 'Um raio acertou o gerador da quadra');
         audio.power(false);
       }
-      if (now.phase === 'outage') { audio.power(false); this.say('A luz caiu de novo! Corre no gerador e aperta o botão, ou espera, que ela volta sozinha.', 7); }
+      if (now.phase === 'outage') { audio.power(false); speech.say('A luz caiu de novo! Corre no gerador e aperta o botão, ou espera, que ela volta sozinha.'); }
       if (now.phase === 'walk') audio.radio();
-      if (now.phase === 'repair') this.say(STAGES[0]);
-      if (now.phase === 'idle') { this.#on = 0; audio.power(true); if (was.phase === 'outage') this.say('Voltou! Valeu!', 3); }
+      if (now.phase === 'repair') speech.say(STAGES[0]);
+      if (now.phase === 'idle') { this.#on = 0; audio.power(true); if (was.phase === 'outage') speech.say('Voltou! Valeu!'); }
+      if (now.phase === 'failed') { hud.banner('Missão fracassada', 'O Diógenes morreu. A luz não volta mais, e há menos pilhas pelo chão', true); audio.title('fallen'); }
     }
-    if (now.prize && !was.prize) { hud.banner('A luz voltou', `+${STORY.points} pontos e submetralhadora com pente de 64`); audio.title('won'); }
-    if (now.phase === 'repair' && now.stage > was.stage && STAGES[now.stage]) this.say(STAGES[now.stage]);
-    if (now.placed > was.placed && now.phase === 'search') { audio.fuse(); const left = STORY.fuses - now.placed; this.say(left === 1 ? 'Boa! Agora só falta um.' : 'Boa! Ainda faltam dois.', 4); }
+    if (now.prize && !was.prize) { hud.banner('A luz voltou', `+${STORY.points} pontos, pente de 64 na submetralhadora e um presente do Diógenes`); audio.title('won'); for (const text of THANKS) speech.say(text); }
+    if (now.phase === 'repair' && now.stage > was.stage && STAGES[now.stage]) speech.say(STAGES[now.stage], true);
+    if (now.placed > was.placed && now.phase === 'search') { audio.fuse(); const left = STORY.fuses - now.placed; speech.say(left === 1 ? 'Boa! Agora só falta um.' : 'Boa! Ainda faltam dois.'); }
     if (now.mine > was.mine) { audio.fuse(); hud.toast('Fusível com você: leve ao Diógenes, na quadra'); }
     if (now.mine < was.mine && now.placed === was.placed) hud.toast('Você largou o fusível');
     if (now.searched > was.searched) for (const n of s.searched.slice(was.searched)) audio.drawer(spotOf(n).kind, SPOT_AT[n]);
     if (now.hint && now.hint !== was.hint) {
       audio.radio();
-      const { storey, flat } = s.hint!;
-      this.say(flat === undefined ? `Lembrei! Tem fusível no ${NTH[storey]}, em algum apartamento de ${numberOf(storey * PER_STOREY)} a ${numberOf(storey * PER_STOREY + PER_STOREY - 1)}.` : `É no apartamento ${numberOf(flat)}! Tenho quase certeza.`, 7);
+      const { storey, flat, spot } = s.hint!;
+      speech.say(flat === undefined ? `Lembrei! Tem fusível no ${NTH[storey]}, em algum apartamento de ${numberOf(storey * PER_STOREY)} a ${numberOf(storey * PER_STOREY + PER_STOREY - 1)}.`
+        : spot === undefined ? `Agora veio: é no apartamento ${numberOf(flat)}! Tenho quase certeza.` : `Já sei! No ${numberOf(flat)}, ${PLACE[spotOf(spot).kind]}!`);
     }
-    if (now.down && !was.down) { audio.radio(); this.say('Ai! Caí! Alguém me levanta!', 6); }
-    if (!now.down && was.down && now.phase !== 'idle') this.say('Obrigado! Vamos, vamos!', 3);
+    if (now.down && !was.down) { audio.radio(); speech.say(DOWN, true); }
+    if (!now.down && was.down && now.phase !== 'idle') { speech.unsay(DOWN); speech.say('Obrigado! Vamos, vamos!', true); }
+    if (now.hp < was.hp && !now.down) {
+      this.#hurt = 1;
+      if (speech.free) speech.say(this.#pain = PAIN.filter((text) => text !== this.#pain)[Math.floor(Math.random() * (PAIN.length - 1))]); // what he is saying comes first
+    }
   }
 
   /** What there is to do, in few words. */
   #task(s: StoryState, id: number, far: string): string {
     const placed = s.fuses.filter((f) => f.is === 'placed').length;
-    if (s.man.down) return `O Diógenes caiu: levante-o${far}`;
+    if (s.man.down) return `O Diógenes caiu: levante-o em ${s.man.left} s${far}`;
     switch (s.phase) {
       case 'call': if (s.foes) return `Acabe com os infectados para falar com o Diógenes: ${s.foes}`;
         return `Vá até a entrada do residencial${far}`;
@@ -255,7 +263,7 @@ export class StoryView {
   #typed = 0;
   /** Shows what is said letter by letter. All of it is on the page from the start, so that the lines do not jump and a screen reader reads it once. */
   #type(said: string, dt: number) {
-    const before = Math.floor(this.#typed), now = Math.floor((this.#typed = Math.min(said.length, this.#typed + dt * TYPING)));
+    const before = Math.floor(this.#typed), now = Math.floor((this.#typed = Math.min(said.length, this.#typed + dt * SPEECH.typing)));
     if (now === before) return;
     if (said.slice(before, now).trim()) this.game.audio.key();
     const words = $('speechText').firstChild;
@@ -291,7 +299,7 @@ export class StoryView {
     weapons.extended = s.prize;
     if (weapons.burdened && weapons.gun && weapons.gun !== 'pistol') weapons.select('pistol');
 
-    this.#drawMan(s, dt, age);
+    this.#drawMan(s, dt);
     this.#drawGenerator(s, dt, player.pos);
     s.fuses.forEach((f, i) => {
       const m = this.#lying[i];
@@ -302,22 +310,23 @@ export class StoryView {
     if (!s.fuses.length) for (const m of this.#lying) m.visible = false;
 
     // Words.
-    this.#line.left -= dt;
-    const script = s.prize && s.phase === 'idle' && age < 15 ? AFTER : LINES[s.phase], line = this.#line.left > 0 ? undefined : script?.filter(([at]) => age >= at).at(-1);
     const waits = s.phase === 'walk' && !s.foes && !s.man.walks && !s.man.down && age > 2;
-    const said = this.#line.left > 0 ? this.#line.text : line && age - line[0] < 6.5 ? line[1] : waits ? 'Ei! Me espera! Sozinho eu não vou nesse escuro.' : '';
+    this.#nag -= dt;
+    if (waits && this.#nag <= 0 && this.#speech.free) { this.#speech.say(WAIT); this.#nag = 10; }
+    const said = this.#speech.update(dt);
     this.speaks = !!said;
     if (this.#texts.speechText !== said) this.#typed = 0;
     this.#text('speechText', said);
     $('speech').hidden = !said;
     this.#type(said, dt);
     const { goal, offer } = this, meters = goal ? Math.round(Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z)) : 0, mission = (onMission(s) && !watching(s)) || s.phase === 'outage';
-    this.task = mission ? this.#task(s, id, meters > 4 ? ` (${meters} m)` : '') : '';
+    const brewing = s.phase === 'off' && !!s.dusk && game.live.waves.phase === 'break';
+    this.task = mission ? this.#task(s, id, meters > 4 ? ` (${meters} m)` : '') : brewing ? 'A tempestade está chegando' : '';
     $('prompt').hidden = !offer && this.#door < 0 && (!friend || (!!online?.helping && !TOUCH)); // it would cover the two, but a finger is on it
     if (friend) this.#text('promptText', `Segure para levantar ${friend.name}`);
     else if (offer) this.#text('promptText', describe(offer));
     else if (this.#locked) this.#text('promptText', `O ${numberOf(this.#door)} está trancado`);
-    else if (this.#door >= 0) this.#text('promptText', `${world.doors[this.#door] ? 'Fechar' : 'Abrir'} a porta do ${isInner(this.#door) ? INNER_NAMES[this.#door - innerDoor(homeOf(this.#door), 0)] : numberOf(this.#door)}`);
+    else if (this.#door >= 0) this.#text('promptText', `${world.doors[this.#door] ? 'Fechar' : 'Abrir'} ${isGate(this.#door) ? 'o portão' : `a porta do ${isInner(this.#door) ? INNER_NAMES[this.#door - innerDoor(homeOf(this.#door), 0)] : numberOf(this.#door)}`}`);
     $('fuses').hidden = s.phase !== 'search';
     if (s.phase === 'search') s.fuses.forEach((f, i) => { const el = $('fuses').children[i] as HTMLElement; el.dataset.is = f.is; });
     $('work').hidden = s.phase !== 'repair';
@@ -351,14 +360,14 @@ export class StoryView {
     return { at: { x: _lamp.x + Math.sin(yaw) * 0.35, y: _lamp.y + 0.35, z: _lamp.z + Math.cos(yaw) * 0.35 }, strength: 8, reach: 15 };
   }
 
-  #drawMan(s: StoryState, dt: number, age: number) {
+  #drawMan(s: StoryState, dt: number) {
     const { rig, lantern } = this.#man, { root } = rig, shown = s.phase !== 'off' && !watching(s), [x, y, z] = s.man.p, k = 1 - Math.exp(-dt * 9);
     if (shown && !root.visible) { root.position.set(x, y, z); root.rotation.y = s.man.yaw; }
     root.visible = shown;
     // Hidden, until someone brings him a fuse.
     const { player, online } = this.game, called = s.phase !== 'search' || (Math.hypot(player.pos.x - x, player.pos.z - z) < 7 && carries(s, online?.id ?? 0));
     this.#near += ((called ? 1 : 0) - this.#near) * (1 - Math.exp(-dt * 4));
-    lantern.visible = !powered(s) && !watching(s) && this.#near > 0.5;
+    lantern.visible = !powered(s) && !watching(s) && this.#near > 0.5 && s.phase !== 'failed';
     if (!shown) return;
     if (Math.hypot(root.position.x - x, root.position.z - z) > 6) root.position.set(x, y, z);
     root.position.x += (x - root.position.x) * k; root.position.y += (y - root.position.y) * k; root.position.z += (z - root.position.z) * k;
@@ -367,7 +376,7 @@ export class StoryView {
     const t = this.game.time, walks = s.man.walks ? 1 : 0, breath = Math.sin(t * 1.7) * 0.02, down = Math.max(this.#down, 1 - this.#near);
     if (walks) this.#phase += dt * 6.4;
     const sw = Math.sin(this.#phase) * walks, limp = Math.max(0, Math.sin(this.#phase + 0.5)) * walks; // the right leg hardly bends, and he drops onto it
-    const talks = ['talk', 'look'].includes(s.phase) || (s.prize && s.phase === 'idle' && age < 14), busy = s.phase === 'repair' && !s.man.down;
+    const talks = ['talk', 'look'].includes(s.phase) || (s.prize && s.phase === 'idle' && this.speaks), busy = s.phase === 'repair' && !s.man.down;
     rig.hips.position.y = rig.dims.hip - limp * 0.055;
     rig.hips.rotation.set(0, 0, limp * 0.07);
     rig.legL.rotation.set(sw * 0.55, 0, 0.03); rig.shinL.rotation.x = Math.max(0, -Math.cos(this.#phase)) * 0.7 * walks;
@@ -384,6 +393,20 @@ export class StoryView {
     rig.hips.position.y -= down * (rig.dims.hip - 0.14);
     rig.legL.rotation.x += (-1.75 - rig.legL.rotation.x) * down; rig.shinL.rotation.x += (1.5 - rig.shinL.rotation.x) * down; rig.legR.rotation.x += (-1.5 - rig.legR.rotation.x) * down;
     rig.torso.rotation.x += (-0.25 - rig.torso.rotation.x) * down; rig.armR.rotation.x += (-1.9 + Math.sin(t * 6) * 0.3 - rig.armR.rotation.x) * this.#down;
+    // A blow: he doubles up, clutches at himself and throws his head about.
+    this.#hurt = Math.max(0, this.#hurt - dt / HURT);
+    const ache = Math.min(1, this.#hurt * 2.5) * (1 - this.#down), twist = Math.sin(t * 24) * ache;
+    rig.hips.position.y -= ache * 0.11;
+    rig.torso.rotation.x += ache * 0.55; rig.torso.rotation.y = twist * 0.35; rig.torso.rotation.z += twist * 0.18;
+    rig.head.rotation.x -= ache * 0.6; rig.head.rotation.z += twist * 0.3;
+    rig.armR.rotation.x += (-0.9 - rig.armR.rotation.x) * ache; rig.foreR.rotation.x += (-1.8 - rig.foreR.rotation.x) * ache; rig.armR.rotation.z += ache * 0.45;
+    rig.armL.rotation.z += ache * 0.5 + twist * 0.2; rig.shinL.rotation.x += ache * 0.5;
+    // Dead: flat on his back.
+    this.#dead += ((s.phase === 'failed' ? 1 : 0) - this.#dead) * (1 - Math.exp(-dt * 3));
+    const d = this.#dead, lay = (part: THREE.Object3D, x: number, z = 0) => { part.rotation.x += (x - part.rotation.x) * d; part.rotation.z += (z - part.rotation.z) * d; };
+    rig.hips.position.y += (0.2 - rig.hips.position.y) * d;
+    lay(rig.hips, -1.5); lay(rig.torso, 0); lay(rig.head, 0.1, 0.5); lay(rig.armL, 0, 0.7); lay(rig.armR, 0, -0.9); lay(rig.foreL, -0.2); lay(rig.foreR, -0.4);
+    lay(rig.legL, 0.05, 0.08); lay(rig.legR, 0, -0.14); lay(rig.shinL, 0); lay(rig.shinR, 0.1);
     if (busy && (this.#workT -= dt) < 0) { this.#workT = 0.5 + Math.random() * 0.9; this.game.audio.wrench(root.position); }
   }
 
@@ -411,5 +434,3 @@ export class StoryView {
   /** The torch fails with everything else for a moment, as the last part of the repair begins. */
   get torch() { return inGloom(this.state) ? (Math.sin(this.game.time * 33) > 0.8 ? 0.4 : 0) : 1; }
 }
-
-const AFTER: [number, string][] = [[0, 'Voltou! Olha as luzes acendendo!'], [3.5, 'Toma, eu guardei para quem me ajudasse: um pente de 64 para a submetralhadora.'], [8.5, 'Consertei, mas não prometo milagre. Se apagar de novo, corre aqui e aperta o botão!']];

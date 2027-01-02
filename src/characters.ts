@@ -29,7 +29,7 @@ function walkerParts(v: number): Parts {
   const shirt = pick(['#3f5f86', '#9a8f7a', '#7c3b3b', '#4a6b4c'], v), pants = pick(['#2f3646', '#4b4034', '#35383b'], v);
   return {
     dims: { hip: 0.9, thigh: 0.45, torso: 0.62, shoulder: 0.27, legX: 0.12, arm: 0.33 },
-    eyes: { color: '#ffe26a', x: 0.065, y: 0.17, z: 0.142, s: 0.034 },
+    eyes: { color: '#5c5126', x: 0.065, y: 0.17, z: 0.142, s: 0.034 },
     torso: [
       box(0.42, 0.34, 0.25, shirt, { p: [0, 0.42, 0], tx: 1.12 }),
       box(0.37, 0.27, 0.22, shirt, { p: [0, 0.13, 0] }),
@@ -70,7 +70,7 @@ function runnerParts(v: number): Parts {
   for (let i = 0; i < 5; i++) spine.push(cone(0.035, 0.12, bone, { p: [0, 0.08 + i * 0.12, -0.13], r: [-1.9, 0, 0] }));
   return {
     dims: { hip: 0.88, thigh: 0.46, torso: 0.62, shoulder: 0.2, legX: 0.1, arm: 0.4 },
-    eyes: { color: '#ff5a1f', x: 0.055, y: 0.16, z: 0.15, s: 0.04 },
+    eyes: { color: '#5e2412', x: 0.055, y: 0.16, z: 0.15, s: 0.04 },
     torso: [
       box(0.27, 0.34, 0.18, raw, { p: [0, 0.4, 0], tx: 1.2 }), box(0.17, 0.26, 0.13, skin, { p: [0, 0.12, 0] }),
       box(0.36, 0.09, 0.17, skin, { p: [0, 0.56, -0.01] }), box(0.09, 0.14, 0.1, skin, { p: [0, 0.64, 0.02], r: [0.4, 0, 0] }),
@@ -100,7 +100,7 @@ function bloaterParts(v: number): Parts {
   const vest = '#c96a1e', pants = '#33302f', goo = '#b7f23c';
   return {
     dims: { hip: 0.86, thigh: 0.42, torso: 0.95, shoulder: 0.52, legX: 0.24, arm: 0.46 },
-    eyes: { color: '#c8ff3d', x: 0.07, y: 0.14, z: 0.15, s: 0.036 },
+    eyes: { color: '#485a1c', x: 0.07, y: 0.14, z: 0.15, s: 0.036 },
     glow: [
       ball(0.1, goo, { p: [0.2, 0.52, 0.5], detail: 0 }), ball(0.075, goo, { p: [-0.24, 0.36, 0.49], detail: 0 }),
       ball(0.06, goo, { p: [-0.05, 0.65, 0.5], detail: 0 }), ball(0.09, goo, { p: [-0.4, 0.8, 0.12], detail: 0 }),
@@ -145,7 +145,7 @@ function flyerParts(v: number): Parts {
   ];
   return {
     dims: { hip: 0.86, thigh: 0.36, torso: 0.56, shoulder: 0.17, legX: 0.09, arm: 0.55 },
-    eyes: { color: '#e79bff', x: 0.06, y: 0.16, z: 0.15, s: 0.045 },
+    eyes: { color: '#53385c', x: 0.06, y: 0.16, z: 0.15, s: 0.045 },
     torso: [
       box(0.27, 0.32, 0.19, raw, { p: [0, 0.36, 0], tx: 1.25 }), box(0.16, 0.24, 0.13, skin, { p: [0, 0.1, 0] }),
       box(0.38, 0.1, 0.18, skin, { p: [0, 0.5, -0.01] }), box(0.09, 0.14, 0.1, skin, { p: [0, 0.58, 0.02], r: [0.4, 0, 0] }),
@@ -184,7 +184,7 @@ function bruteParts(v: number): Parts {
   ];
   return {
     dims: { hip: 0.78, thigh: 0.36, torso: 0.82, shoulder: 0.58, legX: 0.2, arm: 0.56 },
-    eyes: { color: '#ff3b1f', x: 0.06, y: 0.13, z: 0.145, s: 0.036 },
+    eyes: { color: '#591a10', x: 0.06, y: 0.13, z: 0.145, s: 0.036 },
     torso: [
       box(0.56, 0.4, 0.42, skin, { p: [0, 0.16, 0], tx: 1.3 }), box(0.98, 0.42, 0.56, skin, { p: [0, 0.56, 0], tx: 0.9 }),
       ball(0.27, skin, { p: [0.24, 0.55, 0.22], s: [1.05, 0.85, 0.6] }), ball(0.27, skin, { p: [-0.24, 0.55, 0.22], s: [1.05, 0.85, 0.6] }),
@@ -212,11 +212,134 @@ function bruteParts(v: number): Parts {
 }
 
 /**
+ * The head of a bull, half skull: built the right way up, as one would draw it, and then turned over, as it hangs from the
+ * neck by its chin. What drips or droops therefore goes up here.
+ */
+function bullHead(skin: string, moss: string) {
+  const fur = ['#8a2a12', '#a2421c', '#5e1c0e'], bone = '#d3c29a', worn = '#b29d72', crack = '#4a3a2a', tooth = '#c9ad66', horn = ['#b9a47c', '#8f7a58', '#2e231d'];
+  const gum = '#6e2b2a', sinew = ['#8a4a40', '#a8705c', '#5f2522'], nose = '#6d3f3a', void_ = '#070102';
+  const both = <T>(f: (s: number) => T[]) => [-1, 1].flatMap(f), many = <T>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
+  /** Any number from 0 to 1, the same each time. */
+  const any = (i: number) => { const h = Math.sin(i * 91.7 + 3.1) * 43758.5453; return h - Math.floor(h); };
+  /** A hull that goes up: [height, how far forward, half width, half depth] of its cross-sections. */
+  const up = (rings: [number, number, number, number][], color: string) => hull(rings.map(([y, z, w, d]) => [-z, y, w, d]), color, { r: [-Math.PI / 2, 0, 0] });
+  /** A string of flesh, thin in the middle. */
+  const strand = ([x0, y0, z0]: Triple, [x1, y1, z1]: Triple, r: number, color = sinew[0]) => bent([[x0, y0, z0, r], [(x0 + x1) / 2 + r, (y0 + y1) / 2 + r, (z0 + z1) / 2 - r, r * 0.35], [x1, y1, z1, r * 0.75]], color, { seg: 4 });
+  const drip = ([x, y, z]: Triple, length: number, color = sinew[1]) => [...bent([[x, y, z, 0.007], [x + 0.004, y + length * 0.6, z, 0.0025], [x, y + length, z, 0.004]], color, { seg: 4 }), ball(0.007, color, { p: [x, y + length, z], s: [1, 1.5, 1], detail: 0 })];
+  /** The empty socket of an eye: a rim of bone, what is left of the lid, and nothing inside. */
+  const socket = (s: number) => {
+    const c = [s * 0.087, 0.36, 0.124], turned = s * 0.67, side = [Math.cos(turned), 0, -Math.sin(turned)], out = [Math.sin(turned), 0, Math.cos(turned)];
+    const ring = (R: number, r: number, d: number, color: string) => bent(many(10, (i) => {
+      const n = (i % 9) + (s + 1) * 5, a = ((i % 9) / 9) * Math.PI * 2, wide = R * (0.78 + any(n + 13) * 0.44);
+      return [0, 1, 2].map((k) => c[k] + side[k] * Math.cos(a) * wide * 1.08 + (k === 1 ? Math.sin(a) * wide * 0.92 : 0) + out[k] * (d + any(n) * 0.006)).concat(r * (0.4 + any(n + 31) * 1.1)) as [number, number, number, number];
+    }), color, { seg: 5 });
+    return [...ring(0.05, 0.015, 0, bone), ...ring(0.033, 0.012, 0.01, '#3a1012'), ball(0.035, void_, { p: [c[0], c[1], c[2]], r: [0, turned, 0], s: [1, 1, 0.45] })];
+  };
+  /** Teeth in a row from the back to the front of a jaw; `lean` turns them into the mouth. */
+  const teeth = (s: number, [x0, y0, z0]: Triple, [x1, y1, z1]: Triple, lean: number, first: number) => many(6, (i) => {
+    const t = i / 5, long = 0.028 + any(first + i) * 0.018;
+    return box(0.017, long, 0.021, tooth, { p: [s * (x0 + (x1 - x0) * t), y0 + (y1 - y0) * t + Math.cos(lean) * long / 2, z0 + (z1 - z0) * t + Math.sin(lean) * long / 2], r: [lean, 0, s * (any(i + first + 7) - 0.5) * 0.3], tx: 0.55, tz: 0.6 });
+  });
+  /** A torn web between two edges: strings across it and from one to the next, with holes between them. */
+  const web = (a: [Triple, Triple], b: [Triple, Triple], count: number, first: number) => {
+    const on = ([p, q]: [Triple, Triple], t: number): Triple => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+    return many(count, (i) => {
+      const t = (i + any(first + i) * 0.6) / count, u = Math.min(1, Math.max(0, t + (any(first + i + 50) - 0.5) * 0.5)), from = on(a, t), to = on(b, u), mid = on([from, to], 0.35 + any(first + i + 20) * 0.3), thick = 0.004 + any(first + i + 9) * 0.005;
+      return [...strand(from, to, thick, sinew[i % 3]), ...strand(mid, on(b, Math.min(1, u + 1.3 / count)), 0.004, sinew[(i + 1) % 3]), ball(0.006 + any(i + first) * 0.006, sinew[(i + 2) % 3], { p: mid, detail: 0, s: [0.6, 1.4, 1] })];
+    }).flat();
+  };
+  const parts = [
+    // the back of the skull, still with its hide, and the bare face in front of it
+    up([[0.25, -0.035, 0.075, 0.055], [0.35, -0.025, 0.115, 0.082], [0.46, -0.005, 0.132, 0.095], [0.54, -0.005, 0.115, 0.082], [0.58, -0.015, 0.055, 0.045]], skin),
+    up([[0.12, 0.205, 0.042, 0.035], [0.17, 0.18, 0.05, 0.048], [0.25, 0.13, 0.062, 0.065], [0.33, 0.08, 0.1, 0.085], [0.41, 0.055, 0.12, 0.09], [0.49, 0.02, 0.1, 0.08]], bone),
+    up([[0.425, 0.11, 0.07, 0.03], [0.47, 0.085, 0.112, 0.045], [0.545, 0.045, 0.095, 0.048], [0.59, 0.01, 0.045, 0.03]], fur[1]), // forehead
+    ...both(socket),
+    ...both((s) => [
+      ...bent([[s * 0.025, 0.42, 0.148, 0.012], [s * 0.095, 0.428, 0.132, 0.023], [s * 0.142, 0.39, 0.065, 0.016]], bone, { seg: 5 }), // brow
+      ...bent([[s * 0.1, 0.31, 0.11, 0.022], [s * 0.125, 0.272, 0.045, 0.017], [s * 0.105, 0.28, -0.025, 0.024]], worn, { seg: 5 }), // cheekbone
+      ...bent([[s * 0.08, 0.31, 0.13, 0.016], [s * 0.05, 0.22, 0.17, 0.012], [s * 0.042, 0.135, 0.222, 0.011]], bone, { seg: 5 }),
+      ball(0.026, void_, { p: [s * 0.078, 0.25, 0.085], r: [0, s * 1.2, -s * 0.5], s: [0.65, 1.4, 0.4], detail: 0 }), // the hole below the eye
+      ball(0.017, void_, { p: [s * 0.021, 0.163, 0.224], r: [-0.35, 0, -s * 0.35], s: [0.65, 1.7, 0.5], detail: 0 }), // the bare opening of the nose
+      cone(0.009, 0.045, bone, { p: [s * 0.038, 0.19, 0.22], r: [-0.25, 0, s * 0.5] }),
+      ...bent([[s * 0.012, 0.44, 0.142, 0.0028], [s * 0.028, 0.36, 0.165, 0.0025], [s * 0.012, 0.31, 0.172, 0.0028], [s * 0.024, 0.23, 0.205, 0.0012]], crack, { seg: 4 }),
+      ...bent([[s * 0.028, 0.36, 0.164, 0.0022], [s * 0.052, 0.31, 0.152, 0.001]], crack, { seg: 4 }),
+      // upper jaw
+      ...bent([[s * 0.083, 0.275, 0.02, 0.022], [s * 0.066, 0.19, 0.115, 0.022], [s * 0.046, 0.1, 0.212, 0.019]], worn, { seg: 5 }),
+      ...bent([[s * 0.078, 0.238, 0.046, 0.013], [s * 0.05, 0.09, 0.205, 0.012]], gum, { seg: 5 }),
+      ...teeth(s, [0.076, 0.232, 0.05], [0.049, 0.096, 0.196], -2.37, s + 2),
+      ...bent([[s * 0.046, 0.085, 0.235, 0.017], [s * 0.052, 0.035, 0.244, 0.011], [s * 0.048, -0.008, 0.226, 0.001]], tooth, { seg: 5 }), // fang
+      // lower jaw, dropped open
+      ...bent([[s * 0.096, 0.285, -0.03, 0.02], [s * 0.092, 0.15, -0.046, 0.032], [s * 0.074, 0.055, 0.025, 0.028], [s * 0.052, -0.04, 0.11, 0.023], [s * 0.016, -0.052, 0.15, 0.022]], worn, { seg: 6 }),
+      ...bent([[s * 0.075, 0.148, -0.018, 0.012], [s * 0.044, -0.012, 0.13, 0.012]], gum, { seg: 5 }),
+      ...teeth(s, [0.071, 0.14, -0.008], [0.043, -0.008, 0.13], 0.77, s + 20),
+      cone(0.012, 0.062, tooth, { p: [s * 0.036, 0.018, 0.145], r: [0.3, 0, -s * 0.2] }),
+      ...bent([[s * 0.089, 0.2, -0.062, 0.003], [s * 0.1, 0.13, -0.07, 0.003], [s * 0.084, 0.07, -0.008, 0.002]], crack, { seg: 4 }),
+      // what still holds the two jaws together
+      ...strand([s * 0.1, 0.3, 0.01], [s * 0.095, 0.1, -0.03], 0.016, sinew[2]), ...strand([s * 0.105, 0.28, 0.045], [s * 0.088, 0.075, 0.005], 0.012),
+      ...strand([s * 0.09, 0.27, 0.03], [s * 0.094, 0.15, -0.04], 0.01, sinew[1]), ...strand([s * 0.08, 0.235, 0.065], [s * 0.066, 0.05, 0.05], 0.009),
+      ...strand([s * 0.072, 0.195, 0.108], [s * 0.076, 0.055, 0.02], 0.006, sinew[1]), ...strand([s * 0.062, 0.16, 0.14], [s * 0.052, 0.01, 0.105], 0.005, sinew[2]),
+      ...strand([s * 0.052, 0.12, 0.185], [s * 0.056, 0.015, 0.1], 0.004, sinew[1]), ...strand([s * 0.082, 0.22, 0.07], [s * 0.085, 0.1, -0.035], 0.005, sinew[2]),
+      ...strand([s * 0.096, 0.235, 0.03], [s * 0.078, 0.11, 0.015], 0.004), ...strand([s * 0.118, 0.27, 0.035], [s * 0.096, 0.13, -0.05], 0.007),
+      sheet([[s * 0.104, 0.29, 0.005], [s * 0.096, 0.2, -0.015], [s * 0.092, 0.13, -0.045], [s * 0.1, 0.22, -0.055]], sinew[2]),
+      sheet([[s * 0.1, 0.24, 0.035], [s * 0.084, 0.09, 0.012], [s * 0.088, 0.15, 0.01]], gum),
+      sheet([[s * 0.09, 0.07, 0.0], [s * 0.094, 0.185, -0.02], [s * 0.075, 0.09, 0.03]], sinew[0]),
+      ...web([[s * 0.132, 0.278, -0.035], [s * 0.112, 0.225, 0.095]], [[s * 0.128, 0.11, -0.06], [s * 0.094, 0.028, 0.07]], 9, s + 100), // over the corner of the mouth
+      ...web([[s * 0.122, 0.2, -0.062], [s * 0.102, 0.08, 0.025]], [[s * 0.108, 0.255, -0.045], [s * 0.102, 0.17, 0.075]], 6, s + 140),
+      ...web([[s * 0.132, 0.285, -0.035], [s * 0.136, 0.285, 0.055]], [[s * 0.14, 0.43, -0.06], [s * 0.136, 0.405, 0.035]], 6, s + 170), // from cheek to skull
+      // rags of hide left on the bone
+      sheet([[s * 0.122, 0.4, 0.06], [s * 0.128, 0.31, 0.04], [s * 0.118, 0.34, 0.01], [s * 0.132, 0.27, -0.01], [s * 0.125, 0.36, -0.045], [s * 0.132, 0.44, -0.02]], fur[s < 0 ? 0 : 1]),
+      sheet([[s * 0.104, 0.205, -0.05], [s * 0.102, 0.12, -0.06], [s * 0.096, 0.135, -0.025], [s * 0.094, 0.07, -0.01], [s * 0.1, 0.11, -0.065]], fur[2]),
+      ...many(7, (i) => cone(0.011, 0.055 + any(i + s * 3) * 0.03, fur[i % 3], { p: [s * (0.07 - i * 0.004 + any(i + 2) * 0.008), 0.305 - i * 0.017, 0.135 + i * 0.012], r: [Math.PI - 0.7, 0, s * (0.5 + any(i + 14) * 0.5)] })),
+      sheet([[s * 0.066, 0.29, 0.158], [s * 0.094, 0.3, 0.125], [s * 0.09, 0.24, 0.105], [s * 0.07, 0.258, 0.14], [s * 0.058, 0.2, 0.17], [s * 0.05, 0.265, 0.172]], fur[s < 0 ? 1 : 2]),
+      // strings of slime and rags of skin, which hang towards the horns
+      ...drip([s * 0.125, 0.27, 0.045], 0.1 + s * 0.02), ...drip([s * 0.096, 0.15, -0.048], 0.085, sinew[0]), ...drip([s * 0.05, -0.032, 0.12], 0.075 - s * 0.02),
+      ...drip([s * 0.13, 0.405, 0.075], 0.085), ...drip([s * 0.062, 0.2, 0.125], 0.055, sinew[0]),
+      sheet([[s * 0.13, 0.41, 0.06], [s * 0.11, 0.42, 0.1], [s * 0.125, 0.5, 0.085], [s * 0.138, 0.47, 0.06], [s * 0.132, 0.54, 0.035]], fur[2]),
+      // ears, torn
+      sheet([[s * 0.105, 0.42, -0.035], [s * 0.2, 0.405, -0.04], [s * 0.285, 0.47, -0.045], [s * 0.215, 0.47, -0.035], [s * 0.235, 0.525, -0.04], [s * 0.17, 0.49, -0.035], [s * 0.115, 0.49, -0.035]], fur[0]),
+      sheet([[s * 0.12, 0.435, -0.025], [s * 0.195, 0.425, -0.028], [s * 0.245, 0.465, -0.033], [s * 0.13, 0.47, -0.026]], gum),
+      // horns: pale and ringed where they grow, cracked, dark at the tips
+      ...bent([[s * 0.08, 0.49, -0.012, 0.056], [s * 0.18, 0.52, -0.006, 0.049], [s * 0.272, 0.57, 0.028, 0.04]], horn[0], { jitter: 0.12 }),
+      ...bent([[s * 0.272, 0.57, 0.028, 0.04], [s * 0.328, 0.65, 0.082, 0.029]], horn[1], { jitter: 0.12 }),
+      ...bent([[s * 0.328, 0.65, 0.082, 0.029], [s * 0.332, 0.735, 0.145, 0.016], [s * 0.296, 0.815, 0.2, 0.001]], horn[2]),
+      ...bent([[s * 0.105, 0.498, -0.01, 0.061], [s * 0.125, 0.504, -0.009, 0.055]], horn[1], { jitter: 0.12 }), ...bent([[s * 0.15, 0.511, -0.008, 0.056], [s * 0.166, 0.516, -0.007, 0.05]], worn),
+      ...bent([[s * 0.14, 0.52, 0.044, 0.0028], [s * 0.2, 0.527, 0.04, 0.003], [s * 0.232, 0.558, 0.05, 0.0025], [s * 0.3, 0.605, 0.085, 0.0015]], crack, { seg: 4 }),
+      ...bent([[s * 0.2, 0.527, 0.04, 0.0025], [s * 0.225, 0.515, 0.04, 0.001]], crack, { seg: 4 }),
+    ]),
+    // the roof and the floor of the mouth, and its dark throat
+    up([[0.07, -0.005, 0.042, 0.025], [0.18, -0.01, 0.07, 0.045], [0.3, -0.005, 0.078, 0.05]], '#1c0607'),
+    box(0.085, 0.02, 0.2, gum, { p: [0, 0.165, 0.128], r: [0.8, 0, 0], tx: 0.9 }),
+    box(0.055, 0.02, 0.17, '#5a2021', { p: [0, 0.052, 0.045], r: [0.75, 0, 0] }), // tongue
+    ...[-0.027, -0.009, 0.009, 0.027].map((x) => box(0.014, 0.03, 0.013, tooth, { p: [x, 0.066, 0.228], r: [0.35, 0, x * 3], tx: 1.2 })),
+    ...[-0.024, -0.008, 0.008, 0.024].map((x) => box(0.012, 0.028, 0.012, tooth, { p: [x, -0.024, 0.157], r: [-0.2, 0, x * 3], tx: 0.75 })),
+    ball(0.03, worn, { p: [0, -0.052, 0.148], s: [1.3, 0.8, 0.9], detail: 0 }),
+    // all that is left of the muzzle, with its nostrils
+    up([[0.062, 0.232, 0.035, 0.028], [0.085, 0.244, 0.066, 0.048], [0.125, 0.246, 0.07, 0.05], [0.152, 0.228, 0.042, 0.03]], nose),
+    ...both((s) => [
+      ball(0.02, void_, { p: [s * 0.036, 0.108, 0.29], r: [0, s * 0.5, s * 0.5], s: [0.75, 1.15, 0.5] }),
+      ...bent([[s * 0.017, 0.092, 0.296, 0.008], [s * 0.03, 0.133, 0.291, 0.011], [s * 0.058, 0.128, 0.276, 0.01], [s * 0.062, 0.095, 0.275, 0.008]], nose, { seg: 5 }),
+    ]),
+    ...[-0.048, -0.016, 0.022, 0.05].map((x, i) => cone(0.017, 0.05 + any(i + 40) * 0.03, i % 2 ? fur[2] : nose, { p: [x, 0.16, 0.236 - Math.abs(x) * 0.4], r: [0.35, 0, x * 5] })), // its ragged edge
+    ...drip([0.028, 0.15, 0.272], 0.09), ...drip([-0.05, 0.13, 0.28], 0.05, sinew[0]), ...drip([0.008, -0.052, 0.17], 0.065), ...drip([-0.022, 0.58, 0.03], 0.085, sinew[0]), ...drip([0.055, 0.56, 0.05], 0.06),
+    // the strip of hide that runs down the face, and tufts of it on the forehead and behind the jaws
+    sheet([[-0.055, 0.438, 0.146], [0.062, 0.445, 0.143], [0.034, 0.37, 0.16], [0.046, 0.335, 0.165], [0.01, 0.34, 0.171], [0.018, 0.255, 0.196], [-0.012, 0.31, 0.178], [-0.028, 0.355, 0.166]], fur[0]),
+    sheet([[-0.012, 0.31, 0.179], [0.013, 0.31, 0.179], [0.004, 0.215, 0.217]], fur[1]),
+    ...many(40, (i) => {
+      const x = (any(i) - 0.5) * 0.22, y = 0.44 + any(i + 60) * 0.13;
+      return cone(0.012 + any(i + 90) * 0.01, 0.05 + any(i + 30) * 0.035, fur[i % 3], { p: [x, y, 0.15 - (y - 0.43) * 0.6 - x * x * 2.4], r: [Math.PI - 0.55, 0, x * 3 + (any(i + 5) - 0.5)] });
+    }),
+    ...both((s) => many(9, (i) => cone(0.024, 0.09 + any(i + 11) * 0.05, fur[(i + s + 1) % 3], { p: [s * (0.105 + any(i + s * 9) * 0.03), 0.27 + i * 0.03, -0.045 - any(i + 70) * 0.04], r: [-0.5, 0, s * (0.2 + any(i) * 0.4)] }))),
+    rock(0.04, moss, { p: [0.07, 0.52, 0.065], s: [1, 1, 0.55], jitter: 0.2 }),
+  ];
+  return parts.map((g) => g.rotateZ(Math.PI).translate(0, 0, 0.035)); // forward of where the neck ends, which would swallow its jaw
+}
+
+/**
  * A starved bull on four legs, as large as a real one: `scale` makes it three times that. The hips are its hind end, the torso
  * reaches forward from them, the arms are its front legs. An arm grows out of its back, and its head hangs upside down.
  */
 function bullParts(v: number): Parts {
-  const skin = pick(['#7c4240', '#754a40'], v), pale = pick(['#9d6059', '#94685c'], v), raw = '#7c2426', dark = '#3a1012', moss = '#66703a', bone = '#d8c7a0', horn = '#8f7a58', hoof = '#241c1a', gut = ['#c25c5c', '#a8434a', '#cf7a6e'];
+  const skin = pick(['#7c4240', '#754a40'], v), pale = pick(['#9d6059', '#94685c'], v), raw = '#7c2426', dark = '#3a1012', moss = '#66703a', bone = '#d8c7a0', hoof = '#241c1a', gut = ['#c25c5c', '#a8434a', '#cf7a6e'];
   const both = <T>(f: (s: number) => T[]) => [-1, 1].flatMap(f);
   const guts = Array.from({ length: 11 }, (_, i) => ball(0.052 + (i % 3) * 0.012, gut[i % 3], { p: [Math.sin(i * 2.4) * 0.1, -0.1 - (i % 4) * 0.045, 0.36 + (i / 11) * 0.3], detail: 0, jitter: 0.12 }));
   const spine = Array.from({ length: 13 }, (_, i) => { const z = -0.2 + i * 0.12; return cone(0.034, 0.1, i % 3 ? skin : bone, { p: [0, 0.31 + Math.max(0, 0.1 - Math.abs(z - 1) * 0.16), z], r: [-0.5, 0, 0] }); });
@@ -226,7 +349,6 @@ function bullParts(v: number): Parts {
       hip: 1.05, thigh: 0.5, torso: 1.2, shoulder: 0.17, legX: 0.15, arm: 0.5, folds: { fore: [0, 2.2], shin: [-1.6, 0.4] },
       joints: { hips: [0, 1.05, -0.55], arm: [0.17, -0.04, 1.1], fore: [0, -0.5, 0], leg: [0.15, -0.02, 0], shin: [0, -0.5, -0.12], neck: [0, 0.14, 1.3], head: [0, 0, 0.8], limb: [0.04, 0.3, 0.98], claw: [0, 0.52, 0], tail: [0, 0.16, -0.27] },
     },
-    eyes: { color: '#ff4a1f', x: 0.075, y: -0.33, z: 0.155, s: 0.03 },
     torso: [
       hull([[0.02, -0.26, 0.1, 0.14], [0.05, -0.1, 0.19, 0.24], [0.1, 0.1, 0.19, 0.2], [0.15, 0.28, 0.13, 0.14], [0.17, 0.42, 0.09, 0.1]], skin),
       hull([[0.19, 0.3, 0.1, 0.1], [0.2, 0.75, 0.11, 0.11]], pale), // all that holds the two halves together
@@ -249,18 +371,7 @@ function bullParts(v: number): Parts {
       ...Array.from({ length: 7 }, (_, i) => cone(0.03, 0.085, i % 2 ? skin : bone, { p: [0, 0.19 - i * 0.016, 0.02 + i * 0.11], r: [-0.4, 0, 0] })),
       ...both((s) => [...bent([[s * 0.08, -0.08, 0, 0.026], [s * 0.075, -0.05, 0.4, 0.022], [s * 0.05, -0.05, 0.78, 0.018]], raw, { seg: 5 }), rock(0.055, moss, { p: [s * 0.095, 0.08, 0.16 + (s + 1) * 0.12], s: [0.4, 0.9, 1.3], jitter: 0.2 })]),
     ],
-    head: [ // from the chin, which hangs from the neck, down to the crown
-      hull([[0.0, -0.09, 0.07, 0.08], [0.02, 0.04, 0.09, 0.115], [0.035, 0.2, 0.08, 0.105], [0.03, 0.32, 0.125, 0.12], [0.01, 0.44, 0.12, 0.115], [-0.01, 0.55, 0.06, 0.06]], skin, { r: [Math.PI / 2, 0, 0] }),
-      box(0.125, 0.15, 0.05, '#1c0607', { p: [0, -0.04, 0.125], r: [0.12, 0, 0] }), box(0.155, 0.03, 0.06, raw, { p: [0, 0.045, 0.115] }), box(0.155, 0.03, 0.06, raw, { p: [0, -0.125, 0.13] }),
-      ...[-0.045, -0.015, 0.015, 0.045].flatMap((x) => [cone(0.014, 0.045, bone, { p: [x, 0.015, 0.145], r: [Math.PI, 0, 0] }), cone(0.014, 0.045, bone, { p: [x, -0.095, 0.155] })]),
-      box(0.12, 0.09, 0.05, pale, { p: [0, -0.19, 0.125] }),
-      ...both((s) => [
-        ball(0.02, '#140405', { p: [s * 0.032, -0.19, 0.155], detail: 0 }), ball(0.045, '#140405', { p: [s * 0.075, -0.33, 0.12], s: [1, 1, 0.8] }), box(0.08, 0.025, 0.05, pale, { p: [s * 0.075, -0.385, 0.13], r: [0, 0, s * 0.3] }),
-        sheet([[s * 0.1, -0.4, 0], [s * 0.2, -0.33, 0.03], [s * 0.31, -0.36, 0.02], [s * 0.24, -0.43, 0.03], [s * 0.13, -0.46, 0.02]], raw),
-        ...bent([[s * 0.09, -0.47, 0, 0.045], [s * 0.2, -0.5, 0.01, 0.042], [s * 0.3, -0.58, 0.04, 0.036], [s * 0.33, -0.7, 0.1, 0.025]], horn, { jitter: 0.12 }), ...bent([[s * 0.33, -0.7, 0.1, 0.025], [s * 0.28, -0.81, 0.17, 0.004]], '#4a3a2a'),
-      ]),
-      rock(0.05, moss, { p: [0.06, -0.47, 0.08], s: [1, 1, 0.6], jitter: 0.2 }),
-    ],
+    head: bullHead(skin, moss),
     ...Object.fromEntries((['armL', 'armR'] as const).map((k, i) => [k, [
       ...bent([[0, 0.06, 0, 0.095], [0, -0.2, 0.02, 0.07], [0, -0.48, 0, 0.045]], skin), ball(0.062, pale, { p: [0, -0.5, 0.01], detail: 0 }), rock(0.045, i ? raw : moss, { p: [i ? -0.05 : 0.05, -0.18, 0.03], s: [0.5, 1.4, 0.9], jitter: 0.15 }),
     ]])) as Pick<Parts, 'armL' | 'armR'>,
@@ -304,9 +415,9 @@ function survivorParts(v: number): Parts {
 const MADE = {
   cloth: ['#3f5f86', '#9a8f7a', '#7c3b3b', '#4a6b4c', '#2f3646', '#4b4034', '#35383b', '#2b221c', '#5b4a35', '#1f1f22', '#1f2a3d', '#5b2230', '#2c3a2a', '#c96a1e', '#33302f', '#e9e2c0',
     '#3a3547', '#4a3a34', '#2f3d42', '#39404d', '#4a4034', '#241f1c', '#4d5a43', '#3c4735', '#3b4150', '#2b1d15', ...JACKETS],
-  rubber: ['#2a2522', '#231f1d', '#26292e'],
-  raw: ['#6e1512', '#8c2f2c', '#7d2742', '#8f2f2b', '#7c2426', '#3a1012', '#2a0b09', '#260b09', '#c25c5c', '#a8434a', '#cf7a6e', '#140405', '#1c0607'],
-  bone: ['#d9cfb4', '#e6dfc6', '#e3d8bd', '#ddd2ba', '#d8c7a0', '#8f7a58', '#241c1a', '#1d1714', '#30382a', '#4a3a2a'],
+  rubber: ['#2a2522', '#231f1d', '#26292e', '#070102'],
+  raw: ['#6e1512', '#8c2f2c', '#7d2742', '#8f2f2b', '#7c2426', '#3a1012', '#2a0b09', '#260b09', '#c25c5c', '#a8434a', '#cf7a6e', '#140405', '#1c0607', '#6e2b2a', '#8a4a40', '#a8705c', '#5f2522', '#5a2021', '#6d3f3a'],
+  bone: ['#d9cfb4', '#e6dfc6', '#e3d8bd', '#ddd2ba', '#d8c7a0', '#8f7a58', '#241c1a', '#1d1714', '#30382a', '#4a3a2a', '#d3c29a', '#b29d72', '#c9ad66', '#b9a47c', '#2e231d'],
   earth: ['#66703a', '#6b4f38'], concrete: ['#77716a', '#5f5a55'],
 } as const;
 
@@ -314,6 +425,13 @@ const BUILDERS: Record<RigKind, (v: number) => Parts> = { walker: walkerParts, r
 export const VARIANTS: Record<RigKind, number> = { walker: 12, runner: 3, bloater: 2, flyer: 3, brute: 2, bull: 2, survivor: JACKETS.length };
 const cache = new Map<string, Template>();
 const eyeGeo = new THREE.BoxGeometry(1, 1, 1);
+/** Eyes do not glow: in the dark only a light finds a zombie. */
+const eyeMats = new Map<string, THREE.MeshLambertMaterial>();
+const eyeMat = (color: string) => {
+  let m = eyeMats.get(color);
+  if (!m) eyeMats.set(color, (m = new THREE.MeshLambertMaterial({ color })));
+  return m;
+};
 const glowMats = new Map<string, THREE.MeshBasicMaterial>();
 const glowMat = (color: string) => {
   let m = glowMats.get(color);
@@ -409,7 +527,7 @@ export class Rig {
     if (geo.claw && this.limb) this.claw = joint(geo.claw, this.limb, 'claw', 1, [0, 0, 0]);
     if (geo.tail) this.tail = joint(geo.tail, this.hips, 'tail', 1, [0, 0, 0]);
     if (eyes && !bare) for (const s of [-1, 1]) {
-      const e = new THREE.Mesh(eyeGeo, glowMat(eyes.color));
+      const e = new THREE.Mesh(eyeGeo, eyeMat(eyes.color));
       e.scale.set(eyes.s, eyes.s, 0.03);
       e.position.set(s * eyes.x, eyes.y, eyes.z);
       this.head.add(e);

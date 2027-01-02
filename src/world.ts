@@ -147,7 +147,7 @@ export class World extends Collision {
     }));
     gate.add(haze);
     places.push(gate);
-    this.scene.add(...places, this.halls.light, this.halls.doors.group);
+    this.scene.add(...places, this.halls.light, this.halls.doors.group, this.halls.gates.group);
     this.windows = new Windows(this.scene);
     this.halls.flats.windows = this.windows;
     for (const p of places) p.updateMatrixWorld(true);

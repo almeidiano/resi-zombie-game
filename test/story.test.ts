@@ -5,13 +5,13 @@ import { Room } from '../server/room.ts';
 import type { ServerPlayer } from '../server/player.ts';
 import type { Collision } from '../src/sim/collision.ts';
 import { dayPart } from '../src/sim/daytime.ts';
-import { FLATS, FLAT_SITE, SPOTS, doorOf, flatOf, storeyOf } from '../src/sim/flats.ts';
+import { FLATS, FLAT_SITE, SPOTS, doorOf, flatOf, isGate, storeyOf } from '../src/sim/flats.ts';
 import { PLAN } from '../src/sim/building.ts';
 import { UNLOCKED } from '../src/sim/doors.ts';
 import { TICK, type Message, type ServerMessage } from '../src/sim/protocol.ts';
 import { rainAt } from '../src/sim/rain.ts';
-import { DUSK, GENERATOR_AT, NIGHT_FROM, OUTAGE, SPOT_AT, STORY, carries, onMission, powered, skyAt, type Phase, type StoryState } from '../src/sim/story.ts';
-import { LONG_MAG, WEAPONS, magOf } from '../src/sim/weapons.ts';
+import { DUSK, GENERATOR_AT, HORDE, NIGHT_FROM, OUTAGE, SPOT_AT, STORY, carries, onMission, powered, skyAt, type Phase, type StoryState } from '../src/sim/story.ts';
+import { LONG_MAG, WEAPONS, isGunDrop, magOf } from '../src/sim/weapons.ts';
 import type { Point } from '../src/sim/util.ts';
 
 let map: Collision;
@@ -54,12 +54,11 @@ function toRepair(room: Room, p: ServerPlayer) {
   assert.equal(room.story.state.phase, 'repair');
 }
 
-test('rain and darkness come bit by bit during the wave before, and lightning strikes only when both are there', () => {
+test('rain and darkness come bit by bit during the wave before the mission, which takes the place of the next one', () => {
   const { room, story, people: [{ heard }] } = setup();
-  room.time += NIGHT_FROM - DUSK.before - 5; // the sun is setting
-  room.waves.n = 1; room.waves.phase = 'fight'; room.waves.queue = ['walker']; room.waves.maxAlive = 0;
+  room.waves.n = STORY.wave - 1; room.waves.phase = 'fight'; room.waves.queue = ['walker']; room.waves.maxAlive = 0;
   let wet = 0;
-  run(room, DUSK.before + DUSK.rise + 30, () => {
+  run(room, DUSK.rise + 30, () => {
     const now = rainAt(room.rain.event, room.clock);
     assert.ok(now - wet < 0.03, `it rains ${now} after ${wet}`);
     wet = now;
@@ -75,16 +74,14 @@ test('rain and darkness come bit by bit during the wave before, and lightning st
   assert.ok(!powered(heard()));
   until(room, 'call', STORY.strike + 1);
   assert.equal(room.waves.phase, 'break', 'no wave begins during the mission');
+  assert.equal(room.waves.n, STORY.wave);
 });
 
-test('a wave that would run into the lightning waits for it', () => {
+test('the next wave waits for the night, however soon the one before the mission is over', () => {
   const { room } = setup();
-  room.time += NIGHT_FROM - DUSK.before - 1;
-  room.waves.n = 1; room.waves.phase = 'break'; room.waves.timer = 1e9;
-  run(room, DUSK.before);
-  room.waves.timer = 1;
-  until(room, 'omen', 30);
-  assert.equal(room.waves.n, 1);
+  room.waves.n = STORY.wave - 1; room.waves.phase = 'break'; room.waves.timer = 1;
+  until(room, 'omen', DUSK.rise + 1);
+  assert.equal(room.waves.n, STORY.wave);
 });
 
 test('nobody of the horde comes while he speaks, and none finds him while he hides', () => {
@@ -103,14 +100,14 @@ test('nobody of the horde comes while he speaks, and none finds him while he hid
   run(room, STORY.talk - 1, () => { assert.equal(room.horde.aliveCount, 0); });
   until(room, 'walk', 3);
   let most = 0;
-  until(room, 'look', 240, () => { to(p, man.pos); most = Math.max(most, room.horde.aliveCount); if (room.horde.aliveCount > 9) calm(room); man.hp = man.maxHp; });
-  assert.ok(most > 6, `${most} on the way`);
+  until(room, 'look', 240, () => { to(p, man.pos); most = Math.max(most, room.horde.aliveCount); man.hp = man.maxHp; });
+  assert.ok(most > 0 && most <= HORDE.walk.most, `${most} on the way`);
   run(room, STORY.look - 1, () => { assert.equal(room.horde.aliveCount, 0); });
   until(room, 'search', 3);
   to(p, SPOT_AT[story.state.flats[0] * SPOTS]);
   man.hp = man.maxHp;
   run(room, 60);
-  assert.ok(room.horde.aliveCount > 10 && man.hp === man.maxHp && !story.bait);
+  assert.ok(room.horde.aliveCount === HORDE.search.most && man.hp === man.maxHp && !story.bait);
 });
 
 test('zombies find a way to whoever searches a flat, on every storey', () => {
@@ -125,10 +122,11 @@ test('zombies find a way to whoever searches a flat, on every storey', () => {
   }
 });
 
-test('nobody is attacked by a wave before the night, and the mission does not come by day', () => {
+test('the mission does not come before its wave, whatever the time of day', () => {
   const { room, story } = setup();
-  room.waves.n = 1; room.waves.phase = 'break'; room.waves.timer = 1e9;
-  run(room, 10);
+  room.time += NIGHT_FROM + 30;
+  room.waves.n = STORY.wave - 2; room.waves.phase = 'break'; room.waves.timer = 1e9;
+  run(room, DUSK.rise + 10);
   assert.equal(story.state.phase, 'off');
 });
 
@@ -172,15 +170,25 @@ test('the fuses are in three of the open flats, all of which can be reached, and
   }
 });
 
-test('he remembers over the radio first the storey and then the flat', () => {
+test('every minute he remembers more over the radio: the storey, then the flat, then the very drawer', () => {
   const { room, story, people: [{ player: p }] } = setup();
   toSearch(room, p);
   assert.ok(!story.state.hint);
-  run(room, STORY.hint + 1, () => calm(room));
-  const [n] = fuses(room);
-  assert.deepEqual(story.state.hint, { storey: storeyOf(flatOf(n)) });
-  run(room, STORY.hint + 1, () => calm(room));
-  assert.deepEqual(story.state.hint, { storey: storeyOf(flatOf(n)), flat: flatOf(n) });
+  const [n] = fuses(room), storey = storeyOf(flatOf(n)), flat = flatOf(n);
+  run(room, STORY.hint - 1, () => calm(room));
+  const times = () => story.state.hint?.times;
+  assert.equal(times(), undefined);
+  run(room, 2, () => calm(room));
+  assert.deepEqual(story.state.hint, { times: 1, storey });
+  run(room, STORY.hint, () => calm(room));
+  assert.deepEqual(story.state.hint, { times: 2, storey, flat });
+  run(room, STORY.hint, () => calm(room));
+  assert.deepEqual(story.state.hint, { times: 3, storey, flat, spot: n });
+  run(room, STORY.hint, () => calm(room));
+  assert.equal(times(), 4, 'and says it again');
+  to(p, SPOT_AT[n]);
+  room.use(p, { t: 'use', n } as never);
+  assert.equal(story.state.hint, null, 'the next fuse begins anew');
 });
 
 test('whoever has a fuse can only fire the pistol, and loses it by falling', () => {
@@ -216,7 +224,7 @@ test('drawers cannot be searched through a wall, from afar or twice', () => {
   assert.ok(!again || (again.do === 'search' && again.n !== n));
 });
 
-test('the repair takes as long as he stands, brings a big wave, and ends with light, dawn and the prize', () => {
+test('the repair takes as long as he stands, brings a small horde without bosses, and ends with light, dawn and the prize', () => {
   const { room, story, people: [{ player: p, heard }] } = setup(), { man } = story, score = p.score;
   toRepair(room, p);
   man.hp = 0; // on the ground he does nothing
@@ -225,13 +233,13 @@ test('the repair takes as long as he stands, brings a big wave, and ends with li
   assert.ok(story.state.work - work < 0.1);
   to(p, man.pos);
   assert.deepEqual(story.use(p), { do: 'lift' });
-  let most = 0, brute = false;
-  run(room, STORY.repair + 2, () => { man.hp = man.maxHp; most = Math.max(most, room.horde.aliveCount); brute ||= room.horde.list.some((z) => z.type === 'brute'); return !onMission(story.state); });
-  assert.ok(most >= 15 && most <= 50, `${most} zombies`);
-  assert.ok(brute);
+  let most = 0;
+  run(room, STORY.repair + 2, () => { man.hp = man.maxHp; most = Math.max(most, room.horde.aliveCount); assert.ok(room.horde.list.every((z) => z.type !== 'brute' && z.type !== 'flyer')); return !onMission(story.state); });
+  assert.ok(most >= HORDE.repair.most / 2 && most <= HORDE.repair.max, `${most} zombies`);
   run(room, 0.2);
   assert.ok(heard().prize && powered(heard()));
   assert.ok(p.guns.includes('smg') && p.score >= score + STORY.points);
+  assert.ok(room.pickups.list.some((d) => isGunDrop(d.kind) && Math.hypot(d.x - man.pos.x, d.z - man.pos.z) < 3) || p.guns.length > 2, 'and a gun as thanks');
   assert.equal(magOf('smg', heard().prize), LONG_MAG);
   assert.equal(magOf('pistol', true), WEAPONS.pistol.mag);
   run(room, 60, () => calm(room));
@@ -240,13 +248,41 @@ test('the repair takes as long as he stands, brings a big wave, and ends with li
   assert.ok(room.waves.n > 1, 'the waves go on');
 });
 
-test('the horde goes for Diógenes, who falls but does not die', () => {
+test('the horde goes for Diógenes, who falls and waits for help', () => {
   const { room, story, people: [{ player: p }] } = setup();
   toRepair(room, p);
   to(p, { x: room.world.nav.cellX(room.world.home), y: 0.1, z: room.world.nav.cellZ(room.world.home) });
   assert.ok(run(room, 80, () => story.state.man.down), 'left alone he falls');
   assert.equal(story.state.phase, 'repair');
   assert.equal(story.bait, null, 'and is left in peace');
+  run(room, STORY.bleed - 2, () => calm(room));
+  assert.ok(story.state.man.left > 0 && story.state.man.left <= 3, `${story.state.man.left} s left`);
+  to(p, story.man.pos);
+  assert.deepEqual(story.use(p), { do: 'lift' });
+  run(room, 3, () => calm(room));
+  assert.ok(!story.state.man.down && story.state.phase === 'repair');
+});
+
+test('left lying he dies: the power is gone for good, the waves go on and batteries are half as common', () => {
+  const { room, story, people: [{ player: p, heard }] } = setup(), { man } = story;
+  toRepair(room, p);
+  man.hp = 0;
+  run(room, STORY.bleed + 1, () => { calm(room); return story.state.phase === 'failed'; });
+  assert.equal(story.state.phase, 'failed');
+  run(room, 0.2);
+  assert.ok(heard().phase === 'failed' && !powered(heard()) && !onMission(story.state) && !heard().prize);
+  to(p, man.pos);
+  assert.equal(story.use(p), null, 'too late');
+  const { n } = room.waves;
+  assert.ok(run(room, STORY.rest + 1, () => room.waves.n > n), 'the next wave comes');
+  run(room, OUTAGE.cooldown * 3, () => calm(room));
+  assert.ok(story.state.phase === 'failed' && rainAt(room.rain.event, room.clock) === 0);
+  room.pickups.clear();
+  for (let i = 0; i < 400; i++) room.pickups.drop('battery', man.pos.x, man.pos.z);
+  assert.ok(room.pickups.list.length > 140 && room.pickups.list.length < 260, `${room.pickups.list.length} of 400`);
+  room.pickups.clear();
+  for (let i = 0; i < 20; i++) room.pickups.drop('med', man.pos.x, man.pos.z);
+  assert.equal(room.pickups.list.length, 20);
 });
 
 test('later the power fails now and then at night, and comes back by itself or at the press of a button', () => {
@@ -275,5 +311,5 @@ test('whoever joins hears of the mission at once, and a new game begins without 
   room.onDown(p);
   run(room, 13);
   assert.equal(story.state.phase, 'off');
-  assert.ok(room.world.doors.every((o) => !o) && !room.waves.held);
+  assert.ok(room.world.doors.every((o, d) => isGate(d) || !o) && !room.waves.held);
 });

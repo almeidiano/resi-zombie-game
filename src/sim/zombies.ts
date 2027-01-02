@@ -173,7 +173,7 @@ class Zombie implements ZombieState {
     this.tauntT -= dt;
     if (thinking) {
       this.think = 0.22 + Math.random() * 0.1;
-      this.los = dist < 26 && world.hasLineOfSight(a.copy(this.pos).setY(this.pos.y + (this.type === 'bull' ? 3 : 1.5)), player.eye);
+      this.los = dist < 26 && !world.barred(this.pos, player.pos) && world.hasLineOfSight(a.copy(this.pos).setY(this.pos.y + (this.type === 'bull' ? 3 : 1.5)), player.eye);
     }
     this.groan -= dt;
     if (this.groan < 0) {
@@ -183,6 +183,8 @@ class Zombie implements ZombieState {
 
     if (this.state === 'vault') { this.vault(dt, slowest); return true; }
     if (this.wall && this.state === 'chase') { this.scale(dt, slowest); return true; }
+
+    if (this.type === 'bull' && this.state !== 'spawn' && this.state !== 'charge') this.trample(); // a charge takes them on its horns
 
     move.set(0, 0, 0);
     switch (this.state) {
@@ -246,7 +248,7 @@ class Zombie implements ZombieState {
         this.pos.y += this.vel.y * dt;
         // Whoever is in the way takes the pounce, not only the one it was aimed at.
         const caught = !this.hitDone && players.find((p) => p.alive && flat(p.pos, this.pos) < 1.15 && Math.abs(p.pos.y - this.pos.y) < 1.5);
-        if (caught) {
+        if (caught && !world.barred(this.pos, caught.pos)) {
           this.hitDone = true;
           caught.damage(19, this.pos, 6);
           this.vel.x *= 0.2; this.vel.z *= 0.2;
@@ -323,7 +325,7 @@ class Zombie implements ZombieState {
         this.vel.y += this.pull * dt;
         const free = this.glide(a.copy(this.vel), dt);
         const caught = !this.hitDone && players.find((p) => p.alive && flat(p.pos, this.pos) < 1.15 && Math.abs(p.pos.y - this.pos.y) < 1.5);
-        if (caught) { this.hitDone = true; caught.damage(15, this.pos, 5); }
+        if (caught && !world.barred(this.pos, caught.pos)) { this.hitDone = true; caught.damage(15, this.pos, 5); }
         if (!free || this.t > this.swoopT) { this.cooldown = rand(2.2, 3.6); this.set('chase'); }
         break;
       }
@@ -342,7 +344,7 @@ class Zombie implements ZombieState {
           if (beats) host.doors.hit(this.door, this.type);
           else for (const p of players) {
             const d = flat(p.pos, this.pos), off = Math.abs(angleTo(this.yaw, Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z)));
-            if (p.alive && d < 3.1 && (off < 1.1 || d < 0.8) && Math.abs(p.pos.y - this.pos.y) < 2.6) p.damage(45, this.pos, 16, 7);
+            if (p.alive && !world.barred(this.pos, p.pos) && d < 3.1 && (off < 1.1 || d < 0.8) && Math.abs(p.pos.y - this.pos.y) < 2.6) p.damage(45, this.pos, 16, 7);
           }
         }
         if (this.t > 1.15) { this.cooldown = rand(0.8, 1.4); this.set('chase'); }
@@ -371,7 +373,7 @@ class Zombie implements ZombieState {
           this.hurtDone = true;
           if (beats) host.doors.hit(this.door, this.type);
           else for (const p of players) {
-            if (!p.alive || flat(p.pos, this.pos) >= 4.4 || Math.abs(p.pos.y - this.pos.y) >= 2) continue;
+            if (!p.alive || flat(p.pos, this.pos) >= 4.4 || Math.abs(p.pos.y - this.pos.y) >= 2 || world.barred(this.pos, p.pos)) continue;
             if (this.shaken(p)) p.damage(30, this.pos, 11);
           }
         }
@@ -458,6 +460,18 @@ class Zombie implements ZombieState {
     return true;
   }
 
+  /** Right under it is no place to hide from its blows. */
+  trample() {
+    const { host, nav } = this, { back, front, half, high, damage, every, knock } = BULL.under, fwd = this.ahead(step), { trod } = host.horde;
+    for (const p of host.players) {
+      const dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, dy = p.pos.y - this.pos.y, along = dx * fwd.x + dz * fwd.z;
+      if (!p.alive || p.held >= 0 || along < -back || along > front || Math.abs(dx * fwd.z - dz * fwd.x) > half || dy < -1.5 || dy > high || nav.buildingAt(p.pos) >= 0 || host.time < (trod.get(p) ?? 0)) continue;
+      trod.set(p, host.time + every);
+      host.emit({ e: 'punch', p: xyz(p.pos) });
+      p.damage(damage, this.pos, knock);
+    }
+  }
+
   /** Runs straight on, over whoever is in the way, and takes them along on its horns until it stops. */
   charge(dt: number, toPlayer: number) {
     const { nav } = this, { speed, turn: bend, half, far, damage } = BULL.charge;
@@ -508,7 +522,7 @@ class Zombie implements ZombieState {
     if (this.t > 1.3) { this.cooldown = siege >= 0 ? 0.4 : 0.9; this.siege = -1; this.stuck = 0; this.mark.copy(this.pos); this.set('chase'); }
   }
 
-  /** Beats at the shut front door that is in its way, if there is one right here. @returns whether it stays where it is */
+  /** Beats at the shut door or gate that is in its way, if there is one right here. @returns whether it stays where it is */
   batter() {
     const { nav, pos } = this, ahead = this.type === 'bull' ? null : nav.doorAhead(pos.x, pos.z, pos.y, this.type === 'brute' || this.type === 'bloater' ? 4 : 2);
     if (!ahead) return false;
@@ -530,7 +544,7 @@ class Zombie implements ZombieState {
     if (this.t >= at + this.host.strikeDelay && !this.hurtDone) {
       this.hurtDone = true;
       if (this.door >= 0) this.host.doors.hit(this.door, this.type);
-      else if (inReach) this.target?.damage(dmg, this.pos, knock);
+      else if (inReach && this.target && !this.host.world.barred(this.pos, this.target.pos)) this.target.damage(dmg, this.pos, knock);
     }
   }
 
@@ -598,6 +612,7 @@ class Zombie implements ZombieState {
       if (speed < 1e-3) break;
       const hit = world.raycast(b.copy(this.pos).setY(this.pos.y + CHEST), step.copy(v).divideScalar(speed), speed * dt + WINGROOM);
       if (!hit) {
+        if (world.barred(this.pos, step.copy(this.pos).addScaledVector(v, dt))) break;
         if (world.nav.index(this.pos.x + v.x * dt, this.pos.z + v.z * dt) < 0) break; // the edge of the map
         this.pos.addScaledVector(v, dt);
         this.pos.y = Math.max(this.pos.y, world.nav.heightAt(this.pos.x, this.pos.z, this.pos.y) + 0.1);
@@ -727,6 +742,7 @@ export class Horde {
   nextId = Math.floor(Math.random() * 60000);
   fieldT = 0;            // seconds until the way of the bulls is worked out anew
   steady = new WeakMap<HostPlayer, number>(); // until when a player cannot be dazed
+  trod = new WeakMap<HostPlayer, number>();   // until when a player under a bull is not kicked again
   frozen = false;        // see freeze()
 
   constructor(host: Host) { this.host = host; }
@@ -798,5 +814,5 @@ export class Horde {
   /** Takes one away, without a trace. */
   dismiss(z: Zombie) { this.list = this.list.filter((o) => o !== z); this.byId.delete(z.id); }
 
-  clear() { this.list = []; this.byId.clear(); this.steady = new WeakMap(); this.frozen = false; }
+  clear() { this.list = []; this.byId.clear(); this.steady = new WeakMap(); this.trod = new WeakMap(); this.frozen = false; }
 }

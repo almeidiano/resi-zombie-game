@@ -1,4 +1,4 @@
-import { ALCOVE, CELLS, DOOR, FAR_V, FLATS, INNERS, NOTCH, NOTCH_V, PARTY_WALL, PER_STOREY, SIDE, buildingOf, doorAt, doorOf, doorway, flatAt, flatOpen, homeOf, inFlat, innerAt, innerDoor, isFront, isInner, planOf, shellOf, sideOf, storeyOf, windowsOf, type Slab } from './flats.ts';
+import { ALCOVE, CELLS, DOOR, FAR_V, FLATS, INNERS, NOTCH, NOTCH_V, PARTY_WALL, PER_STOREY, SIDE, buildingOf, doorAt, doorOf, doorway, flatAt, flatOpen, homeOf, inFlat, innerAt, innerDoor, isFront, isInner, planOf, shellOf, sideOf, storeyOf, windowsOf, type Slab, gateOf, isGate } from './flats.ts';
 import { seeded, type Triple } from './util.ts';
 
 // The blocks of flats of the condo, which are all the same building and can all be entered. Only what is solid and
@@ -101,7 +101,7 @@ export const PLAN = {
   porch: { v0: end + 0.3, v1: end + 0.6, low: 0.06 },
   /** Along v: the wall with the gate, the front wall upstairs from inside and outside, the first step, the landing and its far wall. */
   gateWall: inside, front, outer: front + 0.2, stairs, landing, back: landing - LANDING,
-  gate: { half: 1.27, height: 2.1, /** how far the leaves stand open, and how wide they are */ open: 1.8, leaf: 1.24 },
+  gate: { half: 1.27, height: 2.1, /** how far the leaves stand open, and how wide they are */ open: 1.8, leaf: 1.24, /** where along v they are when shut */ at: inside + 0.05 },
   window: { half: 1.02 * WIDER, sill: 1.66, top: 2.16 },
   /** On the top storey, where no stairs lead on: it closes the right half of the hall and follows the stairs down to the landing. */
   parapet: { height: 1, thick: 0.12 },
@@ -176,9 +176,6 @@ const foot = stairs + TREAD / 2, head = landing - TREAD / 2;
 const PORCH = { v0: PLAN.porch.v0 - 0.15, v1: PLAN.porch.v1 + 0.15 };
 /** The blocks beside the entrance. */
 export const BLOCK = { u: SHELL.slot + 0.31, half: 0.49, high: 0.3 };
-
-/** Hinge and end of each leaf of the open gate. */
-export const LEAVES = [-1, 1].map((s) => ({ s, u0: s * gate.half, v0: inside, u1: s * (gate.half - Math.cos(gate.open) * gate.leaf), v1: inside - Math.sin(gate.open) * gate.leaf }));
 
 // ---------- what is solid
 
@@ -332,7 +329,6 @@ function solids() {
       for (const s of [-1, 1]) along(s * gate.half, inside, end, 0, y + gate.height);
       deck(-gate.half, gate.half, inside, y + gate.height, end);
       across(stairs, -half, -mid, y, y + room); // the store room under the stairs
-      for (const l of LEAVES) quad([l.u0, y, l.v0], [l.u1, y, l.v1], [l.u1, y + gate.height, l.v1], [l.u0, y + gate.height, l.v0]);
     }
     const rise = riseOf(k), next = floorOf(k + 1);
     deck(mid, half, foot, y, head, y + rise);
@@ -541,6 +537,7 @@ function withFlats(hall: House): House {
     },
     door(k, u, v) {
       const d = way(k, u, v), f = flat(k, u, v), n = f < 0 ? -1 : innerAt(Math.abs(u), v, CELL);
+      if (!k && Math.abs(u) < gate.half && v >= gate.at - CELL / 2 && v < gate.at + CELL / 2) return gateOf(hall.home);
       return d >= 0 ? doorOf(hall.home, d) : n >= 0 ? innerDoor(doorOf(hall.home, f), n) : -1;
     },
     flat: (k, u, v) => { const f = Math.max(way(k, u, v), flat(k, u, v)); return f < 0 ? -1 : doorOf(hall.home, f); },
@@ -557,6 +554,7 @@ export function frontDoor(door: number, off = 0): Triple {
 }
 /** The wall a door is in, in the axes of its building: one where v is always the same (`across`) or u, and the middle of the door. */
 export function placeOf(door: number): { u: number; v: number; across: boolean } {
+  if (isGate(door)) return { u: 0, v: gate.at, across: true };
   const flat = homeOf(door), s = sideOf(flat);
   if (!isInner(door)) return { u: s * half, v: doorAt(flat), across: false };
   const { a, v, across } = INNERS[door - innerDoor(flat, 0)];

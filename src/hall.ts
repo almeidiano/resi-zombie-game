@@ -4,8 +4,9 @@ import { ALONG, BESIDE, FIRST, NARROW, THINGS_MADE, UNDER, extinguisher, mat, pi
 import { DOOR_MADE, DoorLeaves, doorFrame, doorPlate, doorSill, lookOf } from './doors.ts';
 import { FlatView } from './flats.ts';
 import { Faces, ball, lean, madeOf, merge, see, sparse, tube, type Space } from './lowpoly.ts';
-import { DOOR, PER_STOREY, doorAt, doorOf, sideOf } from './sim/flats.ts';
-import { LEAVES, PLAN, SHELL, SITES, TOWER, WINDOWS, around, floorOf, parapetAt, riseOf, type Site } from './sim/building.ts';
+import { DOOR, GATE_FROM, PER_STOREY, doorAt, doorOf, gateOf, sideOf } from './sim/flats.ts';
+import { BROKEN, SHUT } from './sim/doors.ts';
+import { PLAN, SHELL, SITES, TOWER, WINDOWS, around, floorOf, parapetAt, riseOf, type Site } from './sim/building.ts';
 import { seeded, type Point, type Triple } from './sim/util.ts';
 import { INDOORS, surfaceMaterial } from './surfaces.ts';
 
@@ -191,7 +192,6 @@ function hall(building: number, k: number, look: Look, faces: Faces, solid: THRE
     faces.quad([-g, h, wallV], [g, h, wallV], [g, h, end], [-g, h, end], CEILING);
     faces.quad([-g, y, end], [-g, y, wallV], [-g, h, wallV], [-g, h, end], '#b9ab8a');
     faces.quad([g, y, wallV], [g, y, end], [g, h, end], [g, h, wallV], '#b9ab8a');
-    for (const l of LEAVES) leaf(faces, l, y);
     for (const s of [-1, 1]) { const [l, r] = along(s, front - 0.27, front); faces.box(wallOf(s), l, r, y, top, 0, 0.035, walls.low ?? walls.color); faces.box(wallOf(s), l, r, y, y + 0.09, 0, 0.05, SKIRT); } // it carries the wall upstairs
   }
 
@@ -288,15 +288,84 @@ function ledge(out: Faces, color: string) {
   out.quad([-mid, h, stairs], [mid, h, stairs], [mid, parapetAt(landing), landing], [-mid, parapetAt(landing), landing], cap);
 }
 
-/** One leaf of the gate: bars in a frame. */
-function leaf(out: Faces, { u0, v0, u1, v1 }: (typeof LEAVES)[number], y: number) {
-  const long = Math.hypot(u1 - u0, v1 - v0), du = (u1 - u0) / long, dv = (v1 - v0) / long;
-  const m: Space = (a, h, d) => [u0 + du * a - dv * d, y + h, v0 + dv * a + du * d];
-  const t = 0.016, h = gate.height - 0.04;
-  for (const a of [0, long - 0.035]) out.box(m, a, a + 0.035, 0.03, h, -t, t, GRILLE, true);
-  for (const b of [0.03, 0.75, 1.02, h - 0.035]) out.box(m, 0.035, long - 0.035, b, b + 0.035, -t, t, GRILLE, true);
-  const n = Math.round(long / 0.113);
-  for (let i = 1; i < n; i++) { const a = (long * i) / n; out.box(m, a - 0.008, a + 0.008, 0.06, h - 0.03, -0.008, 0.008, GRILLE, true); }
+/** One leaf of the gate, bars in a frame, from its hinge along x. `bend` is how far it is out of true at a point of it, once the horde is through. */
+function leafShape(bend: (a: number, b: number) => number = () => 0) {
+  return madeOf('metal', MADE, () => {
+    const out = new Faces(), long = gate.leaf, t = 0.016, h = gate.height - 0.04, parts = 6;
+    const m: Space = (a, b, d) => [a, b, d + bend(a / long, b / h)];
+    /** In pieces, so that it can bend. */
+    const bar = (a0: number, a1: number, b0: number, b1: number, d: number, along: boolean) => {
+      for (let i = 0; i < parts; i++) {
+        const at = (from: number, to: number, k: number) => from + ((to - from) * k) / parts;
+        if (along) out.box(m, at(a0, a1, i), at(a0, a1, i + 1), b0, b1, -d, d, GRILLE, true); else out.box(m, a0, a1, at(b0, b1, i), at(b0, b1, i + 1), -d, d, GRILLE, true);
+      }
+    };
+    for (const a of [0, long - 0.035]) bar(a, a + 0.035, 0.03, h, t, false);
+    for (const b of [0.03, 0.75, 1.02, h - 0.035]) bar(0.035, long - 0.035, b, b + 0.035, t, true);
+    const n = Math.round(long / 0.113);
+    for (let i = 1; i < n; i++) { const a = (long * i) / n; bar(a - 0.008, a + 0.008, 0.06, h - 0.03, 0.008, false); }
+    return out.geometry();
+  });
+}
+/** Dented where it was beaten, and its free corner folded over. */
+const dent = (way: number) => (a: number, b: number) => way * (0.17 * Math.sin(Math.PI * a) * Math.exp(-(((b - 0.5) / 0.22) ** 2)) + 0.12 * a * a * b * b - 0.06 * Math.sin(2 * Math.PI * b) * a);
+
+const _m = new THREE.Matrix4(), _n = new THREE.Matrix4();
+
+/** The gates of all entrances. Their leaves move, and are seen from afar as well. */
+export class Gates {
+  group = new THREE.Group();
+  /** Whole ones, and the bent one of each side. */
+  #meshes: THREE.InstancedMesh[];
+  /** For each building: from 0 to 1 how far its gate is open, and broken, and what is left of the last blow. */
+  #state = SITES.map(() => ({ open: 1, bent: 0, shake: 0 }));
+  #time = 0;
+  #drawn = false;
+
+  /** @param material one made for things that move */
+  constructor(material: THREE.Material) {
+    this.#meshes = [leafShape(), leafShape(dent(1)), leafShape(dent(-1))].map((shape, k) => {
+      const count = SITES.length * (k ? 1 : 2), mesh = new THREE.InstancedMesh(shape, material, count);
+      mesh.geometry.setAttribute('spot', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count }, (_, i) => (i * 0.618) % 1), 1));
+      mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+      for (let i = 1; i < count; i++) mesh.setColorAt(i, new THREE.Color(1, 1, 1));
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      return mesh;
+    });
+    this.group.add(...this.#meshes);
+  }
+
+  bang(door: number) { const g = this.#state[door - GATE_FROM]; if (g) g.shake = 1; }
+
+  /** @param states what each door is */
+  update(dt: number, states: ArrayLike<number>) {
+    this.#time += dt;
+    let moved = !this.#drawn;
+    this.#state.forEach((g, k) => {
+      const state = states[gateOf(k)], open = state === SHUT ? 0 : 1, bent = state === BROKEN ? 1 : 0;
+      if (g.open === open && g.bent === bent && !g.shake) return;
+      moved = true;
+      g.open = !this.#drawn || Math.abs(open - g.open) < 0.004 ? open : g.open + (open - g.open) * (1 - Math.exp(-dt * 7));
+      g.bent = bent;
+      g.shake = g.shake < 0.01 ? 0 : g.shake * Math.exp(-dt * 7);
+    });
+    if (!moved) return;
+    this.#drawn = true;
+    const counts = [0, 0, 0];
+    SITES.forEach(({ turn, toWorld }, k) => {
+      const g = this.#state[k];
+      for (const s of [-1, 1]) {
+        const kind = g.bent ? (s < 0 ? 1 : 2) : 0, jolt = g.shake * Math.sin(this.#time * 60 + k + s) * 0.035;
+        // Bent ones hang at odd angles, one of them off its upper hinge.
+        const swing = g.bent ? (s < 0 ? 1.28 : 1.62) : g.open * gate.open + Math.abs(jolt);
+        _m.makeRotationY(turn + Math.atan2(Math.sin(swing), -s * Math.cos(swing))).setPosition(...toWorld(s * gate.half, floorOf(0), gate.at));
+        if (g.bent) _m.multiply(_n.makeRotationZ(s < 0 ? -0.05 : -0.09)).multiply(_n.makeRotationX(s < 0 ? 0.04 : -0.07));
+        this.#meshes[kind].setMatrixAt(counts[kind]++, _m);
+      }
+    });
+    this.#meshes.forEach((m, i) => { m.count = counts[i]; m.instanceMatrix.needsUpdate = true; });
+  }
 }
 
 /** What people have put on the floors and walls, and what time did to them. */
@@ -439,6 +508,7 @@ export class Halls {
   #dim: (building: number, gone: boolean) => void;
   flats: FlatView;
   doors: DoorLeaves;
+  gates: Gates;
   /** What all the other lamps of the halls give, which nobody stands close to. */
   #lamp = { value: new THREE.Color(0) };
   #time = 0;
@@ -457,7 +527,9 @@ export class Halls {
     });
     this.at = { building: 0, lamp: this.lamps[0], flame: false };
     this.flats = new FlatView(places, this.afar.behind, this.bulbs);
-    this.doors = new DoorLeaves(surfaceMaterial({ moves: true, reflect: 0.15, wear: INDOORS, lamp: this.#lamp }));
+    const moving = surfaceMaterial({ moves: true, reflect: 0.15, wear: INDOORS, lamp: this.#lamp });
+    this.doors = new DoorLeaves(moving);
+    this.gates = new Gates(moving);
   }
 
   /** Its gate, its windows and the door on its roof all look to the front. From behind one sees into it through a flat at most. */
@@ -493,6 +565,7 @@ export class Halls {
     this.flats.update(dt, doors, locked, searched, eye, outside, power, dark);
     this.afar.update(eye, [this.flats.day.value, this.flats.lamp.value, this.#lamp.value]);
     this.doors.update(dt, doors, locked, near, this.flats.shown());
+    this.gates.update(dt, doors);
     this.bulbs.color.set(out ? '#8fa6c4' : WARM).multiplyScalar(out ? 0.35 : 1);
 
     const { y, toLocal } = SITES[home], [u, v] = toLocal(body.x, body.z), h = body.y - y, a = Math.abs(u);

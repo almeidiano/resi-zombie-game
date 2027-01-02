@@ -3,10 +3,12 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { BULL } from './bull.ts';
 import { DOORWAYS, GATE, HOUSES, PLAN, SITES, buildingTriangles, floorOf, placeOf } from './building.ts';
 import { FENCES, entranceTriangles, groundTriangles, measureGround, type Heights } from './entrance.ts';
-import { DOOR, DOOR_NUMBERS, INNERS, INNER_TOP, PER_STOREY, doorOf, flatAt, innerAt, innerDoor } from './flats.ts';
+import { DOOR, DOOR_NUMBERS, INNERS, INNER_TOP, PER_STOREY, doorOf, flatAt, gateOf, innerAt, innerDoor } from './flats.ts';
 import { BORDER, SUMMIT, landTriangles, toBorder, within } from './land.ts';
 import { NavGrid } from './nav.ts';
 import { upperTriangles } from './upper.ts';
+import { OPEN, SHUT } from './doors.ts';
+import type { Point } from './util.ts';
 
 const _ray = new THREE.Ray(), _los = new THREE.Vector3();
 /** Which way u points in each building, and how far from its middle a ray has to pass to have nothing to do with the doors. */
@@ -67,8 +69,22 @@ export class Collision {
   }
 
   setDoor(door: number, state: number) { this.doors[door] = state; this.nav.setDoor(door, !state); }
-  /** Shuts them all. */
-  resetDoors() { this.doors.fill(0); this.nav.shutDoors(); }
+  /** Shuts them all, but for the gates of the entrances, which stand open. */
+  resetDoors() {
+    this.doors.fill(0); this.nav.shutDoors();
+    SITES.forEach((_, k) => { this.doors[gateOf(k)] = OPEN; });
+  }
+
+  /** Is a shut gate between two points, given by where the feet are? One sees and shoots through it, but nobody strikes through it. */
+  barred(a: Point, b: Point) {
+    const { half, height, at } = PLAN.gate;
+    for (let k = 0; k < SITES.length; k++) {
+      if (this.doors[gateOf(k)] !== SHUT) continue;
+      const S = SITES[k], [u0, v0] = S.toLocal(a.x, a.z), [u1, v1] = S.toLocal(b.x, b.z), t = (at - v0) / (v1 - v0);
+      if (t > 0 && t < 1 && Math.abs(u0 + (u1 - u0) * t) < half && a.y + (b.y - a.y) * t - S.y < floorOf(0) + height) return true;
+    }
+    return false;
+  }
 
   /** How far along a ray a shut door is, which one, and in which building; Infinity if there is none. */
   doorOnWay(o: THREE.Vector3, d: THREE.Vector3, far: number): [far: number, door: number, building: number] {
@@ -100,7 +116,13 @@ export class Collision {
   keepOut(p: THREE.Vector3, radius: number) {
     const c = this.nav.indoorCell(p.x, p.z, p.y);
     if (c < 0) return;
-    const b = this.nav.houseOf(c).home, S = SITES[b], [u, v] = S.toLocal(p.x, p.z), door = doorIn(b, u, p.y - S.y + 0.5, v, radius);
+    const b = this.nav.houseOf(c).home, S = SITES[b], [u, v] = S.toLocal(p.x, p.z), { half, height, at } = PLAN.gate;
+    if (this.doors[gateOf(b)] === SHUT && Math.abs(u) < half && Math.abs(v - at) < radius && p.y - S.y < floorOf(0) + height) {
+      const by = (v < at ? -radius : radius) - (v - at), [ax, az] = AXES[b];
+      p.x -= az * by; p.z += ax * by;
+      return;
+    }
+    const door = doorIn(b, u, p.y - S.y + 0.5, v, radius);
     if (door < 0 || this.doors[door]) return;
     const wall = placeOf(door), off = wall.across ? v - wall.v : u - wall.u, by = (off < 0 ? -radius : radius) - off, [ax, az] = AXES[b];
     if (wall.across) { p.x -= az * by; p.z += ax * by; } else { p.x += ax * by; p.z += az * by; }

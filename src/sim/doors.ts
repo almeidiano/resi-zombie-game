@@ -1,20 +1,21 @@
 import { PLAN, SITES, floorOf, frontDoor, placeOf } from './building.ts';
 import type { Collision } from './collision.ts';
-import { DOOR, FLATS, FLAT_SITE, INNER, PER_STOREY, buildingOf, doorOf, flatAt, homeOf, inFlat, innerDoor, isInner, storeyOf } from './flats.ts';
+import { DOOR, FLATS, FLAT_SITE, INNER, PER_STOREY, buildingOf, doorOf, flatAt, homeOf, inFlat, gateOf, innerDoor, isGate, isInner, storeyOf } from './flats.ts';
 import type { Host, HostPlayer } from './host.ts';
 import type { ZombieType } from './types.ts';
 import { seeded, type Point, type Triple } from './util.ts';
 
 // The doors of the flats: the front doors, and inside those of the bedrooms and of the bathroom. E opens and shuts them, and the
-// horde beats down the ones that are in its way. Some front doors are locked, other ones in every game. How each of them is stands
+// horde beats down the ones that are in its way. The gate of each entrance is one too: of steel, open when a game begins, and
+// shot through between its bars. Some front doors are locked, other ones in every game. How each of them is stands
 // in Collision.doors and Collision.locked, where whoever looks for a way or shoots needs it; here is what changes it.
 
 /** What a door can be. A broken one stays open for the rest of the game. */
 export const SHUT = 0, OPEN = 1, BROKEN = 2;
 export type DoorState = typeof SHUT | typeof OPEN | typeof BROKEN;
-/** hp, inner: what it takes to beat down a front door, and one inside a flat; reach: how close one has to be to its middle to use it; blow: what each kind does to it. */
-export const DOORS: { hp: number; inner: number; reach: number; blow: Record<ZombieType, number> } = {
-  hp: 190, inner: 80, reach: 1.7, blow: { walker: 12, runner: 8, bloater: 34, flyer: 7, brute: 70, bull: 0 },
+/** hp, inner, gate: what it takes to beat down a front door, one inside a flat, and the gate of an entrance; reach: how close one has to be to its middle to use it; blow: what each kind does to it. */
+export const DOORS: { hp: number; inner: number; gate: number; reach: number; blow: Record<ZombieType, number> } = {
+  hp: 190, inner: 80, gate: 900, reach: 1.7, blow: { walker: 12, runner: 8, bloater: 34, flyer: 7, brute: 70, bull: 0 },
 };
 /**
  * How many of the four flats on a storey are not locked: one of these numbers is drawn for every storey of every building in each game, and then
@@ -39,19 +40,20 @@ const middles = new Map<number, Triple>();
 /** The middle of a door, on the floor. */
 export function middleOf(door: number): Triple {
   let at = middles.get(door);
-  if (!at) { const { u, v } = placeOf(door); middles.set(door, (at = isInner(door) ? SITES[buildingOf(door)].toWorld(u, floorOf(storeyOf(homeOf(door))), v) : frontDoor(door))); }
+  if (!at) { const { u, v } = placeOf(door); middles.set(door, (at = isInner(door) || isGate(door) ? SITES[buildingOf(door)].toWorld(u, floorOf(storeyOf(homeOf(door))), v) : frontDoor(door))); }
   return at;
 }
 
-/** The doors close enough to be used from here: in the hall the front doors, in a flat its own ones. */
+/** The doors close enough to be used from here: in the hall the front doors and the gate, in a flat its own ones, and from the street a gate. */
 function around(world: Collision, p: Point, slack: number): { door: number; x: number; z: number; far: number }[] {
-  const c = world.nav.index(p.x, p.z, p.y);
-  if (!world.nav.indoors(c)) return [];
+  const c = world.nav.index(p.x, p.z, p.y), near = (doors: number[]) => doors.filter((d) => world.doors[d] !== BROKEN).map((door) => { const [x, , z] = middleOf(door), dx = x - p.x, dz = z - p.z; return { door, x: dx, z: dz, far: Math.hypot(dx, dz) }; })
+    .filter(({ door, far }) => far < DOORS.reach * slack && Math.abs(middleOf(door)[1] - p.y) < 1.2);
+  if (!world.nav.indoors(c)) return near(SITES.map((_, k) => gateOf(k)));
   const { home } = world.nav.houseOf(c), S = SITES[home], k = Math.round((p.y - S.y - PLAN.ground) / PLAN.storey), [u, v] = S.toLocal(p.x, p.z);
   if (k < 0 || k >= PLAN.storeys) return [];
   const first = doorOf(home, k * PER_STOREY), mine = first + flatAt(u, v), list = inFlat(u, v) ? [mine, ...Array.from({ length: INNER }, (_, n) => innerDoor(mine, n))] : [0, 1, 2, 3].map((f) => first + f);
-  return list.filter((d) => world.doors[d] !== BROKEN).map((door) => { const [x, , z] = middleOf(door), dx = x - p.x, dz = z - p.z; return { door, x: dx, z: dz, far: Math.hypot(dx, dz) }; })
-    .filter(({ door, far }) => far < DOORS.reach * slack && Math.abs(middleOf(door)[1] - p.y) < 1.2);
+  if (!k && !inFlat(u, v)) list.push(gateOf(home));
+  return near(list);
 }
 
 /** The door that E is for, if there is one. Of two it is the one that somebody who looks this way means. It may be locked. */
@@ -107,7 +109,7 @@ export class Doors {
   /** Is someone standing where the leaf has to go? */
   #inTheWay(door: number) {
     const { toLocal } = SITES[buildingOf(door)], y = middleOf(door)[1], at = placeOf(door);
-    const there = ({ x, y: h, z }: Point) => { if (Math.abs(h - y) > 1.5) return false; const [u, v] = toLocal(x, z), [off, side] = at.across ? [v - at.v, u - at.u] : [u - at.u, v - at.v]; return Math.abs(off) < 0.5 && Math.abs(side) < DOOR.half + 0.15; };
+    const there = ({ x, y: h, z }: Point) => { if (Math.abs(h - y) > 1.5) return false; const [u, v] = toLocal(x, z), [off, side] = at.across ? [v - at.v, u - at.u] : [u - at.u, v - at.v]; return Math.abs(off) < 0.5 && Math.abs(side) < (isGate(door) ? PLAN.gate.half : DOOR.half) + 0.15; };
     return this.host.players.some((p) => p.alive && there(p.pos)) || this.host.horde.list.some((z) => z.alive && there(z.pos));
   }
 
@@ -124,7 +126,7 @@ export class Doors {
   /** A blow of the horde. */
   hit(door: number, by: ZombieType) {
     if (this.host.world.doors[door] !== SHUT) return;
-    const full = isInner(door) ? DOORS.inner : DOORS.hp, left = (this.hp.get(door) ?? full) - DOORS.blow[by];
+    const full = isGate(door) ? DOORS.gate : isInner(door) ? DOORS.inner : DOORS.hp, left = (this.hp.get(door) ?? full) - DOORS.blow[by];
     this.hp.set(door, left);
     if (left > 0) this.host.emit({ e: 'bang', n: door, p: middleOf(door), d: 1 - left / full });
     else this.#set(door, BROKEN);

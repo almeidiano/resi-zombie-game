@@ -5,6 +5,7 @@ import { BLOOD } from './blood.ts';
 import { lookOf } from './doors.ts';
 import { BULL } from './sim/bull.ts';
 import { BROKEN, SHUT } from './sim/doors.ts';
+import { isGate } from './sim/flats.ts';
 import type { GameEvent } from './sim/host.ts';
 import { TYPES, type ZombieType } from './sim/types.ts';
 import { clamp, type Triple } from './sim/util.ts';
@@ -13,9 +14,9 @@ import { GRENADE, describeGrenades, describeSupply } from './sim/weapons.ts';
 
 /** The same once it lies on something. */
 const DRIED = Object.fromEntries(Object.entries(BLOOD).map(([k, c]) => [k, `#${new THREE.Color(c).multiplyScalar(0.42).getHexString()}`])) as typeof BLOOD;
-const HINTS: Partial<Record<number, string>> = { 1: 'Andarilhos: lentos, mas arranham de perto', 2: 'Saltadores: agacham e depois pulam em você', 3: 'Inchados: desvie do ácido e pule o tremor', 5: 'Harpias: quando uma gritar acima de você, saia do lugar' };
+const HINTS: Partial<Record<number, string>> = { 1: 'Andarilhos: lentos, mas arranham de perto', 2: 'Saltadores: agacham e depois pulam em você', 3: 'Inchados: desvie do ácido e pule o tremor', 6: 'Harpias: quando uma gritar acima de você, saia do lugar' };
 /** How to survive each boss. */
-const BOSS_HINTS: Partial<Record<ZombieType, string>> = { brute: 'desvie das pedras e fique longe dos braços dele', bull: 'desvie da investida, pule o pisão e não entre nos prédios' };
+const BOSS_HINTS: Partial<Record<ZombieType, string>> = { brute: 'desvie das pedras e fique longe dos braços dele', bull: 'desvie da investida, pule o pisão, não fique embaixo dele nem entre nos prédios' };
 /** 'Touro: desvie da investida, ...' With several kinds only their number: two hints are more than anyone reads. */
 export function describeBosses(list: ZombieType[]) {
   const kinds = [...new Set(list)], names = kinds.map((k) => { const n = list.filter((t) => t === k).length; return n > 1 ? `${n} ${TYPES[k].plural}` : TYPES[k].name; });
@@ -26,6 +27,15 @@ const _p = new THREE.Vector3(), _d = new THREE.Vector3();
 const at = (a: Triple, up = 0) => _p.set(a[0], a[1] + up, a[2]);
 
 const jolt = (player: Player, p: Triple, most: number, reach: number) => { player.shakeAmt = Math.max(player.shakeAmt, clamp(most * (1.2 - Math.hypot(player.pos.x - p[0], player.pos.z - p[2]) / reach), 0, most)); };
+
+/** A column of dust where something heavy comes down, and a wall of it that rolls outwards. */
+function dustCloud(air: Game['air'], p: Triple) {
+  for (let i = 0; i < 12; i++) air.puff(at(p, 0.4), { dark: 0.45, thick: 0.7, size: 1.3, grow: 2.2, life: 2.6, up: 1.8, spread: 2 });
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), out = 5 + Math.random() * 5;
+    air.puff(_p.set(p[0] + x, p[1] + 0.35, p[2] + z), { dark: 0.4, thick: 0.65, size: 1, grow: 1.9, life: 2.2, up: 0.25, out: [x * out, z * out] });
+  }
+}
 
 /** Turns what happened in the simulation, here or on the server, into sights and sounds. */
 export function playEvent(game: Game, ev: GameEvent) {
@@ -82,10 +92,11 @@ export function playEvent(game: Game, ev: GameEvent) {
       if (ev.b >= 0 && ev.b === game.world.nav.buildingAt(player.pos)) { hud.banner('Covardia é morte!', 'Saia do prédio'); audio.title('coward'); }
       break;
     case 'stomp':
-      fx.shockwave(at(ev.p), BULL.stomp.reach);
-      fx.burst(at(ev.p, 0.2), { n: 36, color: '#8d7b62', speed: 7, size: 0.16, life: 0.9 });
+      fx.slam(at(ev.p), BULL.stomp.reach);
+      dustCloud(game.air, ev.p);
       audio.slam(_p);
-      jolt(player, ev.p, 1, 18);
+      audio.crash(_p);
+      jolt(player, ev.p, 1.6, 30);
       break;
     case 'ram': {
       const { nav } = game.world;
@@ -134,14 +145,27 @@ export function playEvent(game: Game, ev: GameEvent) {
     }
     case 'door': {
       const what = ev.s === BROKEN ? 'broken' : ev.s === SHUT ? 'shut' : 'open';
-      audio.door(what, at(ev.p, 1));
+      const iron = isGate(ev.n);
+      if (iron) audio.gate(what, at(ev.p, 1)); else audio.door(what, at(ev.p, 1));
       if (ev.s !== BROKEN) break;
+      if (iron) {
+        fx.burst(at(ev.p, 1.1), { n: 34, color: '#ffc46a', shine: 5, speed: 5.5, size: 0.04, life: 0.6 });
+        fx.burst(at(ev.p, 0.9), { n: 14, color: '#55585a', speed: 3.6, size: 0.08, life: 0.9 });
+        jolt(player, ev.p, 0.55, 12);
+        break;
+      }
       fx.burst(at(ev.p, 1.1), { n: 30, color: lookOf(ev.n).leaf, speed: 4.5, size: 0.1, life: 0.9 });
       fx.burst(at(ev.p, 0.8), { n: 12, color: '#3f2f22', speed: 3.4, size: 0.07, life: 0.8 });
       jolt(player, ev.p, 0.35, 9);
       break;
     }
     case 'bang':
+      if (isGate(ev.n)) {
+        game.world.halls.gates.bang(ev.n);
+        audio.clang(at(ev.p, 1), ev.d);
+        if (Math.hypot(player.pos.x - ev.p[0], player.pos.z - ev.p[2]) < 25) fx.burst(at(ev.p, 1.2), { n: 5, color: '#ffc46a', shine: 5, speed: 2.6, size: 0.03, life: 0.35 });
+        break;
+      }
       game.world.halls.doors.bang(ev.n, ev.d);
       audio.knock(at(ev.p, 1), ev.d);
       if (Math.hypot(player.pos.x - ev.p[0], player.pos.z - ev.p[2]) < 25) fx.burst(at(ev.p, 1.2), { n: 4, color: lookOf(ev.n).leaf, speed: 2, size: 0.045, life: 0.6 });
