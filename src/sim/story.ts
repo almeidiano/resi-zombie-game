@@ -13,13 +13,13 @@ import { clamp, xyz, type Point, type Triple } from './util.ts';
 import { noRounds, type PickupKind } from './weapons.ts';
 
 // The mission of the first night. Lightning strikes the generator at the sports court. Diógenes, the caretaker, limps there from
-// the gate, and needs three fuses out of the flats and somebody to keep the horde off him while he works. Afterwards the power
+// the gate, and needs two fuses out of the flats and somebody to keep the horde off him while he works. Afterwards the power
 // fails now and then at night, until someone presses the button of the generator or it comes back by itself.
 // All that players may know is in `state`, which is sent to them as it is. Where the fuses are is not in it.
 
 export type Phase = 'off' | 'omen' | 'strike' | 'call' | 'talk' | 'walk' | 'look' | 'search' | 'repair' | 'idle' | 'outage';
 /** omen, strike: seconds everyone watches the generator, before and after the lightning; talk, look: seconds he speaks; repair: seconds of work; stage: length of each part of it; gloom: how long the last part is dark. */
-export const STORY = { omen: 1.5, strike: 3.4, talk: 19, look: 16, repair: 90, stage: 30, gloom: 5, fuses: 3, hint: 28, follow: 15, pace: 1.75, rest: 15, points: 500, press: 150 };
+export const STORY = { omen: 1.5, strike: 3.4, talk: 19, look: 16, repair: 90, stage: 30, gloom: 5, fuses: 2, hint: 28, follow: 15, pace: 1.75, rest: 15, points: 500, press: 150 };
 /**
  * How the first night comes: rain sets in `before` seconds ahead of it and takes `rise` to get heavy, and lightning strikes once it has been
  * dark for `dark`. A wave that would begin less than `hold` before that waits.
@@ -297,7 +297,7 @@ export class Story {
     } else host.pickups.drop(content === 'pistol' ? host.pickups.anyAmmo() : content, at.x, at.z, at.y + 0.2);
   }
 
-  /** Hides the fuses in three of the flats that are not locked in this game. */
+  /** Hides the fuses in two of the flats that are not locked in this game. */
   #hide() {
     const { state, hidden } = this, shuffled = <T>(list: T[]) => list.map((v) => [Math.random(), v] as const).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
     state.flats = shuffled(MISSION_FLATS.filter((f) => !this.host.world.locked[doorOf(FLAT_SITE, f)]));

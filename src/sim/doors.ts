@@ -18,7 +18,7 @@ export const DOORS: { hp: number; inner: number; reach: number; blow: Record<Zom
 };
 /**
  * How many of the four flats on a storey are not locked: one of these numbers is drawn for every storey of every building in each game, and then
- * which flats they are. In the building of the mission it is always `mission`, as the fuses are in three of them.
+ * which flats they are. In the building of the mission it is always `mission`, as the fuses are in some of them.
  */
 export const UNLOCKED = { each: [1, 2, 2, 3], mission: 2 };
 

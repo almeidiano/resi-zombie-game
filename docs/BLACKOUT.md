@@ -11,7 +11,7 @@ The first mission of the game. It runs by the same rules alone and in a room: `S
 3. He limps to the generator, but only with company (`STORY.follow`), and many zombies come for him. He falls, but never dies:
    somebody helps him up. Near the generator no more of them come, and he has time to look at it.
    While players search the flats he puts his lantern out and hides beside the generator: the horde goes for players only, and more of it comes.
-4. Three fuses are burnt. Spare ones lie in three of the eight flats of Bloco V that are not locked, others in every game. He remembers
+4. Two fuses are burnt. Spare ones lie in two of the eight flats of Bloco V that are not locked, others in every game. He remembers
    the storey and then the flat over the radio if nobody finds them (`STORY.hint`). A zombie waits in one of the wardrobes.
 5. Whoever carries a fuse can only fire the pistol, and drops it by falling.
 6. He repairs the generator while a big wave comes in three stages. The lantern goes out in the third, and a Brute comes.

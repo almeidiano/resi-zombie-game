@@ -16,12 +16,12 @@ import { angleTo, clamp, type Point, type Triple } from './sim/util.ts';
 // All of it follows from the state that src/sim/story.ts keeps, here or on the server, and from how that changes.
 
 const BLOCK = `Bloco ${SITES[FLAT_SITE].name}`;
-const COLORS = ['#d8362b', '#2f7fd6', '#e3b322'];
+const COLORS = ['#d8362b', '#2f7fd6'];
 /** What he says: how many seconds into a part of the mission, and what. The last line stays for a while. */
 const LINES: Partial<Record<Phase, [at: number, text: string][]>> = {
   call: [[1.5, 'Alô, alguém na escuta? Aqui é o Diógenes, da portaria! Um raio acertou o gerador da quadra!'], [7.5, 'Vem até a entrada do residencial, que eu explico.']],
   talk: [[0, 'Ainda bem que você veio! Viu o clarão? O raio caiu bem no gerador da quadra.'], [5, 'Sem luz, essas coisas ficam piores. Eu sei consertar, mas a minha perna está ruim.'], [10.5, 'Vou andando até lá, devagar. Não me deixe sozinho no caminho!'], [15, 'Se eu cair, me ajude a levantar. Vamos!']],
-  look: [[0, 'Deixa eu ver… Queimou tudo. Os três fusíveis já eram.'], [4, `Tem fusível guardado nos apartamentos do ${BLOCK}, mas escada eu não subo.`], [7.8, 'Procure nas gavetas, nos armários, até na geladeira. E cuidado com o que tem lá dentro!'], [11.8, 'Eu apago o lampião e fico escondido aqui do lado do gerador. Assim eles não me acham.']],
+  look: [[0, 'Deixa eu ver… Queimou tudo. Os dois fusíveis já eram.'], [4, `Tem fusível guardado nos apartamentos do ${BLOCK}, mas escada eu não subo.`], [7.8, 'Procure nas gavetas, nos armários, até na geladeira. E cuidado com o que tem lá dentro!'], [11.8, 'Eu apago o lampião e fico escondido aqui do lado do gerador. Assim eles não me acham.']],
 };
 const TYPING = 28; // letters in a second
 const STAGES = ['É isso! Agora preciso de um minuto e meio. Segurem eles!', 'Estou quase na metade! Tem coisa voando e coisa inchada vindo aí!', 'Está tudo escuro! Alguma coisa grande está vindo!'];
@@ -221,7 +221,7 @@ export class StoryView {
     }
     if (now.prize && !was.prize) { hud.banner('A luz voltou', `+${STORY.points} pontos e submetralhadora com pente de 64`); audio.title('won'); }
     if (now.phase === 'repair' && now.stage > was.stage && STAGES[now.stage]) this.say(STAGES[now.stage]);
-    if (now.placed > was.placed && now.phase === 'search') { audio.fuse(); const left = STORY.fuses - now.placed; this.say(left === 1 ? 'Boa! Agora só falta um.' : 'Boa! Ainda faltam dois.', 4); }
+    if (now.placed > was.placed && now.phase === 'search') { audio.fuse(); this.say('Boa! Agora só falta um.', 4); }
     if (now.mine > was.mine) { audio.fuse(); hud.toast('Fusível com você: leve ao Diógenes, na quadra'); }
     if (now.mine < was.mine && now.placed === was.placed) hud.toast('Você largou o fusível');
     if (now.searched > was.searched) for (const n of s.searched.slice(was.searched)) audio.drawer(spotOf(n).kind, SPOT_AT[n]);

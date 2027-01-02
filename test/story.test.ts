@@ -153,7 +153,7 @@ test('Diógenes waits for company on his way, and reaches the generator with it'
   assert.ok(Math.hypot(man.pos.x - GENERATOR_AT.x, man.pos.z - GENERATOR_AT.z) < 3);
 });
 
-test('the fuses are in three of the open flats, all of which can be reached, and nobody is told where', () => {
+test('each fuse is in an open flat of its own, all of which can be reached, and nobody is told where', () => {
   const { room, story, people: [{ player: p, heard }] } = setup();
   for (let i = 0; i < 4; i++) {
     room.story.clear(); room.rain.reset();

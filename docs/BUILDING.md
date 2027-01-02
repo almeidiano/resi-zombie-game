@@ -70,7 +70,7 @@ Change a number in `PLAN` or above it, and walls, stairs, collision, paths and m
   outside has a texture: its colours and its wear follow a picture of the same model that the owner chose. It is not in
   the repository either.
 - Which flats are locked differs from game to game: one to three on every storey are open (`UNLOCKED`), in the building of the mission always two, as the
-  fuses are in three of the open ones. Locked doors have a grille in front. From inside every door can be opened. The door of the store room never opens. The
+  fuses are in two of the open ones. Locked doors have a grille in front. From inside every door can be opened. The door of the store room never opens. The
   gate always stands open.
 - Both bedrooms and the bathroom have doors, as in reality. The kitchen has none.
 - One can look out of the windows of a flat, and into them. While it rains, the rain is seen out there and never inside (`DRY` in `src/rain.ts`).

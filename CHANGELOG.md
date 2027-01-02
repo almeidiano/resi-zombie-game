@@ -7,6 +7,10 @@ The version is in `package.json`, and the game shows it in the bottom-right corn
 
 `PROTOCOL` in `src/sim/protocol.ts` is separate: it only goes up when old pages can no longer talk to the server.
 
+## 0.44.1
+
+- The mission Apagão needs two fuses instead of three.
+
 ## 0.44.0
 
 - The condo is complete: the blocks A, B and C stand on the hill behind the terrace. Their halls, flats and roofs can be entered like those of all others.
